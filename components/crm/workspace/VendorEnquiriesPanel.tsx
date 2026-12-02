@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import VendorQuotationEditor from './VendorQuotationEditor';
 import { ANSWER_STATUSES, STAFF_CHANNELS, STATUS_LABEL, CHANNEL_LABEL, type AnswerStatus, type StaffChannel, type VendorEnquiryStatus } from '@/lib/vendorEnquiry/labels';
 
 // Vendor availability (docs/wedding-os/04-vendor-os.md §9, blueprint §43). Every vendor linked to this customer —
@@ -104,6 +105,7 @@ export default function VendorEnquiriesPanel({ sourceType, sourceId, refreshKey,
   const [alerts, setAlerts] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [answering, setAnswering] = useState<string | null>(null);
+  const [quoting, setQuoting] = useState<string | null>(null); // the vendor quotation open for this enquiry (PR B)
 
   const load = useCallback(() => {
     fetch(`/api/crm/vendor-enquiries?sourceType=${encodeURIComponent(sourceType)}&sourceId=${encodeURIComponent(sourceId)}`)
@@ -161,11 +163,17 @@ export default function VendorEnquiriesPanel({ sourceType, sourceId, refreshKey,
                   .join(' · ')}
               </p>
             )}
-            {!readOnly && (
-              <button type="button" onClick={() => setAnswering(answering === r.id ? null : r.id)} className="mt-1 text-xs font-medium text-amber-700 underline underline-offset-2">
-                {answering === r.id ? 'Cancel' : r.status === 'PENDING' ? "Record vendor's answer" : 'Update answer'}
+            <div className="mt-1 flex flex-wrap gap-x-4">
+              {!readOnly && (
+                <button type="button" onClick={() => setAnswering(answering === r.id ? null : r.id)} className="text-xs font-medium text-amber-700 underline underline-offset-2">
+                  {answering === r.id ? 'Cancel' : r.status === 'PENDING' ? "Record vendor's answer" : 'Update answer'}
+                </button>
+              )}
+              <button type="button" onClick={() => setQuoting(quoting === r.id ? null : r.id)} className="text-xs font-medium text-amber-700 underline underline-offset-2">
+                {quoting === r.id ? 'Close vendor quotation' : 'Vendor quotation'}
               </button>
-            )}
+            </div>
+            {quoting === r.id && <VendorQuotationEditor enquiryId={r.id} readOnly={readOnly} onChanged={load} />}
             {answering === r.id && (
               <AnswerForm
                 id={r.id}

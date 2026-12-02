@@ -18,7 +18,7 @@ export const STATUS_LABEL: Record<VendorEnquiryStatus, string> = {
   QUOTED: 'Sent a quote',
   WITHDRAWN: 'No longer needed',
 };
-export const CHANNEL_LABEL: Record<string, string> = { VENDOR_OS: 'Vendor OS', PHONE: 'phone', WHATSAPP: 'WhatsApp', IN_PERSON: 'in person', OTHER: 'another channel' };
+export const CHANNEL_LABEL: Record<string, string> = { VENDOR_OS: 'Vendor OS', VENDOR_LINK: 'the quotation link', PHONE: 'phone', WHATSAPP: 'WhatsApp', IN_PERSON: 'in person', OTHER: 'another channel' };
 
 // Shape of what the vendor may see (built on the server by toVendorEnquiryView in ./rules.ts).
 export interface VendorEnquiryView {

@@ -179,7 +179,7 @@ export function toVendorEnquiryView(r: VendorEnquiryRow): VendorEnquiryView {
       suggestedDate: r.suggestedDate,
       quotedAmount: r.quotedAmount,
       answeredAt: r.respondedAt ? r.respondedAt.toISOString() : null,
-      answeredBy: r.responseChannel == null ? null : r.responseChannel === VENDOR_CHANNEL ? 'you' : 'shaadi-shopping',
+      answeredBy: r.responseChannel == null ? null : r.responseChannel === VENDOR_CHANNEL || r.responseChannel === 'VENDOR_LINK' ? 'you' : 'shaadi-shopping',
     },
     askedAt: r.createdAt.toISOString(),
   };

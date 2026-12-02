@@ -1312,6 +1312,7 @@ model QuotationItem {
   // GST on this line, typed by the vendor (6 Oct 2026; lib/quotation/lineGst.ts) — in hundredths of a percent: 18% = 1800.
   // null = no GST on this line. There is no default rate anywhere. Quotation.gstAmount is the sum of the lines' GST.
   gstRateBp     Int?
+  vendorQuoteLines VendorQuoteLine[] // vendor quotation lines answering this line (PR B)
   // What this line includes, frozen when the quotation is saved — e.g. a catering menu's dishes by course (27 Oct 2026).
   // A menu changed later in "What we offer" never changes a quotation already made.
   details       String?
@@ -1599,6 +1600,43 @@ model GuestFunctionResponse {
 // Vendor enquiry (blueprint §43, docs/wedding-os/04-vendor-os.md §9): when staff link a vendor to a customer — on
 // the consultation or on a quote line — the vendor is asked, asynchronously, whether they can take it. Never blocks
 // sales; the customer never sees it. Created before any booking or wedding exists (a VendorBooking comes later).
+// One line of a vendor quotation (PR B). Copied from the couple's quotation line (what, which function, which day, how many) — never
+// its price: the vendor's rate is ours to offer (ourRate) or theirs to give (vendorRate); agreedRate is what both sides settled on.
+// Rates are per unit, in whole rupees; a line's amount is rate × quantity.
+model VendorQuoteLine {
+  id              String                @id @default(uuid())
+  enquiryId       String
+  enquiry         VendorEnquiry         @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  quotationItemId String? // the couple's line this answers (kept when that quotation is later revised away)
+  quotationItem   QuotationItem?        @relation(fields: [quotationItemId], references: [id], onDelete: SetNull)
+  position        Int
+  functionLabel   String?
+  eventDate       DateTime?
+  category        String?
+  description     String
+  quantity        Int                   @default(1)
+  ourRate         Int? // null = we ask for the vendor's rate
+  vendorRate      Int? // the vendor's own rate (a counter, or the rate we asked for)
+  agreedRate      Int?
+  status          VendorQuoteLineStatus @default(WAITING)
+  vendorNote      String?
+  answeredAt      DateTime?
+  agreedAt        DateTime?
+  agreedById      String? // staff who approved the vendor's rate; null when the vendor accepted our rate
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  @@index([enquiryId])
+  @@map("vendor_quote_lines")
+}
+
+enum VendorQuoteLineStatus {
+  WAITING // for the vendor's answer
+  VENDOR_PROPOSED // the vendor gave their rate — staff approve or counter
+  AGREED
+  DECLINED // the vendor cannot do this line
+}
+
 enum VendorEnquiryStatus {
   PENDING // asked, no answer yet
   AVAILABLE
@@ -1642,6 +1680,15 @@ model VendorEnquiry {
   respondedAt     DateTime?
   respondedById   String?
   respondedBy     User?     @relation("VendorEnquiryAnsweredBy", fields: [respondedById], references: [id], onDelete: SetNull)
+
+  // The vendor quotation (PR B, 2 Dec 2026): this same request, with lines. One per vendor per customer record. Staff offer our rate
+  // per line or ask the vendor's; the vendor answers per line on a private link. Only the SHA-256 of the link's token is stored.
+  quoteLines        VendorQuoteLine[]
+  quoteNote         String? // a message to the vendor, shown on their link
+  vendorAdvance     Int? // what we will pay the vendor in advance — typed by staff (25% of the agreed total is suggested)
+  quoteTokenHash    String?   @unique
+  quoteSentAt       DateTime?
+  quoteViewedAt     DateTime? // first time the vendor opened the link (link previews by chat apps do not count)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -1,0 +1,258 @@
+// The vendor quotation (PR B, 2 Dec 2026). Pure: no database.
+//
+// A vendor quotation is the vendor enquiry (availability request) with lines. Each line is copied from the couple's quotation line —
+// what, which function, which day, how many — never its price. Staff offer OUR rate for a line, or leave it empty to ask the vendor's.
+// The vendor answers each line on a private link: accept our rate (agreed), give their own rate, or decline. A rate the vendor gave
+// is approved by staff (agreed) or countered (our new rate, back to the vendor). An agreed line is final.
+//
+// The vendor sees only their own lines and amounts: never the couple's name or contact details, the couple's price, our commission,
+// or other vendors.
+import { ValidationError, ConflictError } from '@/lib/errors';
+
+export type LineStatus = 'WAITING' | 'VENDOR_PROPOSED' | 'AGREED' | 'DECLINED';
+
+export const LINE_STATUS_LABEL: Record<LineStatus, string> = {
+  WAITING: 'Waiting for the vendor',
+  VENDOR_PROPOSED: 'Vendor gave a rate — approve or counter',
+  AGREED: 'Agreed',
+  DECLINED: 'Vendor declined',
+};
+
+// What the vendor sees for each state.
+export const VENDOR_LINE_LABEL: Record<LineStatus, string> = {
+  WAITING: 'Waiting for your answer',
+  VENDOR_PROPOSED: 'Your rate is with Shaadi Shopping',
+  AGREED: 'Agreed',
+  DECLINED: 'You declined',
+};
+
+const RATE_MAX = 100_000_000;
+const NOTE_MAX = 500;
+
+export function rateOf(v: unknown, label = 'Rate'): number {
+  const n = typeof v === 'string' ? Number(v.replace(/[,\s₹]/g, '')) : Number(v);
+  if (!Number.isInteger(n) || n <= 0 || n > RATE_MAX) throw new ValidationError(`${label} must be a whole number of rupees above zero`);
+  return n;
+}
+
+export function noteOf(v: unknown): string | null {
+  if (v == null || v === '') return null;
+  if (typeof v !== 'string') throw new ValidationError('Note must be text');
+  const t = v.trim();
+  if (t.length > NOTE_MAX) throw new ValidationError(`Note must be at most ${NOTE_MAX} characters`);
+  return t || null;
+}
+
+export interface QuoteLine {
+  id: string;
+  status: LineStatus;
+  quantity: number;
+  ourRate: number | null;
+  vendorRate: number | null;
+  agreedRate: number | null;
+}
+
+// The change one action makes to a line — the caller writes exactly these fields.
+export type LineChange = Partial<Pick<QuoteLine, 'status' | 'ourRate' | 'vendorRate' | 'agreedRate'>> & { vendorNote?: string | null; answered?: true; agreed?: 'vendor' | 'staff' };
+
+// ---- staff ---------------------------------------------------------------------------------------------------------------------
+
+// Staff set (or clear) our rate while the line waits for the vendor, before anything is sent or after the vendor has answered with
+// a rate (then the new rate is a counter and the line goes back to the vendor). Agreed and declined lines stay as they are.
+export function staffSetRate(line: QuoteLine, rate: number | null): LineChange | null {
+  if (line.status === 'AGREED') throw new ConflictError('This line is agreed — its rate can no longer change');
+  if (line.status === 'DECLINED') throw new ConflictError('The vendor declined this line');
+  if (line.status === 'WAITING') return rate === line.ourRate ? null : { ourRate: rate };
+  // VENDOR_PROPOSED: a new rate of ours is a counter
+  if (rate == null) throw new ValidationError('Type our counter rate, or approve the vendor’s rate');
+  return { status: 'WAITING', ourRate: rate };
+}
+
+export function staffApprove(line: QuoteLine): LineChange {
+  if (line.status !== 'VENDOR_PROPOSED' || line.vendorRate == null) throw new ConflictError('There is no vendor rate on this line to approve');
+  return { status: 'AGREED', agreedRate: line.vendorRate, agreed: 'staff' };
+}
+
+export function staffCounter(line: QuoteLine, rate: number): LineChange {
+  if (line.status !== 'VENDOR_PROPOSED') throw new ConflictError('Counter a rate the vendor gave');
+  if (rate === line.vendorRate) return staffApprove(line);
+  return { status: 'WAITING', ourRate: rate };
+}
+
+// ---- the vendor ----------------------------------------------------------------------------------------------------------------
+
+export type VendorAction = { lineId: string; action: 'ACCEPT' } | { lineId: string; action: 'PROPOSE'; rate: number; note: string | null } | { lineId: string; action: 'DECLINE'; note: string | null };
+
+export function parseVendorAnswers(raw: unknown): VendorAction[] {
+  if (!Array.isArray(raw) || raw.length === 0) throw new ValidationError('Answer at least one line');
+  if (raw.length > 100) throw new ValidationError('Too many lines');
+  const seen = new Set<string>();
+  return raw.map((r) => {
+    const o = (r ?? {}) as Record<string, unknown>;
+    if (typeof o.lineId !== 'string' || !/^[0-9a-f-]{36}$/i.test(o.lineId)) throw new ValidationError('Unknown line');
+    if (seen.has(o.lineId)) throw new ValidationError('Each line can be answered once');
+    seen.add(o.lineId);
+    if (o.action === 'ACCEPT') return { lineId: o.lineId, action: 'ACCEPT' };
+    if (o.action === 'PROPOSE') return { lineId: o.lineId, action: 'PROPOSE', rate: rateOf(o.rate, 'Your rate'), note: noteOf(o.note) };
+    if (o.action === 'DECLINE') return { lineId: o.lineId, action: 'DECLINE', note: noteOf(o.note) };
+    throw new ValidationError('Choose accept, your rate, or decline');
+  });
+}
+
+// Only a line waiting for the vendor can be answered. Accepting needs our rate; the vendor's own rate equal to ours is an accept.
+export function vendorAnswer(line: QuoteLine, a: VendorAction): LineChange {
+  if (line.status !== 'WAITING') throw new ConflictError('This line was already answered — reload the page');
+  if (a.action === 'ACCEPT') {
+    if (line.ourRate == null) throw new ValidationError('Give your rate for this line');
+    return { status: 'AGREED', agreedRate: line.ourRate, answered: true, agreed: 'vendor', vendorNote: null };
+  }
+  if (a.action === 'PROPOSE') {
+    if (a.rate === line.ourRate) return { status: 'AGREED', agreedRate: a.rate, answered: true, agreed: 'vendor', vendorNote: a.note };
+    return { status: 'VENDOR_PROPOSED', vendorRate: a.rate, answered: true, vendorNote: a.note };
+  }
+  return { status: 'DECLINED', answered: true, vendorNote: a.note };
+}
+
+// ---- totals, advance, and the enquiry's overall answer --------------------------------------------------------------------------
+
+export const lineAmount = (rate: number | null, quantity: number) => (rate == null ? null : rate * quantity);
+
+// The rate currently on the table for a line: the agreed one; the vendor's while staff decide; otherwise ours (after a counter, our
+// counter — not the vendor's earlier ask), or the vendor's if we never offered one.
+export function latestRate(l: QuoteLine): number | null {
+  if (l.status === 'AGREED') return l.agreedRate;
+  if (l.status === 'VENDOR_PROPOSED') return l.vendorRate;
+  if (l.status === 'DECLINED') return null;
+  return l.ourRate ?? l.vendorRate;
+}
+
+export function totals(lines: QuoteLine[]) {
+  const live = lines.filter((l) => l.status !== 'DECLINED');
+  const agreed = live.filter((l) => l.status === 'AGREED').reduce((s, l) => s + (l.agreedRate ?? 0) * l.quantity, 0);
+  // what the vendor stands to get if every open line settles at the latest rate on the table
+  const onTable = live.reduce((s, l) => s + (latestRate(l) ?? 0) * l.quantity, 0);
+  return { agreed, onTable, open: live.filter((l) => l.status !== 'AGREED').length };
+}
+
+// The suggested vendor advance: 25% of the agreed total (founder's decision, 26 Nov 2026), rounded to the rupee. Staff type the real one.
+export const SUGGESTED_ADVANCE_PERCENT = 25;
+export const suggestedAdvance = (agreedTotal: number) => Math.round((agreedTotal * SUGGESTED_ADVANCE_PERCENT) / 100);
+
+export function advanceOf(v: unknown): number | null {
+  if (v == null || v === '') return null;
+  return rateOf(v, 'Advance');
+}
+
+// The enquiry's overall answer, kept in step with its lines so the existing availability view and alerts still read right.
+export function enquiryAnswer(lines: QuoteLine[]): { status: 'QUOTED' | 'NOT_AVAILABLE' | null; quotedAmount: number | null } {
+  if (lines.length === 0 || lines.every((l) => l.status === 'WAITING')) return { status: null, quotedAmount: null };
+  if (lines.every((l) => l.status === 'DECLINED')) return { status: 'NOT_AVAILABLE', quotedAmount: null };
+  const t = totals(lines);
+  return { status: 'QUOTED', quotedAmount: t.onTable > 0 ? t.onTable : null };
+}
+
+// ---- building lines from the couple's quotation ---------------------------------------------------------------------------------
+
+export interface CoupleLine {
+  id: string;
+  vendorId: string | null;
+  description: string;
+  category: string | null;
+  functionLabel: string | null;
+  eventDate: Date | null;
+  quantity: number;
+  sortOrder: number;
+}
+
+export interface NewQuoteLine {
+  quotationItemId: string;
+  position: number;
+  functionLabel: string | null;
+  eventDate: Date | null;
+  category: string | null;
+  description: string;
+  quantity: number;
+  ourRate: number | null;
+}
+
+// The vendor's lines on the couple's current quotation. A rate staff already typed for the same line (same words, function, day and
+// count — the couple's quotation may have been revised since) is kept.
+export function linesFromQuotation(vendorId: string, items: CoupleLine[], previous: { description: string; functionLabel: string | null; eventDate: Date | null; quantity: number; ourRate: number | null }[] = []): NewQuoteLine[] {
+  const key = (l: { description: string; functionLabel: string | null; eventDate: Date | null; quantity: number }) =>
+    [l.description.trim().toLowerCase(), (l.functionLabel ?? '').trim().toLowerCase(), l.eventDate ? l.eventDate.toISOString().slice(0, 10) : '', l.quantity].join('|');
+  const kept = new Map(previous.filter((p) => p.ourRate != null).map((p) => [key(p), p.ourRate]));
+  return items
+    .filter((i) => i.vendorId === vendorId)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((i, position) => ({
+      quotationItemId: i.id,
+      position,
+      functionLabel: i.functionLabel?.trim() || null,
+      eventDate: i.eventDate,
+      category: i.category?.trim() || null,
+      description: i.description,
+      quantity: i.quantity,
+      ourRate: kept.get(key(i)) ?? null,
+    }));
+}
+
+// ---- what the vendor may see on the link (explicit allow-list) ------------------------------------------------------------------
+
+export interface VendorQuoteView {
+  vendorName: string;
+  facts: { eventDate: string | null; city: string | null; guestCount: number | null; eventType: string | null };
+  note: string | null;
+  advance: number | null;
+  sentAt: string | null;
+  lines: {
+    id: string;
+    functionLabel: string | null;
+    eventDate: string | null;
+    category: string | null;
+    description: string;
+    quantity: number;
+    ourRate: number | null;
+    yourRate: number | null;
+    agreedRate: number | null;
+    status: LineStatus;
+    statusLabel: string;
+    note: string | null;
+  }[];
+  totals: { agreed: number; onTable: number; open: number };
+}
+
+export function toVendorQuoteView(e: {
+  vendorName: string;
+  eventDate: string | null;
+  city: string | null;
+  guestCount: number | null;
+  eventType: string | null;
+  quoteNote: string | null;
+  vendorAdvance: number | null;
+  quoteSentAt: Date | null;
+  lines: (QuoteLine & { functionLabel: string | null; eventDate: Date | null; category: string | null; description: string; vendorNote: string | null; position: number })[];
+}): VendorQuoteView {
+  const lines = [...e.lines].sort((a, b) => a.position - b.position);
+  return {
+    vendorName: e.vendorName,
+    facts: { eventDate: e.eventDate, city: e.city, guestCount: e.guestCount, eventType: e.eventType },
+    note: e.quoteNote,
+    advance: e.vendorAdvance,
+    sentAt: e.quoteSentAt ? e.quoteSentAt.toISOString() : null,
+    lines: lines.map((l) => ({
+      id: l.id,
+      functionLabel: l.functionLabel,
+      eventDate: l.eventDate ? l.eventDate.toISOString().slice(0, 10) : null,
+      category: l.category,
+      description: l.description,
+      quantity: l.quantity,
+      ourRate: l.ourRate,
+      yourRate: l.vendorRate,
+      agreedRate: l.agreedRate,
+      status: l.status,
+      statusLabel: VENDOR_LINE_LABEL[l.status],
+      note: l.vendorNote,
+    })),
+    totals: totals(lines),
+  };
+}
