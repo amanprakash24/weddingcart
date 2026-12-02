@@ -54,9 +54,14 @@ export interface WeddingWorkspaceEvent {
   pendingChange: PendingFunctionChange | null;
   updatedAt: Date; // the version staff decide on (a couple's later change makes their decision stale)
   tasks: { id: string; title: string; status: string; dueAt: Date | null }[];
-  vendorBookings: {
+  vendorBookings: WorkspaceService[];
+}
+
+// One service of the wedding (PR A correction): a vendor's, or arranged by Shaadi Shopping itself (vendorId null).
+export type WorkspaceService = {
     id: string;
-    vendorId: string;
+    vendorId: string | null;
+    provider: 'VENDOR' | 'SHAADI_SHOPPING';
     vendorName: string;
     vendorCategory: string;
     // What the service is, from its quotation line (PR A); null on older services (the card then shows the vendor's category).
@@ -79,8 +84,7 @@ export interface WeddingWorkspaceEvent {
       status: PayoutStatus;
       paidAt: Date | null;
     } | null;
-  }[];
-}
+};
 
 // Sprint 7.1 — Payment/Invoice/Payout/CommissionRate were already modeled in
 // the Phase B schema pass but never wired to any repository/route until now.
@@ -178,6 +182,7 @@ export interface WeddingWorkspace {
     preferences: string | null;
   } | null;
   events: WeddingWorkspaceEvent[];
+  servicesWithoutFunction: WorkspaceService[]; // services not part of any function (PR A correction)
   timeline: TimelineMilestone[];
   activity: (ActivityLog & { performedByName: string | null })[];
   tasks: (Task & { assignedToName: string | null })[];
@@ -225,20 +230,36 @@ async function syncPrimaryDate(weddingId: string, tx: Prisma.TransactionClient) 
 
 // The one place a vendor booking (and its "Confirm booking with…" task and log line) is created — used when adding a vendor and when
 // replacing one.
+// The quotation line behind an "Assign a vendor for "<name>"" task: the booking's vendorless item with that name. Only when exactly one
+// matches — two lines with the same name stay unlinked rather than guessed.
+async function quotedLineFacts(sourceBookingId: string | null, serviceName: string) {
+  if (!sourceBookingId) return undefined;
+  const items = await prisma.bookingItem.findMany({
+    where: { bookingId: sourceBookingId, vendorId: null, packageName: serviceName, quotationItemId: { not: null } },
+    select: { quotationItemId: true },
+  });
+  if (items.length !== 1) return undefined;
+  const line = await prisma.quotationItem.findUnique({ where: { id: items[0].quotationItemId! }, select: { id: true, description: true, category: true, eventDate: true } });
+  return line ? { quotationItemId: line.id, description: line.description, serviceCategory: line.category, serviceDate: line.eventDate } : undefined;
+}
+
 async function createVendorBookingInTx(
   tx: Prisma.TransactionClient,
   weddingId: string,
-  input: { weddingEventId: string; vendorId: string; agreedPrice: number },
+  // weddingEventId null = a service not part of any function; `service` carries what it is over to a replacement vendor (PR A correction)
+  input: { weddingEventId: string | null; vendorId: string; agreedPrice: number; service?: { quotationItemId: string | null; description: string | null; serviceCategory: string | null; serviceDate: Date | null } },
   vendorName: string,
   actorId: string | null,
   logSummary?: string
 ) {
   const vendorBooking = await vendorBookingRepository.create(
     {
-      weddingEvent: { connect: { id: input.weddingEventId } },
+      wedding: { connect: { id: weddingId } },
+      ...(input.weddingEventId ? { weddingEvent: { connect: { id: input.weddingEventId } } } : {}),
       vendor: { connect: { id: input.vendorId } },
       agreedPrice: input.agreedPrice,
       status: 'PENDING_VENDOR_CONFIRMATION',
+      ...(input.service ?? {}),
     },
     tx
   );
@@ -248,7 +269,7 @@ async function createVendorBookingInTx(
       title: `Confirm booking with ${vendorName}`,
       priority: 'MEDIUM',
       wedding: { connect: { id: weddingId } },
-      weddingEvent: { connect: { id: input.weddingEventId } },
+      ...(input.weddingEventId ? { weddingEvent: { connect: { id: input.weddingEventId } } } : {}),
       vendorBooking: { connect: { id: vendorBooking.id } },
     },
     tx
@@ -272,7 +293,7 @@ async function createVendorBookingInTx(
 async function cancelVendorBookingInTx(
   tx: Prisma.TransactionClient,
   weddingId: string,
-  booking: { id: string; weddingEventId: string; agreedPrice: number },
+  booking: { id: string; weddingEventId: string | null; agreedPrice: number },
   vendor: { name: string; category: string },
   reason: string,
   actorId: string | null,
@@ -287,7 +308,7 @@ async function cancelVendorBookingInTx(
       type: ActivityType.STATUS_CHANGED,
       summary: options.replacedBy
         ? `${vendor.name} replaced by ${options.replacedBy}${reason ? ` — ${reason}` : ''}`
-        : `Vendor cancelled: ${vendor.name} (${vendor.category})${reason ? ` — ${reason}` : ''}`,
+        : `${options.needsNewVendor ? 'Vendor cancelled' : 'Service cancelled'}: ${vendor.name} (${vendor.category})${reason ? ` — ${reason}` : ''}`,
       wedding: { connect: { id: weddingId } },
       vendorBooking: { connect: { id: booking.id } },
       performedBy: actorId ? { connect: { id: actorId } } : undefined,
@@ -302,7 +323,7 @@ async function cancelVendorBookingInTx(
         description: `${vendor.name} was cancelled${reason ? ` (${reason})` : ''}. Service value = ${inr(booking.agreedPrice)}. Choose the vendor and add the vendor booking.`,
         priority: 'HIGH',
         wedding: { connect: { id: weddingId } },
-        weddingEvent: { connect: { id: booking.weddingEventId } },
+        ...(booking.weddingEventId ? { weddingEvent: { connect: { id: booking.weddingEventId } } } : {}),
       },
       tx
     );
@@ -313,8 +334,8 @@ async function cancelVendorBookingInTx(
 async function loadBookingForChange(weddingId: string, vendorBookingId: string) {
   const booking = await vendorBookingRepository.findById(vendorBookingId);
   if (!booking) throw new NotFoundError('VendorBooking', vendorBookingId);
-  const event = await weddingEventRepository.findById(booking.weddingEventId);
-  if (!event || event.weddingId !== weddingId) throw new NotFoundError('VendorBooking', vendorBookingId);
+  if (booking.weddingId !== weddingId) throw new NotFoundError('VendorBooking', vendorBookingId);
+  if (!booking.vendorId) return { booking, vendor: { name: 'Shaadi Shopping', category: booking.serviceCategory ?? 'Service' } }; // arranged by us
   const found = await prisma.vendor.findUnique({ where: { id: booking.vendorId }, select: { name: true, category: { select: { name: true } } } });
   return { booking, vendor: { name: found?.name ?? 'the vendor', category: found?.category.name ?? 'Service' } };
 }
@@ -340,12 +361,10 @@ export const weddingWorkspaceService = {
         prisma.guest.findMany({ where: { weddingId: id }, include: { functionResponses: { include: { weddingEvent: { select: { id: true, type: true, label: true } } } } }, orderBy: { name: 'asc' } }),
       ]);
 
-    const eventIds = events.map((e) => e.id);
-    const { data: vendorBookings } = await vendorBookingRepository.findMany({
-      where: { weddingEventId: { in: eventIds } },
-    });
+    // Every service of the wedding — with or without a function (PR A correction).
+    const { data: vendorBookings } = await vendorBookingRepository.findMany({ where: { weddingId: id } });
 
-    const vendorIds = [...new Set(vendorBookings.map((vb) => vb.vendorId))];
+    const vendorIds = [...new Set(vendorBookings.map((vb) => vb.vendorId).filter((v): v is string => !!v))];
     // Which bookings have an issued work order (their price is fixed by it — the card says so instead of offering "Edit price").
     const issuedOrders = vendorBookings.length
       ? await prisma.vendorWorkOrder.findMany({ where: { vendorBookingId: { in: vendorBookings.map((vb) => vb.id) }, status: 'ISSUED' }, select: { vendorBookingId: true, number: true } })
@@ -376,6 +395,43 @@ export const weddingWorkspaceService = {
       ...activity.map((a) => a.performedById),
     ]);
 
+    // One service as the wedding page shows it (under its function, or among the services with no function).
+    const serviceView = (vb: (typeof vendorBookings)[number]) => {
+      const vendor = vb.vendorId ? vendorById.get(vb.vendorId) : undefined;
+      const ours = vb.provider === 'SHAADI_SHOPPING'; // arranged by Shaadi Shopping itself — no vendor
+      return {
+        id: vb.id,
+        vendorId: vb.vendorId,
+        vendorName: ours ? 'Shaadi Shopping' : (vendor?.name ?? 'Unknown vendor'),
+        provider: vb.provider,
+        vendorCategory: ours ? '' : (vendor?.category.name ?? ''),
+        description: vb.description,
+        serviceCategory: vb.serviceCategory,
+        serviceDate: vb.serviceDate,
+        quotedPrice: vb.quotedPrice,
+        discountShare: vb.discountShare,
+        status: vb.status,
+        agreedPrice: vb.agreedPrice,
+        workOrderNumber: workOrderByBooking.get(vb.id) ?? null,
+        declineReason: vb.declineReason,
+        respondedAt: vb.respondedAt,
+        onTimeService: vb.onTimeService,
+        payout: (() => {
+          const p = payoutByBookingId.get(vb.id);
+          if (!p) return null;
+          return {
+            id: p.id,
+            grossAmount: p.grossAmount,
+            commissionRate: p.commissionRate,
+            commissionAmount: p.commissionAmount,
+            netAmount: p.netAmount,
+            status: p.status,
+            paidAt: p.paidAt,
+          };
+        })(),
+      };
+    };
+
     const eventsWithBookings: WeddingWorkspaceEvent[] = events.map((event) => ({
       id: event.id,
       type: event.type,
@@ -398,42 +454,10 @@ export const weddingWorkspaceService = {
       tasks: tasks
         .filter((task) => task.weddingEventId === event.id)
         .map((task) => ({ id: task.id, title: task.title, status: task.status, dueAt: task.dueAt })),
-      vendorBookings: vendorBookings
-        .filter((vb) => vb.weddingEventId === event.id)
-        .map((vb) => {
-          const vendor = vendorById.get(vb.vendorId);
-          return {
-            id: vb.id,
-            vendorId: vb.vendorId,
-            vendorName: vendor?.name ?? 'Unknown vendor',
-            vendorCategory: vendor?.category.name ?? '',
-            description: vb.description,
-            serviceCategory: vb.serviceCategory,
-            serviceDate: vb.serviceDate,
-            quotedPrice: vb.quotedPrice,
-            discountShare: vb.discountShare,
-            status: vb.status,
-            agreedPrice: vb.agreedPrice,
-            workOrderNumber: workOrderByBooking.get(vb.id) ?? null,
-            declineReason: vb.declineReason,
-            respondedAt: vb.respondedAt,
-            onTimeService: vb.onTimeService,
-            payout: (() => {
-              const p = payoutByBookingId.get(vb.id);
-              if (!p) return null;
-              return {
-                id: p.id,
-                grossAmount: p.grossAmount,
-                commissionRate: p.commissionRate,
-                commissionAmount: p.commissionAmount,
-                netAmount: p.netAmount,
-                status: p.status,
-                paidAt: p.paidAt,
-              };
-            })(),
-          };
-        }),
+      vendorBookings: vendorBookings.filter((vb) => vb.weddingEventId === event.id).map(serviceView),
     }));
+    // Services that are not part of any function — Accommodation, Catering, a hall … (PR A correction)
+    const servicesWithoutFunction = vendorBookings.filter((vb) => !vb.weddingEventId).map(serviceView);
 
     const health = computeWeddingHealth({
       status: wedding.status,
@@ -589,6 +613,7 @@ export const weddingWorkspaceService = {
           }
         : null,
       events: eventsWithBookings,
+      servicesWithoutFunction,
       timeline,
       activity: activity.map((a) => ({
         ...a,
@@ -738,8 +763,7 @@ export const weddingWorkspaceService = {
   ) {
     const vendorBooking = await vendorBookingRepository.findById(vendorBookingId);
     if (!vendorBooking) throw new NotFoundError('VendorBooking', vendorBookingId);
-    const event = await weddingEventRepository.findById(vendorBooking.weddingEventId);
-    if (!event || event.weddingId !== weddingId) throw new NotFoundError('VendorBooking', vendorBookingId);
+    if (vendorBooking.weddingId !== weddingId) throw new NotFoundError('VendorBooking', vendorBookingId);
 
     // Cancelling has its own path: it also puts the service back on the "needs a vendor" list.
     if (status === 'CANCELLED') throw new ValidationError('Use “Cancel vendor” to drop a vendor — it also puts the service back on the list of things to assign');
@@ -827,26 +851,34 @@ export const weddingWorkspaceService = {
   async addVendorBooking(
     weddingId: string,
     // resolvesTaskId: the "Assign a vendor for …" task this booking answers — it closes when the booking is made.
-    input: { weddingEventId: string; vendorId: string; agreedPrice: number; resolvesTaskId?: string },
+    // weddingEventId null = a service not part of any function (PR A correction, 2 Dec 2026: Assign a vendor works for those too).
+    input: { weddingEventId: string | null; vendorId: string; agreedPrice: number; resolvesTaskId?: string },
     actorId: string | null
   ) {
-    await findWeddingOrThrow(weddingId);
+    const wedding = await findWeddingOrThrow(weddingId);
+    let serviceName: string | null = null;
     if (input.resolvesTaskId) {
       const resolves = await taskRepository.findById(input.resolvesTaskId);
-      if (!resolves || resolves.weddingId !== weddingId || !unassignedServiceFromTask(resolves.title)) throw new NotFoundError('Task', input.resolvesTaskId);
+      serviceName = resolves ? unassignedServiceFromTask(resolves.title) : null;
+      if (!resolves || resolves.weddingId !== weddingId || !serviceName) throw new NotFoundError('Task', input.resolvesTaskId);
     }
 
-    const event = await weddingEventRepository.findById(input.weddingEventId);
-    if (!event || event.weddingId !== weddingId) {
-      throw new NotFoundError('WeddingEvent', input.weddingEventId);
+    if (input.weddingEventId) {
+      const event = await weddingEventRepository.findById(input.weddingEventId);
+      if (!event || event.weddingId !== weddingId) {
+        throw new NotFoundError('WeddingEvent', input.weddingEventId);
+      }
     }
 
     const vendor = await vendorRepository.findById(input.vendorId);
     if (!vendor) throw new NotFoundError('Vendor', input.vendorId);
 
+    // The quoted line this answers keeps what it is — its words, category and day — on the new service (PR A).
+    const service = serviceName ? await quotedLineFacts(wedding.sourceBookingId, serviceName) : undefined;
+
     return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await auditAs(tx, actorId); // finance audit: who is acting (lib/finance/audit.ts)
-      const vendorBooking = await createVendorBookingInTx(tx, weddingId, input, vendor.name, actorId);
+      const vendorBooking = await createVendorBookingInTx(tx, weddingId, { ...input, service }, vendor.name, actorId);
       if (input.resolvesTaskId) {
         await tx.task.updateMany({ where: { id: input.resolvesTaskId, status: { in: ['PENDING', 'IN_PROGRESS'] } }, data: { status: 'DONE', completedAt: new Date() } });
       }
@@ -977,7 +1009,8 @@ export const weddingWorkspaceService = {
     if (!canTransitionVendorBooking(booking.status, 'CANCELLED')) throw new InvalidTransitionError(`Cannot cancel a vendor booking that is ${booking.status}`);
     return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await auditAs(tx, actorId, reason); // finance audit: who is acting (lib/finance/audit.ts)
-      await cancelVendorBookingInTx(tx, weddingId, booking, vendor, reason.trim(), actorId, { needsNewVendor: true });
+      // A service Shaadi Shopping arranged itself is simply no longer needed: nothing goes back to "assign a vendor" (PR A correction).
+      await cancelVendorBookingInTx(tx, weddingId, booking, vendor, reason.trim(), actorId, { needsNewVendor: !!booking.vendorId });
       return { id: booking.id };
     });
   },
@@ -993,7 +1026,7 @@ export const weddingWorkspaceService = {
     return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await auditAs(tx, actorId, input.reason ?? null); // finance audit: who is acting (lib/finance/audit.ts)
       await cancelVendorBookingInTx(tx, weddingId, booking, vendor, (input.reason ?? '').trim(), actorId, { needsNewVendor: false, replacedBy: next.name });
-      return createVendorBookingInTx(tx, weddingId, { weddingEventId: booking.weddingEventId, vendorId: input.vendorId, agreedPrice: input.agreedPrice }, next.name, actorId, `Vendor booking added: ${next.name} (${inr(input.agreedPrice)}), replacing ${vendor.name}, pending confirmation`);
+      return createVendorBookingInTx(tx, weddingId, { weddingEventId: booking.weddingEventId, vendorId: input.vendorId, agreedPrice: input.agreedPrice, service: { quotationItemId: booking.quotationItemId, description: booking.description, serviceCategory: booking.serviceCategory, serviceDate: booking.serviceDate } }, next.name, actorId, `Vendor booking added: ${next.name} (${inr(input.agreedPrice)}), replacing ${vendor.name}, pending confirmation`);
     });
   },
 
@@ -1027,19 +1060,19 @@ export const weddingWorkspaceService = {
   async updateVendorBookingDetails(
     weddingId: string,
     vendorBookingId: string,
-    input: { weddingEventId: string; serviceDate: string | null; serviceCategory: string | null; description: string | null },
+    input: { weddingEventId: string | null; serviceDate: string | null; serviceCategory: string | null; description: string | null }, // null function = not part of any
     actorId: string | null
   ) {
     const { booking, vendor } = await loadBookingForChange(weddingId, vendorBookingId);
     if (booking.status === 'CANCELLED' || booking.status === 'COMPLETED') {
       throw new InvalidTransitionError(`A ${booking.status.toLowerCase()} service can no longer be changed`);
     }
-    const target = await weddingEventRepository.findById(input.weddingEventId);
-    if (!target || target.weddingId !== weddingId) throw new ValidationError("Pick one of this wedding's functions");
+    const target = input.weddingEventId ? await weddingEventRepository.findById(input.weddingEventId) : null;
+    if (input.weddingEventId && (!target || target.weddingId !== weddingId)) throw new ValidationError("Pick one of this wedding's functions");
     const serviceDate = input.serviceDate ? resolveSourceDate(input.serviceDate) : null;
     if (input.serviceDate && !serviceDate) throw new ValidationError('That date does not look right — please check it');
     const day = (d: Date | null) => (d ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d) : null);
-    const moved = target.id !== booking.weddingEventId;
+    const moved = (target?.id ?? null) !== booking.weddingEventId;
     const redated = day(serviceDate) !== day(booking.serviceDate);
     if (moved || redated) {
       const wo = await prisma.vendorWorkOrder.findUnique({ where: { vendorBookingId }, select: { number: true, status: true } });
@@ -1048,7 +1081,7 @@ export const weddingWorkspaceService = {
       }
     }
     const changes: string[] = [];
-    if (moved) changes.push(`moved to ${target.label?.trim() || target.type.charAt(0) + target.type.slice(1).toLowerCase().replace(/_/g, ' ')}`);
+    if (moved) changes.push(target ? `moved to ${target.label?.trim() || target.type.charAt(0) + target.type.slice(1).toLowerCase().replace(/_/g, ' ')}` : 'taken out of its function');
     if (redated) changes.push(`date ${day(booking.serviceDate) ?? 'none'} → ${day(serviceDate) ?? 'none'}`);
     if ((input.serviceCategory ?? null) !== (booking.serviceCategory ?? null)) changes.push(`category “${input.serviceCategory ?? ''}”`);
     if ((input.description ?? null) !== (booking.description ?? null)) changes.push(`description “${input.description ?? ''}”`);
@@ -1056,11 +1089,11 @@ export const weddingWorkspaceService = {
     return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const updated = await vendorBookingRepository.update(
         vendorBookingId,
-        { weddingEvent: { connect: { id: target.id } }, serviceDate, serviceCategory: input.serviceCategory, description: input.description },
+        { weddingEvent: target ? { connect: { id: target.id } } : { disconnect: true }, serviceDate, serviceCategory: input.serviceCategory, description: input.description },
         tx
       );
       // A move takes the service's open tasks (confirm the vendor …) with it, so they show under the right function.
-      if (moved) await tx.task.updateMany({ where: { vendorBookingId, status: { in: ['PENDING', 'IN_PROGRESS'] } }, data: { weddingEventId: target.id } });
+      if (moved) await tx.task.updateMany({ where: { vendorBookingId, status: { in: ['PENDING', 'IN_PROGRESS'] } }, data: { weddingEventId: target?.id ?? null } });
       await activityLogRepository.create(
         {
           type: ActivityType.STATUS_CHANGED,

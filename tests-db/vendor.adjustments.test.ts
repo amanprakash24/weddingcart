@@ -39,7 +39,7 @@ dbDescribe('Work order adjustments, work done, final payment hold (real database
     const money = await app.agreement.loadAgreementMoney(q.id);
     await app.commercialFlow.recordPaymentForQuotation(q.id, { amount: money.confirmationAmount, method: 'UPI' }, null);
     weddingId = (await app.prisma.wedding.findFirstOrThrow({ where: { sourceBookingId: booking.id } })).id;
-    vbId = (await app.prisma.vendorBooking.findFirstOrThrow({ where: { weddingEvent: { weddingId } } })).id;
+    vbId = (await app.prisma.vendorBooking.findFirstOrThrow({ where: { weddingId } })).id;
     await wo.setPricing(weddingId, vbId, { model: 'FIXED', vendorPrice: 40000 }, null);
     await ws.updateVendorBookingStatus(weddingId, vbId, 'CONFIRMED');
   });

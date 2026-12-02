@@ -47,16 +47,16 @@ export function weddingMoneyView<W extends WeddingWorkspace>(
   // seesCommission is "has company financials", which is also who may assign (lib/auth/moneyAccess.ts canAssignWork).
   const money: WorkspaceMoneyFlags = { access, vendorMoney, commission, assign: seesCommission };
 
-  const events = ws.events.map((event) => ({
-    ...event,
-    vendorBookings: event.vendorBookings.map((vb) => ({
-      ...vb,
-      agreedPrice: vendorMoney ? vb.agreedPrice : 0,
-      quotedPrice: vendorMoney ? vb.quotedPrice : null,
-      discountShare: vendorMoney ? vb.discountShare : null,
-      payout: !vendorMoney || !vb.payout ? null : commission ? vb.payout : { ...vb.payout, commissionRate: 0, commissionAmount: 0 },
-    })),
-  }));
+  // One service, with prices only for those who may see vendor money — under a function or not (PR A correction).
+  const priced = <S extends W['servicesWithoutFunction'][number]>(vb: S): S => ({
+    ...vb,
+    agreedPrice: vendorMoney ? vb.agreedPrice : 0,
+    quotedPrice: vendorMoney ? vb.quotedPrice : null,
+    discountShare: vendorMoney ? vb.discountShare : null,
+    payout: !vendorMoney || !vb.payout ? null : commission ? vb.payout : { ...vb.payout, commissionRate: 0, commissionAmount: 0 },
+  });
+  const events = ws.events.map((event) => ({ ...event, vendorBookings: event.vendorBookings.map(priced) }));
+  const servicesWithoutFunction = ws.servicesWithoutFunction.map(priced);
 
   const finance =
     access === 'none'
@@ -71,5 +71,5 @@ export function weddingMoneyView<W extends WeddingWorkspace>(
     return entry;
   });
 
-  return { ...ws, events, finance, activity, money };
+  return { ...ws, events, servicesWithoutFunction, finance, activity, money };
 }

@@ -56,6 +56,7 @@ export interface QuotationItemInput {
   category?: string | null;
   functionLabel?: string | null;
   eventDate?: string | null; // YYYY-MM-DD — the day this line happens (PR A)
+  arrangedBySs?: boolean; // Shaadi Shopping arranges it itself (no vendor)
   vendorId?: string | null;
   unitPrice: number;
   quantity: number;
@@ -230,6 +231,8 @@ function itemRows(items: QuotationItemInput[]) {
     category: item.category?.trim() || null,
     functionLabel: item.functionLabel?.trim() || null,
     eventDate: lineDate(item.eventDate),
+    // a line with a vendor is the vendor's; only a line without one can be arranged by Shaadi Shopping
+    arrangedBySs: !item.vendorId && !!item.arrangedBySs,
     vendorId: item.vendorId || null,
     unitPrice: item.unitPrice,
     quantity: item.quantity,
@@ -678,6 +681,7 @@ export const quotationService = {
                 category: item.category,
                 functionLabel: item.functionLabel,
                 eventDate: item.eventDate,
+                arrangedBySs: item.arrangedBySs,
                 vendorId: item.vendorId,
                 unitPrice: item.unitPrice,
                 quantity: item.quantity,

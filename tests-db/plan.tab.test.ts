@@ -33,7 +33,8 @@ dbDescribe('Plan tab actions (real database)', () => {
     const consultation = await fx.consultation({ name: 'DBTEST Plan Tab', weddingDate: '2027-01-15', guestCount: 200 });
     const { booking } = await fx.confirmedBooking(consultation.id, {
       advance: 20000,
-      items: [fx.line('Banquet hall hire', 60000, 1, venueVendorId, 'Venue'), fx.line('Photography', 12500, 1, undefined, 'Photography')],
+      // the hall is for the Wedding function; photography is a service of the wedding with no function (PR A correction)
+      items: [{ ...fx.line('Banquet hall hire', 60000, 1, venueVendorId, 'Venue'), functionLabel: 'Wedding', eventDate: '2027-01-15' } as ReturnType<typeof fx.line>, fx.line('Photography', 12500, 1, undefined, 'Photography')],
     });
     weddingId = (await app.convertBookingToWedding(booking.id)).id;
   });
@@ -44,9 +45,9 @@ dbDescribe('Plan tab actions (real database)', () => {
   test('a wedding made from a booking starts with no coordinator, a pending venue and an unassigned photography service — shown as vendors, not tasks', async () => {
     const v = await view();
     expect(v.secondary.coordinator).toBeNull();
-    expect(v.vendors.map((r) => `${r.category}:${r.state}`)).toEqual(['Venues:pending', 'Photography:unassigned']);
+    expect(v.vendors.map((r) => `${r.category}:${r.state}`)).toEqual(['Venue:pending', 'Photography:unassigned']);
     expect(v.vendors[1]).toMatchObject({ quotedPrice: 12500 });
-    expect(v.vendors[1].weddingEventId).toBeTruthy();
+    expect(v.vendors[1].weddingEventId).toBeUndefined(); // not part of any function
     expect(v.tasks.total).toBe(1); // the two vendor follow-ups are not counted as tasks; giving the couple their sign-in code is (22 Nov 2026)
     expect(v.next.title).toContain('to confirm'); // pending vendor first…
     expect(v.attention.map((a) => a.kind)).toEqual(expect.arrayContaining(['PENDING_VENDOR_CONFIRMATION', 'ASSIGN_VENDOR']));
@@ -107,19 +108,22 @@ dbDescribe('Plan tab actions (real database)', () => {
     expect(after).toMatchObject({ status: 'DONE' });
     expect(after.completedAt).not.toBeNull();
     const v = await view();
-    expect(v.vendors.find((r) => r.category === 'Venues')?.state).toBe('confirmed');
+    expect(v.vendors.find((r) => r.category === 'Venue')?.state).toBe('confirmed');
     expect(v.stageLabel).toBe('Planning'); // vendor confirmation does not decide the stage
   });
 
   test('assigning a vendor to the photography service books them and closes the "Assign a vendor…" task; the new booking then needs a yes', async () => {
     const row = (await view()).vendors.find((r) => r.state === 'unassigned')!;
-    const wrong = await errorOf(app.weddingWorkspaceService.addVendorBooking(weddingId, { weddingEventId: row.weddingEventId as string, vendorId: extraVendorId, agreedPrice: 12500, resolvesTaskId: '00000000-0000-0000-0000-000000000000' }, staffId));
+    const wrong = await errorOf(app.weddingWorkspaceService.addVendorBooking(weddingId, { weddingEventId: row.weddingEventId ?? null, vendorId: extraVendorId, agreedPrice: 12500, resolvesTaskId: '00000000-0000-0000-0000-000000000000' }, staffId));
     expect(wrong?.name).toBe('NotFoundError'); // nothing was booked
-    const bookingsBefore = await app.prisma.vendorBooking.count({ where: { weddingEvent: { weddingId } } });
+    const bookingsBefore = await app.prisma.vendorBooking.count({ where: { weddingId } });
 
-    const booking = await app.weddingWorkspaceService.addVendorBooking(weddingId, { weddingEventId: row.weddingEventId as string, vendorId: extraVendorId, agreedPrice: row.quotedPrice as number, resolvesTaskId: row.taskId as string }, staffId);
-    expect(booking).toMatchObject({ vendorId: extraVendorId, agreedPrice: 12500, status: 'PENDING_VENDOR_CONFIRMATION' });
-    expect(await app.prisma.vendorBooking.count({ where: { weddingEvent: { weddingId } } })).toBe(bookingsBefore + 1);
+    const booking = await app.weddingWorkspaceService.addVendorBooking(weddingId, { weddingEventId: row.weddingEventId ?? null, vendorId: extraVendorId, agreedPrice: row.quotedPrice as number, resolvesTaskId: row.taskId as string }, staffId);
+    expect(booking).toMatchObject({ vendorId: extraVendorId, agreedPrice: 12500, status: 'PENDING_VENDOR_CONFIRMATION', weddingId, weddingEventId: null });
+    // it keeps what the quoted line was: its words and category, not the vendor listing's
+    expect(booking).toMatchObject({ description: 'Photography', serviceCategory: 'Photography' });
+    expect(booking.quotationItemId).toBeTruthy();
+    expect(await app.prisma.vendorBooking.count({ where: { weddingId } })).toBe(bookingsBefore + 1);
     expect(await app.prisma.task.findUniqueOrThrow({ where: { id: row.taskId as string } })).toMatchObject({ status: 'DONE' });
 
     const v = await view();

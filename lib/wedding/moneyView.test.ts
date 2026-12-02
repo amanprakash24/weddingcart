@@ -18,6 +18,10 @@ function workspace(): WeddingWorkspace {
         ],
       },
     ],
+    // a service not part of any function (PR A correction) — its prices follow the same rules
+    servicesWithoutFunction: [
+      { id: 'vb2', vendorName: 'Hotel Rooms Co', agreedPrice: 41950, quotedPrice: 42000, discountShare: 50, payout: null },
+    ],
     finance: {
       budget: { planned: 900000, committed: 120000, variance: 780000 },
       invoices: [{ id: 'inv1', total: 200000, amountPaid: 50000, outstanding: 150000 }],
@@ -60,6 +64,7 @@ describe('weddingMoneyView', () => {
     expect(view.money).toEqual({ access: 'full', vendorMoney: true, commission: false, assign: false });
     const vb = view.events[0].vendorBookings[0];
     expect(vb.agreedPrice).toBe(120000);
+    expect(view.servicesWithoutFunction[0]).toMatchObject({ agreedPrice: 41950, quotedPrice: 42000, discountShare: 50 });
     expect(vb.payout).toMatchObject({ netAmount: 108000, commissionRate: 0, commissionAmount: 0 });
     expect(view.finance.totals.outstanding).toBe(150000);
     expect(view.activity[1].summary).toBe('Payout calculated: ₹1,08,000 net');
@@ -72,6 +77,7 @@ describe('weddingMoneyView', () => {
     const vb = view.events[0].vendorBookings[0];
     expect(vb.agreedPrice).toBe(0);
     expect(vb.payout).toBeNull();
+    expect(view.servicesWithoutFunction[0]).toMatchObject({ vendorName: 'Hotel Rooms Co', agreedPrice: 0, quotedPrice: null, discountShare: null });
     expect(view.finance.invoices).toHaveLength(1);
     expect(view.finance.totals.collected).toBe(50000);
     expect(view.finance.agreement).not.toBeNull();
@@ -86,6 +92,7 @@ describe('weddingMoneyView', () => {
     expect(view.finance.totals).toEqual({ invoicedTotal: 0, collected: 0, outstanding: 0, credited: 0, refundOwed: 0 });
     expect(view.finance.agreement).toBeNull();
     expect(view.events[0].vendorBookings[0]).toMatchObject({ vendorName: 'Decor Co', agreedPrice: 0, payout: null });
+    expect(view.servicesWithoutFunction[0]).toMatchObject({ agreedPrice: 0, quotedPrice: null, discountShare: null });
     expect(view.activity[0].summary).toBe(`Payment received: ${MASKED_AMOUNT} via upi`);
     expect(view.activity[2].summary).toBe('Vendor confirmed for Sangeet');
   });

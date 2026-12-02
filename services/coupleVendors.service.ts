@@ -208,7 +208,7 @@ export const coupleVendorsService = {
       if (problem) throw new ValidationError(problem);
       // "Booked" must be true: the vendor needs a live booking on this wedding first.
       if (input.status === 'BOOKED') {
-        const live = await tx.vendorBooking.count({ where: { vendorId: r.vendorId, weddingEvent: { weddingId }, status: { notIn: ['DECLINED', 'CANCELLED'] } } });
+        const live = await tx.vendorBooking.count({ where: { vendorId: r.vendorId, weddingId, status: { notIn: ['DECLINED', 'CANCELLED'] } } });
         if (!live) throw new ValidationError('Add this vendor to the wedding with “Add service” first — an enquiry is not a booking');
       }
       const updated = await tx.vendorQuoteRequest.update({

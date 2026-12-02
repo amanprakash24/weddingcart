@@ -12,8 +12,10 @@ const VENUE: Scope = { kind: 'BUSINESS', businessId: 'venue-1', role: 'OWNER' };
 describe('reading a child follows its parents to the business', () => {
   test('one parent, a chain, and several possible parents', () => {
     expect(ownerFilter('QuotationItem', 'b')).toEqual({ quotation: { businessId: 'b' } });
-    expect(ownerFilter('VendorBooking', 'b')).toEqual({ weddingEvent: { wedding: { businessId: 'b' } } });
-    expect(ownerFilter('Payout', 'b')).toEqual({ vendorBooking: { weddingEvent: { wedding: { businessId: 'b' } } } });
+    // A service belongs to its wedding, and to a function only when it has one (PR A correction) — the database keeps both on one wedding.
+    const service = { OR: [{ wedding: { businessId: 'b' } }, { weddingEvent: { wedding: { businessId: 'b' } } }] };
+    expect(ownerFilter('VendorBooking', 'b')).toEqual(service);
+    expect(ownerFilter('Payout', 'b')).toEqual({ vendorBooking: service });
     expect(ownerFilter('ApprovalRequest', 'b')).toEqual({ OR: [{ wedding: { businessId: 'b' } }, { weddingEvent: { wedding: { businessId: 'b' } } }] });
   });
 
@@ -40,7 +42,7 @@ describe('every parent a write points at is found, by column or by connect', () 
     expect(parentRefs('Guest', 'create', { data: { weddingId: 'w1' } })).toEqual([{ relation: 'wedding', model: 'Wedding', id: 'w1' }]);
     expect(parentRefs('Quotation', 'create', { data: { consultation: { connect: { id: 'c1' } }, items: { create: [] } } })).toEqual([{ relation: 'consultation', model: 'Consultation', id: 'c1' }]);
     expect(parentRefs('Task', 'createMany', { data: [{ weddingId: 'w1' }, { leadId: 'l1' }] }).map((r) => r.id)).toEqual(['w1', 'l1']);
-    expect(parentRefs('VendorBooking', 'update', { where: { id: 'v' }, data: { weddingEventId: 'e2' } })).toEqual([{ relation: 'weddingEvent', model: 'WeddingEvent', id: 'e2' }]);
+    expect(parentRefs('VendorBooking', 'update', { where: { id: 'v' }, data: { weddingId: 'w2' } })).toEqual([{ relation: 'wedding', model: 'Wedding', id: 'w2' }]);
     expect(parentRefs('Invoice', 'upsert', { where: { id: 'i' }, create: { weddingId: 'w1' }, update: { quotationId: 'q1' } }).map((r) => r.id)).toEqual(['w1', 'q1']);
     expect(parentRefs('Vendor', 'create', { data: { categoryId: 'c' } })).toEqual([]);
     expect(parentRefs('Guest', 'findMany', { where: { weddingId: 'w1' } })).toEqual([]);

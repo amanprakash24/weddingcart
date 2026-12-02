@@ -3,7 +3,6 @@ import { prisma } from '@/lib/prisma';
 import { ActivityType } from '@/generated/prisma/client';
 import type { Payout, Prisma } from '@/generated/prisma/client';
 import { vendorBookingRepository } from '@/repositories/vendorBooking.repository';
-import { weddingEventRepository } from '@/repositories/weddingEvent.repository';
 import { weddingRepository } from '@/repositories/wedding.repository';
 import { payoutRepository } from '@/repositories/payout.repository';
 import { commissionRateRepository } from '@/repositories/commissionRate.repository';
@@ -17,9 +16,10 @@ import { NotFoundError, InvalidTransitionError } from '@/lib/errors';
 async function findVendorBookingInWedding(weddingId: string, vendorBookingId: string) {
   const vendorBooking = await vendorBookingRepository.findById(vendorBookingId);
   if (!vendorBooking) throw new NotFoundError('VendorBooking', vendorBookingId);
-  const event = await weddingEventRepository.findById(vendorBooking.weddingEventId);
-  if (!event || event.weddingId !== weddingId) throw new NotFoundError('VendorBooking', vendorBookingId);
-  return vendorBooking;
+  if (vendorBooking.weddingId !== weddingId) throw new NotFoundError('VendorBooking', vendorBookingId);
+  // A payout is to a vendor: a service Shaadi Shopping arranges itself has none (PR A correction).
+  if (!vendorBooking.vendorId) throw new InvalidTransitionError('This service is arranged by Shaadi Shopping — there is no vendor to pay');
+  return { ...vendorBooking, vendorId: vendorBooking.vendorId };
 }
 
 export const payoutService = {

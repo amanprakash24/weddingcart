@@ -27,7 +27,8 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
 const assignmentInclude = {
   vendor: { select: { id: true, name: true, categoryId: true, category: { select: { name: true } } } },
-  weddingEvent: { select: { id: true, type: true, label: true, date: true, wedding: { select: { id: true, weddingNumber: true, status: true, customer: { select: { name: true } }, couple: { select: { brideName: true, groomName: true } } } } } },
+  weddingEvent: { select: { id: true, type: true, label: true, date: true } }, // optional: a service need not be part of a function
+  wedding: { select: { id: true, primaryDate: true, weddingNumber: true, status: true, customer: { select: { name: true } }, couple: { select: { brideName: true, groomName: true } } } },
   payouts: { select: { id: true, status: true, grossAmount: true, commissionRate: true, commissionAmount: true, netAmount: true, paidAt: true } },
   workOrder: { select: { id: true, number: true, status: true, pricingModel: true, vendorPayable: true, clientPrice: true, commissionRate: true, commissionAmount: true, adjustments: { orderBy: { createdAt: 'asc' }, select: { id: true, kind: true, payableDelta: true, clientPriceDelta: true, reason: true, createdAt: true } } } },
   vendorPayments: { orderBy: [{ paidOn: 'asc' }, { createdAt: 'asc' }] },
@@ -35,8 +36,14 @@ const assignmentInclude = {
 
 type Loaded = Awaited<ReturnType<typeof loadAssignments>>[number];
 
-async function loadAssignments(where: { weddingEvent?: { weddingId: string }; vendorId?: string }) {
-  return prisma.vendorBooking.findMany({ where, include: assignmentInclude, orderBy: [{ weddingEvent: { date: 'asc' } }, { createdAt: 'asc' }] });
+// Vendors' work only: a service Shaadi Shopping arranges itself (no vendor) is never owed to anyone here (PR A correction).
+async function loadAssignments(where: { weddingId?: string; vendorId?: string }) {
+  const rows = await prisma.vendorBooking.findMany({
+    where: { ...where, provider: 'VENDOR' },
+    include: assignmentInclude,
+    orderBy: [{ serviceDate: { sort: 'asc', nulls: 'last' } }, { weddingEvent: { date: 'asc' } }, { createdAt: 'asc' }],
+  });
+  return rows.flatMap((a) => (a.vendor && a.vendorId ? [{ ...a, vendorId: a.vendorId, vendor: a.vendor }] : []));
 }
 
 // The current commission % per vendor category. A category with no rate set up (and no global rate) is null — shown as "not set
@@ -127,13 +134,15 @@ function workView(a: Loaded, rates: Map<string, number | null>): WorkView {
     payments.unshift({ id: payout.id, amount: payout.netAmount, paidOn: payout.paidAt ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(payout.paidAt) : '', method: 'PAYOUT', methodLabel: 'Payout (earlier)', reference: null, note: null, voided: false, voidReason: null, legacyPayout: true });
   }
   const ev = a.weddingEvent;
+  const w = a.wedding;
   return {
     id: a.id,
-    weddingId: ev.wedding.id,
-    weddingNumber: ev.wedding.weddingNumber,
-    coupleName: ev.wedding.customer?.name || [ev.wedding.couple?.brideName, ev.wedding.couple?.groomName].filter(Boolean).join(' & ') || null,
-    functionName: ev.label || ev.type.charAt(0) + ev.type.slice(1).toLowerCase().replace(/_/g, ' '),
-    functionDate: ev.date.toISOString(),
+    weddingId: a.weddingId,
+    weddingNumber: w.weddingNumber,
+    coupleName: w.customer?.name || [w.couple?.brideName, w.couple?.groomName].filter(Boolean).join(' & ') || null,
+    // a service outside any function reads by what it is (PR A correction)
+    functionName: ev ? ev.label || ev.type.charAt(0) + ev.type.slice(1).toLowerCase().replace(/_/g, ' ') : a.description || a.serviceCategory || 'Service',
+    functionDate: (a.serviceDate ?? ev?.date ?? w.primaryDate).toISOString(),
     vendorId: a.vendor.id,
     vendorName: a.vendor.name,
     category: a.vendor.category?.name ?? '',
@@ -211,7 +220,7 @@ function hideCommission(m: AssignmentMoney): AssignmentMoney {
 export const vendorPaymentService = {
   // Admin: one wedding, vendor by vendor. Callers check money access first (full access only — vendor money).
   async forWedding(weddingId: string, opts: { seesCommission: boolean }): Promise<{ vendors: VendorGroup[]; totals: MoneyTotals }> {
-    const loaded = await loadAssignments({ weddingEvent: { weddingId } });
+    const loaded = await loadAssignments({ weddingId });
     const rates = await ratesFor(loaded.map((a) => a.vendor.categoryId));
     let works = loaded.map((a) => workView(a, rates));
     const totals = moneyTotals(works.map((w) => w.money), loaded.map((a) => ({ id: a.id, status: a.status, agreedPrice: a.agreedPrice })));
@@ -245,10 +254,10 @@ export const vendorPaymentService = {
   // payments recorded one by one, and the commission on works now fully paid that way (a payout's own commission is counted
   // from the payout).
   async companyTotals(): Promise<{ outstanding: number; worksLeft: number; unknownWorks: number; ledgerPaid: number; settledLedgerCommission: number }> {
-    const loaded = await prisma.vendorBooking.findMany({
-      where: { OR: [{ status: { in: ['CONFIRMED', 'COMPLETED'] } }, { vendorPayments: { some: { voidedAt: null } } }] },
+    const loaded = (await prisma.vendorBooking.findMany({
+      where: { provider: 'VENDOR', OR: [{ status: { in: ['CONFIRMED', 'COMPLETED'] } }, { vendorPayments: { some: { voidedAt: null } } }] },
       include: { vendor: { select: { categoryId: true } }, payouts: true, workOrder: { include: { adjustments: true } }, vendorPayments: { select: { amount: true, voidedAt: true } } },
-    });
+    })).flatMap((a) => (a.vendor ? [{ ...a, vendor: a.vendor }] : []));
     const rates = await ratesFor(loaded.map((a) => a.vendor.categoryId));
     let outstanding = 0, worksLeft = 0, unknownWorks = 0, ledgerPaid = 0, settledLedgerCommission = 0;
     for (const a of loaded) {
@@ -281,20 +290,23 @@ export const vendorPaymentService = {
       await auditAs(tx, actorId); // finance audit: who is acting (lib/finance/audit.ts)
       await tx.$queryRaw`SELECT id FROM vendor_bookings WHERE id = ${vendorBookingId} FOR UPDATE`;
       const a = await tx.vendorBooking.findFirst({
-        where: { id: vendorBookingId, weddingEvent: { weddingId } },
+        where: { id: vendorBookingId, weddingId },
         include: { vendor: { select: { id: true, name: true, categoryId: true } }, payouts: true, workOrder: { include: { adjustments: true } }, vendorPayments: { select: { amount: true, voidedAt: true } } },
       });
       if (!a) throw new NotFoundError('VendorBooking', vendorBookingId);
+      if (!a.vendor || !a.vendorId) throw new ConflictError('This service is arranged by Shaadi Shopping — there is no vendor to pay');
+      const vendor = a.vendor;
+      const vendorId = a.vendorId;
       if (a.status !== 'CONFIRMED' && a.status !== 'COMPLETED') throw new ConflictError('Payments are recorded only for work the vendor has confirmed');
       const payout = a.payouts[0] ?? null;
       if (payout?.status === 'PENDING') throw new ConflictError('This work has an earlier payout waiting to be marked paid — mark that paid first, or record payments only');
-      const rates = await ratesFor([a.vendor.categoryId]);
+      const rates = await ratesFor([vendor.categoryId]);
       const money = assignmentMoney({
         id: a.id,
         status: a.status,
         venueStatus: a.venueStatus,
         agreedPrice: a.agreedPrice,
-        pricingModel: a.pricingModel, vendorPrice: a.vendorPrice, workOrder: a.workOrder, vendorDone: a.vendorDoneAt !== null, currentRate: rates.get(a.vendor.categoryId) ?? null,
+        pricingModel: a.pricingModel, vendorPrice: a.vendorPrice, workOrder: a.workOrder, vendorDone: a.vendorDoneAt !== null, currentRate: rates.get(vendor.categoryId) ?? null,
         payout: payout ? { status: payout.status, commissionRate: payout.commissionRate, commissionAmount: payout.commissionAmount, netAmount: payout.netAmount } : null,
         payments: a.vendorPayments.map((p) => ({ amount: p.amount, voided: p.voidedAt !== null })),
       });
@@ -308,11 +320,11 @@ export const vendorPaymentService = {
       if (!c.ok) throw new ValidationError(c.error);
       const overridden = isFinal && a.status !== 'COMPLETED';
       if (overridden) await auditAs(tx, actorId, `final payment before verification: ${override}`);
-      const created = await tx.vendorPayment.create({ data: { ...c.value, vendorBooking: { connect: { id: a.id } }, vendor: { connect: { id: a.vendorId } }, recordedById: actorId, ...(overridden ? { finalOverrideReason: override, finalOverrideById: actorId } : {}) } });
+      const created = await tx.vendorPayment.create({ data: { ...c.value, vendorBooking: { connect: { id: a.id } }, vendor: { connect: { id: vendorId } }, recordedById: actorId, ...(overridden ? { finalOverrideReason: override, finalOverrideById: actorId } : {}) } });
       await tx.activityLog.create({
         data: {
           type: ActivityType.STATUS_CHANGED,
-          summary: `Paid ${a.vendor.name} ${inr(c.value.amount)} by ${methodLabel(c.value.method)}${c.value.reference ? ` (ref ${c.value.reference})` : ''} on ${ymd(c.value.paidOn)} — ${inr((money.remaining ?? 0) - c.value.amount)} left to pay on this work`,
+          summary: `Paid ${vendor.name} ${inr(c.value.amount)} by ${methodLabel(c.value.method)}${c.value.reference ? ` (ref ${c.value.reference})` : ''} on ${ymd(c.value.paidOn)} — ${inr((money.remaining ?? 0) - c.value.amount)} left to pay on this work`,
           wedding: { connect: { id: weddingId } },
           vendorBooking: { connect: { id: a.id } },
           performedBy: actorId ? { connect: { id: actorId } } : undefined,
@@ -328,7 +340,7 @@ export const vendorPaymentService = {
     if (!r.ok) throw new ValidationError(r.error);
     return prisma.$transaction(async (tx) => {
       await auditAs(tx, actorId); // finance audit: who is acting (lib/finance/audit.ts)
-      const p = await tx.vendorPayment.findFirst({ where: { id: paymentId, vendorBooking: { weddingEvent: { weddingId } } }, include: { vendor: { select: { name: true } } } });
+      const p = await tx.vendorPayment.findFirst({ where: { id: paymentId, vendorBooking: { weddingId } }, include: { vendor: { select: { name: true } } } });
       if (!p) throw new NotFoundError('VendorPayment', paymentId);
       if (p.voidedAt) throw new ConflictError('This payment entry was already voided');
       const updated = await tx.vendorPayment.update({ where: { id: p.id }, data: { voidedAt: new Date(), voidedById: actorId, voidReason: r.value } });

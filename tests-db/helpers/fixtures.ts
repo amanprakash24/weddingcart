@@ -46,6 +46,9 @@ export function createFixtures(app: App) {
     vendorId,
     category,
   });
+  // A line for the Wedding function (on the wedding date). Since the PR A correction a line that names no function is a service of the
+  // wedding with no function, so tests that need "the Wedding function" say so, as a real quotation would.
+  const atWedding = <L extends ReturnType<typeof line>>(l: L) => ({ ...l, functionLabel: 'Wedding' }) as L;
 
   async function sentQuote(consultationId: string, input: { items?: ReturnType<typeof line>[]; advance?: number; discount?: number } = {}) {
     const [vendor] = await vendors(1);
@@ -53,7 +56,7 @@ export function createFixtures(app: App) {
       'CONSULTATION',
       consultationId,
       {
-        items: input.items ?? [line('Venue hire', 300000, 1, vendor.id)],
+        items: input.items ?? [atWedding(line('Venue hire', 300000, 1, vendor.id))],
         advanceAmount: input.advance ?? 100000,
         discount: input.discount,
         validUntil: inDays(10),
@@ -121,7 +124,7 @@ export function createFixtures(app: App) {
     await prisma.consultation.deleteMany({ where: { id: { in: ids } } });
   }
 
-  return { runId, consultation, vendors, line, sentQuote, acceptedQuote, bookedQuote, payConfirmation, confirmedBooking, purge };
+  return { runId, consultation, vendors, line, atWedding, sentQuote, acceptedQuote, bookedQuote, payConfirmation, confirmedBooking, purge };
 }
 
 export type Fixtures = ReturnType<typeof createFixtures>;

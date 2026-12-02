@@ -266,6 +266,7 @@ export default function WeddingWorkspaceClient({ id }: { id: string }) {
           <SsPlanningCard events={workspace.events} coordinatorName={workspace.wedding.coordinatorName} />
           <FunctionsPanel
             events={workspace.events}
+            servicesWithoutFunction={workspace.servicesWithoutFunction ?? []}
             unassigned={view.vendors.filter((r) => r.state === 'unassigned')}
             defaultCity={workspace.wedding.city}
             onAddFunction={addFunction}
@@ -287,8 +288,8 @@ export default function WeddingWorkspaceClient({ id }: { id: string }) {
             onRefresh={load}
           />
           {/* Vendors — money and work (25 Nov 2026): owed, paid, left, work status; payments recorded one by one */}
-          <VendorMoneyPanel weddingId={id} refreshKey={workspace.events.reduce((n, e) => n + e.vendorBookings.length, 0)} />
-          <ServiceRequirements events={workspace.events} unassigned={view.vendors.filter((r) => r.state === 'unassigned')} />
+          <VendorMoneyPanel weddingId={id} refreshKey={workspace.events.reduce((n, e) => n + e.vendorBookings.length, workspace.servicesWithoutFunction?.length ?? 0)} />
+          <ServiceRequirements events={workspace.events} servicesWithoutFunction={workspace.servicesWithoutFunction ?? []} unassigned={view.vendors.filter((r) => r.state === 'unassigned')} />
           {/* Client OS → Vendors (22 Nov 2026): quotes the couple asked for, and the vendors they hired themselves */}
           <CoupleVendorRequests weddingId={id} />
           {/* Client OS → Checklist & Budget (25 Nov 2026): the couple's own, read-only here */}

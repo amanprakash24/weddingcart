@@ -26,13 +26,16 @@ const CHANNEL_LABEL: Record<string, string> = { WHATSAPP: 'WhatsApp', PHONE: 'ph
 import type { QuotationPrefillLine } from './quotationPrefill';
 import ConfirmationsBox from './ConfirmationsBox';
 import { SS_PLANNING, isShaadiShoppingBusiness, planningScope } from '@/lib/planning/ssPlanning';
+import { LINE_FUNCTIONS, functionOf } from '@/lib/wedding/lineFunctions';
+import { FUNCTION_TYPE_LABELS } from '@/lib/wedding/functions';
 export type { QuotationPrefillLine } from './quotationPrefill';
 
 interface DraftLine {
   description: string;
   category: string;
   functionLabel: string;
-  eventDate: string; // YYYY-MM-DD — with the function, where this service sits in the wedding (PR A)
+  eventDate: string; // YYYY-MM-DD — the day of this service (PR A)
+  arrangedBySs: boolean; // Shaadi Shopping arranges it itself — no vendor (PR A correction)
   vendor: VendorHit | null; // who provides this line — shown to the couple on the proposal (08-quotation.md §16)
   unitPrice: string;
   quantity: string;
@@ -54,11 +57,11 @@ interface Draft {
   notes: string;
 }
 
-const emptyLine = (eventDate = ''): DraftLine => ({ description: '', category: '', functionLabel: '', eventDate, vendor: null, unitPrice: '', quantity: '1' });
+const emptyLine = (eventDate = ''): DraftLine => ({ description: '', category: '', functionLabel: '', eventDate, arrangedBySs: false, vendor: null, unitPrice: '', quantity: '1' });
 // The lead's date as a default for new lines — only when it is a real YYYY-MM-DD.
 const defaultDay = (d: string | null) => (d && /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : '');
-// Suggestions for a line's function; any other name ("Accommodation", "Welcome dinner") is allowed and becomes its own function.
-const FUNCTION_SUGGESTIONS = ['Engagement', 'Tilak', 'Haldi', 'Mehndi', 'Sangeet', 'Wedding', 'Reception', 'Accommodation'];
+// A line's function is an occasion picked from this list, or none: a service (Accommodation, Catering …) is never a function.
+const FUNCTION_CHOICES = LINE_FUNCTIONS.map((t) => FUNCTION_TYPE_LABELS[t]);
 
 const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 const toNumber = (value: string) => Math.max(0, Math.floor(Number(value) || 0));
@@ -91,8 +94,10 @@ function draftFromQuotation(q: WorkspaceQuotation): Draft {
     items: q.items.map((i) => ({
       description: i.description,
       category: i.category ?? '',
-      functionLabel: i.functionLabel ?? '',
+      // an older line's free text that is not an occasion ("Accommodation") reads as no function
+      functionLabel: functionOf(i.functionLabel) ? FUNCTION_TYPE_LABELS[functionOf(i.functionLabel)!] : '',
       eventDate: i.eventDate ? i.eventDate.slice(0, 10) : '',
+      arrangedBySs: i.arrangedBySs ?? false,
       vendor: i.vendor ? { id: i.vendor.id, name: i.vendor.name, city: i.vendor.city, category: i.vendor.category } : null,
       unitPrice: String(i.unitPrice),
       quantity: String(i.quantity),
@@ -173,10 +178,10 @@ const QuotationPanel = forwardRef<
   const save = async () => {
     if (!editing || saving) return;
     const d = editing.draft;
-    // Every line says which function and day it is for (PR A): that is how the wedding is built when the couple confirms.
-    const missing = d.items.findIndex((i) => !i.functionLabel.trim() || !i.eventDate);
+    // Every line says which day it is for (PR A); its function is optional — a service need not be part of one.
+    const missing = d.items.findIndex((i) => !i.eventDate);
     if (missing !== -1) {
-      setFormError(`Line ${missing + 1}: add its function and date — the wedding's functions are built from them.`);
+      setFormError(`Line ${missing + 1}: add its date.`);
       return;
     }
     setSaving(true);
@@ -187,6 +192,7 @@ const QuotationPanel = forwardRef<
         category: i.category || null,
         functionLabel: i.functionLabel || null,
         eventDate: i.eventDate || null,
+        arrangedBySs: !i.vendor && i.arrangedBySs,
         vendorId: i.vendor?.id ?? null,
         unitPrice: toNumber(i.unitPrice),
         quantity: Math.max(1, toNumber(i.quantity)),
@@ -427,14 +433,15 @@ const QuotationPanel = forwardRef<
                 >
                   ✕
                 </button>
-                <input
+                <select
                   className={`${inputClass} col-span-12 sm:col-span-4`}
-                  placeholder="Function (e.g. Wedding, Mehndi)"
                   aria-label="Function"
-                  list="quotation-function-names"
                   value={line.functionLabel}
                   onChange={(e) => setLine(index, { functionLabel: e.target.value })}
-                />
+                >
+                  <option value="">No function</option>
+                  {FUNCTION_CHOICES.map((f) => <option key={f} value={f}>{f}</option>)}
+                </select>
                 <input
                   className={`${inputClass} col-span-6 sm:col-span-4`}
                   type="date"
@@ -451,12 +458,20 @@ const QuotationPanel = forwardRef<
                   onChange={(e) => setLine(index, { category: e.target.value })}
                 />
                 <div className="col-span-12 grid gap-1.5">
-                  <VendorPicker
-                    picked={line.vendor}
-                    onPick={(v) => setLine(index, { vendor: v })}
-                    onClear={() => setLine(index, { vendor: null })}
-                  />
-                  {!line.vendor &&
+                  {!line.arrangedBySs && (
+                    <VendorPicker
+                      picked={line.vendor}
+                      onPick={(v) => setLine(index, { vendor: v })}
+                      onClear={() => setLine(index, { vendor: null })}
+                    />
+                  )}
+                  {!line.vendor && (
+                    <label className="flex w-fit items-center gap-2 text-xs text-gray-700">
+                      <input type="checkbox" checked={line.arrangedBySs} onChange={(e) => setLine(index, { arrangedBySs: e.target.checked })} />
+                      Arranged by Shaadi Shopping (no vendor)
+                    </label>
+                  )}
+                  {!line.vendor && !line.arrangedBySs &&
                     (() => {
                       const s = suggestedVendor(line, vendorSuggestions);
                       return s ? (
@@ -468,9 +483,6 @@ const QuotationPanel = forwardRef<
                 </div>
               </div>
             ))}
-            <datalist id="quotation-function-names">
-              {FUNCTION_SUGGESTIONS.map((f) => <option key={f} value={f} />)}
-            </datalist>
             <button type="button" onClick={() => setDraft({ items: [...editing.draft.items, emptyLine(editing.draft.items.at(-1)?.eventDate ?? defaultDay(lineDate))] })} className="text-xs text-amber-600 hover:underline">
               + Add line
             </button>

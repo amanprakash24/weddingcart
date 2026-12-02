@@ -22,6 +22,7 @@ function makePrismaMock(vendorBookingStatus: string, existingPayouts: unknown[] 
     vendorBooking: {
       findUnique: mock(async () => ({
         id: 'vb-1',
+        weddingId: 'wedding-1',
         weddingEventId: 'we-1',
         vendorId: 'vendor-1',
         status: vendorBookingStatus,

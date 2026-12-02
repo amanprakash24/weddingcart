@@ -77,11 +77,11 @@ dbDescribe('Golden Wedding Workflow — Rahul & Priya (real database)', () => {
       consultationId,
       {
         items: [
-          fx.line('Grand Ballroom — 500 guests', 200000, 1, vendors[VENUE].id, 'Venues'),
-          fx.line('Catering per plate', 300, 500, vendors[CATERING].id, 'Catering'),
-          fx.line('Stage & mandap decoration', 80000, 1, vendors[DECOR].id, 'Decorators'),
-          fx.line('Photography & video', 50000, 1, vendors[PHOTO].id, 'Photo & Video'),
-          fx.line('DJ & sound', 20000, 1, vendors[DJ].id, 'DJ'),
+          fx.atWedding(fx.line('Grand Ballroom — 500 guests', 200000, 1, vendors[VENUE].id, 'Venues')),
+          fx.atWedding(fx.line('Catering per plate', 300, 500, vendors[CATERING].id, 'Catering')),
+          fx.atWedding(fx.line('Stage & mandap decoration', 80000, 1, vendors[DECOR].id, 'Decorators')),
+          fx.atWedding(fx.line('Photography & video', 50000, 1, vendors[PHOTO].id, 'Photo & Video')),
+          fx.atWedding(fx.line('DJ & sound', 20000, 1, vendors[DJ].id, 'DJ')),
         ],
         advanceAmount: 200000,
         validUntil: inDays(14),
@@ -125,7 +125,7 @@ dbDescribe('Golden Wedding Workflow — Rahul & Priya (real database)', () => {
     expect(booking.items).toHaveLength(5);
     expect(booking.weddingDate?.toISOString().slice(0, 10)).toBe(WEDDING_DATE);
     expect(booking.guestCount).toBe(500);
-    expect(booking.items.find((i) => i.packageName === 'Catering per plate')).toMatchObject({ price: 300, quantity: 500 });
+    expect(booking.items.find((i) => i.packageName === 'Catering per plate (Wedding)')).toMatchObject({ price: 300, quantity: 500 });
     expect(await app.prisma.booking.count({ where: { quotationId } })).toBe(1);
     // the agreement is frozen and the booking's invoice — exactly the 25% (₹1,25,000), not the quote's typed ₹2,00,000 advance — exists before any wedding
     expect(await app.prisma.commercialAgreement.findFirstOrThrow({ where: { confirmationId: null, quotationId } })).toMatchObject({ agreementTotal: 500000, confirmationAmount: 125000, bookingId });
@@ -170,7 +170,7 @@ dbDescribe('Golden Wedding Workflow — Rahul & Priya (real database)', () => {
     expect(workspace.tasks).toHaveLength(6);
     expect(workspace.tasks.map((t) => t.title)).toContain('Give the couple their My Wedding sign-in code');
     // no orphaned operational records
-    expect(await app.prisma.vendorBooking.count({ where: { weddingEvent: { weddingId } } })).toBe(5);
+    expect(await app.prisma.vendorBooking.count({ where: { weddingId } })).toBe(5);
     expect(await app.prisma.task.count({ where: { weddingId, weddingEventId: null, vendorBookingId: { not: null } } })).toBe(0);
   });
 

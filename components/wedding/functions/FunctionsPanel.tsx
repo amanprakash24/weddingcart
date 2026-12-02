@@ -16,7 +16,7 @@ type Booking = WorkspaceWeddingEvent['vendorBookings'][number];
 type FunctionChoice = { id: string; name: string; date: string };
 
 export interface ServiceDetailsInput {
-  weddingEventId: string;
+  weddingEventId: string | null; // null = not part of any function
   serviceDate: string | null; // YYYY-MM-DD
   serviceCategory: string | null;
   description: string | null;
@@ -71,8 +71,42 @@ export interface FunctionsHandlers {
 
 // The wedding's functions, each with its date, place, budget and the services (vendors) it needs — and the actions to run them:
 // add / edit / delete a function; confirm, decline, complete, re-price, replace or cancel a vendor; assign one to a quoted service.
-export default function FunctionsPanel({ events, unassigned, defaultCity, ...h }: { events: WorkspaceWeddingEvent[]; unassigned: VendorRow[]; defaultCity: string } & FunctionsHandlers) {
+export default function FunctionsPanel({ events, unassigned, defaultCity, servicesWithoutFunction = [], ...h }: { events: WorkspaceWeddingEvent[]; unassigned: VendorRow[]; defaultCity: string; servicesWithoutFunction?: Booking[] } & FunctionsHandlers) {
   const [adding, setAdding] = useState(false);
+  const functions = events.map((e) => ({ id: e.id, name: functionLabel(e), date: e.date }));
+  // Services that are not part of any function — Accommodation, Catering, a hall … (PR A correction, 26 Nov 2026)
+  const loose = servicesWithoutFunction.filter((b) => b.status !== 'CANCELLED');
+  const looseUnassigned = unassigned.filter((r) => !r.weddingEventId);
+  return (
+    <div className="space-y-4">
+    {(loose.length > 0 || looseUnassigned.length > 0) && (
+      <section aria-label="Services not part of a function" className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5">
+        <h2 className="text-[11px] font-bold uppercase tracking-widest text-gray-400">Services · not part of a function · {loose.length + looseUnassigned.length}</h2>
+        <p className="mt-1 text-xs text-gray-500">Accommodation, catering, a hall … each on its own date. Use <b>Edit details</b> to put one under a function.</p>
+        <div className="mt-3 grid grid-cols-1 gap-2">
+          {[...loose]
+            .sort((a, b) => (a.serviceDate ?? '').localeCompare(b.serviceDate ?? ''))
+            .map((b) => <ServiceRow key={b.id} booking={b} functionId={null} functions={functions} {...h} />)}
+          {looseUnassigned.map((row) => <UnassignedService key={row.key} row={row} onAssign={h.onAssign} onRemove={h.onRemoveService} />)}
+        </div>
+      </section>
+    )}
+    <FunctionsSection events={events} unassigned={unassigned} defaultCity={defaultCity} functions={functions} adding={adding} setAdding={setAdding} {...h} />
+    </div>
+  );
+}
+
+// A quoted service still waiting for a vendor (the coordinator and the founder assign it; others only see that it waits).
+function UnassignedService({ row, onAssign, onRemove }: { row: VendorRow; onAssign: FunctionsHandlers['onAssign']; onRemove: FunctionsHandlers['onRemoveService'] }) {
+  const { vendorMoney } = useWorkspaceMoney();
+  return (
+    <div className="rounded-xl border border-dashed border-amber-300 bg-amber-50/40 p-3">
+      {vendorMoney ? <UnassignedRow row={row} onAssign={onAssign} onRemove={onRemove} /> : <p className="text-sm text-gray-700">{row.name} — not assigned to a vendor yet</p>}
+    </div>
+  );
+}
+
+function FunctionsSection({ events, unassigned, defaultCity, functions, adding, setAdding, ...h }: { events: WorkspaceWeddingEvent[]; unassigned: VendorRow[]; defaultCity: string; functions: FunctionChoice[]; adding: boolean; setAdding: (v: boolean) => void } & FunctionsHandlers) {
   return (
     <section aria-label="Functions" className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5">
       <div className="flex items-center justify-between gap-3">
@@ -93,7 +127,7 @@ export default function FunctionsPanel({ events, unassigned, defaultCity, ...h }
               key={event.id}
               event={event}
               unassigned={unassigned.filter((r) => r.weddingEventId === event.id)}
-              functions={events.map((e) => ({ id: e.id, name: functionLabel(e), date: e.date }))}
+              functions={functions}
               {...h}
             />
           ))}
@@ -174,7 +208,7 @@ function FunctionCard({ event, unassigned, functions, ...h }: { event: Workspace
 
 type Mode = 'idle' | 'declining' | 'completing' | 'cancelling' | 'replacing' | 'pricing' | 'details';
 
-function ServiceRow({ booking, functionId, functions, ...h }: { booking: Booking; functionId: string; functions: FunctionChoice[] } & FunctionsHandlers) {
+function ServiceRow({ booking, functionId, functions, ...h }: { booking: Booking; functionId: string | null; functions: FunctionChoice[] } & FunctionsHandlers) {
   const [mode, setMode] = useState<Mode>('idle');
   const [reason, setReason] = useState('');
   const [price, setPrice] = useState(String(booking.agreedPrice));
@@ -184,6 +218,7 @@ function ServiceRow({ booking, functionId, functions, ...h }: { booking: Booking
   const back = () => { setMode('idle'); setReason(''); setPicked(null); };
   const done = (fn: () => Promise<void>) => run(async () => { await fn(); back(); });
   const s = booking.status;
+  const ours = booking.provider === 'SHAADI_SHOPPING'; // arranged by Shaadi Shopping itself — no vendor
   const canChange = s === 'PENDING_VENDOR_CONFIRMATION' || s === 'CONFIRMED';
   const amount = (text: string) => Number(text.replace(/,/g, ''));
   const valid = (text: string) => Number.isInteger(amount(text)) && amount(text) > 0;
@@ -246,17 +281,18 @@ function ServiceRow({ booking, functionId, functions, ...h }: { booking: Booking
               <button type="button" disabled={busy} onClick={() => setMode('declining')} className={ghost}>They declined</button>
             </>
           )}
-          {s === 'CONFIRMED' && <button type="button" disabled={busy} onClick={() => setMode('completing')} className={`${btn} bg-emerald-600 text-white disabled:opacity-40`}>Mark completed</button>}
+          {/* Shaadi Shopping's own service (PR A correction): no vendor to rate on time, pay, or replace. */}
+          {s === 'CONFIRMED' && <button type="button" disabled={busy} onClick={() => (ours ? run(() => h.onComplete(booking.id, true)) : setMode('completing'))} className={`${btn} bg-emerald-600 text-white disabled:opacity-40`}>Mark completed</button>}
           {/* "Calculate payout" retired 25 Nov 2026: payments are recorded one by one in "Vendors — money and work" below. */}
           {vendorMoney && booking.payout?.status === 'PENDING' && <button type="button" disabled={busy} onClick={markPaid} className={ghost}>Mark paid</button>}
           {/* Record payment where the team looks for it (26 Nov 2026): it opens this work's payment form in "Vendors — money and work". */}
-          {vendorMoney && (s === 'CONFIRMED' || s === 'COMPLETED') && booking.payout?.status !== 'PAID' && (
+          {vendorMoney && !ours && (s === 'CONFIRMED' || s === 'COMPLETED') && booking.payout?.status !== 'PAID' && (
             <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('vendor-money:record', { detail: booking.id }))} className={`${btn} border border-emerald-600 text-emerald-700`}>Record payment</button>
           )}
           {h.onEditServiceDetails && s !== 'COMPLETED' && <button type="button" onClick={() => setMode('details')} className={ghost}>Edit details</button>}
           {vendorMoney && canChange && !booking.workOrderNumber && <button type="button" onClick={() => { setPrice(String(booking.agreedPrice)); setMode('pricing'); }} className={ghost}>Edit price</button>}
-          {vendorMoney && (canChange || s === 'DECLINED') && <button type="button" onClick={() => { setNewPrice(String(booking.agreedPrice)); setMode('replacing'); }} className={ghost}>Replace vendor</button>}
-          {vendorMoney && (canChange || s === 'DECLINED') && <button type="button" onClick={() => setMode('cancelling')} className={`${btn} text-gray-500 hover:bg-gray-100`}>Cancel vendor</button>}
+          {vendorMoney && !ours && (canChange || s === 'DECLINED') && <button type="button" onClick={() => { setNewPrice(String(booking.agreedPrice)); setMode('replacing'); }} className={ghost}>Replace vendor</button>}
+          {vendorMoney && (canChange || s === 'DECLINED') && <button type="button" onClick={() => setMode('cancelling')} className={`${btn} text-gray-500 hover:bg-gray-100`}>{ours ? 'Cancel service' : 'Cancel vendor'}</button>}
         </div>
       )}
 
@@ -299,11 +335,11 @@ function ServiceRow({ booking, functionId, functions, ...h }: { booking: Booking
 
       {mode === 'cancelling' && (
         <div className="mt-2 grid grid-cols-1 gap-2">
-          <p className="text-xs text-gray-600">{booking.vendorName} is dropped and this service goes back to the list of things to assign. Nobody is messaged — tell the vendor yourself if needed.</p>
+          <p className="text-xs text-gray-600">{ours ? 'This service is no longer needed — it is taken off the wedding.' : `${booking.vendorName} is dropped and this service goes back to the list of things to assign. Nobody is messaged — tell the vendor yourself if needed.`}</p>
           <div className="flex flex-wrap items-center gap-2">
             <input aria-label="Why cancel" placeholder="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} className={`${input} min-w-0 flex-1`} />
-            <button type="button" disabled={busy} onClick={() => done(() => h.onCancelVendor(booking.id, reason.trim()))} className={`${btn} bg-red-600 text-white disabled:opacity-40`}>{busy ? 'Saving…' : 'Cancel vendor'}</button>
-            <button type="button" disabled={busy} onClick={back} className={`${btn} text-gray-500 hover:bg-gray-100`}>Keep them</button>
+            <button type="button" disabled={busy} onClick={() => done(() => h.onCancelVendor(booking.id, reason.trim()))} className={`${btn} bg-red-600 text-white disabled:opacity-40`}>{busy ? 'Saving…' : ours ? 'Cancel service' : 'Cancel vendor'}</button>
+            <button type="button" disabled={busy} onClick={back} className={`${btn} text-gray-500 hover:bg-gray-100`}>{ours ? 'Keep it' : 'Keep them'}</button>
           </div>
         </div>
       )}
@@ -353,13 +389,13 @@ function AddService({ onAdd, onCancel }: { onAdd: (vendorId: string, price: numb
 // was sent, so they stay fixed here (cancel and re-issue to move the work).
 function ServiceDetailsForm({ booking, functionId, functions, busy, onSave, onBack }: {
   booking: Booking;
-  functionId: string;
+  functionId: string | null;
   functions: FunctionChoice[];
   busy: boolean;
   onSave: (input: ServiceDetailsInput) => void;
   onBack: () => void;
 }) {
-  const [fnId, setFnId] = useState(functionId);
+  const [fnId, setFnId] = useState(functionId ?? '');
   const [day, setDay] = useState(dayOf(booking.serviceDate));
   const [category, setCategory] = useState(booking.serviceCategory ?? '');
   const [description, setDescription] = useState(booking.description ?? '');
@@ -368,12 +404,13 @@ function ServiceDetailsForm({ booking, functionId, functions, busy, onSave, onBa
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        onSave({ weddingEventId: fnId, serviceDate: day || null, serviceCategory: category.trim() || null, description: description.trim() || null });
+        onSave({ weddingEventId: fnId || null, serviceDate: day || null, serviceCategory: category.trim() || null, description: description.trim() || null });
       }}
       className="mt-2 grid grid-cols-1 gap-2 rounded-lg bg-gray-50 p-3 sm:grid-cols-2"
     >
       <label className="grid gap-1 text-xs text-gray-600">Function
         <select aria-label="Function" value={fnId} disabled={locked} onChange={(e) => setFnId(e.target.value)} className={input}>
+          <option value="">Not part of a function</option>
           {functions.map((f) => <option key={f.id} value={f.id}>{f.name}{dateWords(f.date) ? ` · ${dateWords(f.date)}` : ''}</option>)}
         </select>
       </label>

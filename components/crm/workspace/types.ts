@@ -113,6 +113,7 @@ export interface WorkspaceQuotation {
     category: string | null;
     functionLabel: string | null;
     eventDate: string | null; // ISO; the day this line happens (PR A)
+    arrangedBySs?: boolean; // Shaadi Shopping arranges it itself (PR A correction)
     vendorId: string | null;
     vendor: { id: string; name: string; city: string; category: string } | null;
     unitPrice: number;

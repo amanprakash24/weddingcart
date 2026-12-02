@@ -10,7 +10,7 @@ const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 const btn = 'min-h-9 rounded-lg px-3 py-1.5 text-sm font-medium';
 
 export interface AssignInput {
-  weddingEventId: string;
+  weddingEventId: string | null; // null = a service not part of any function
   vendorId: string;
   agreedPrice: number;
   resolvesTaskId: string;
@@ -110,7 +110,7 @@ export function UnassignedRow({ row, onAssign, onRemove }: { row: VendorRow; onA
   const [price, setPrice] = useState(row.quotedPrice ? String(row.quotedPrice) : '');
 
   const amount = Number(price.replace(/,/g, ''));
-  const ready = picked && Number.isInteger(amount) && amount > 0 && row.weddingEventId && row.taskId;
+  const ready = picked && Number.isInteger(amount) && amount > 0 && row.taskId;
 
   return (
     <div>
@@ -139,7 +139,7 @@ export function UnassignedRow({ row, onAssign, onRemove }: { row: VendorRow; onA
             <button
               type="button"
               disabled={busy || !ready}
-              onClick={() => run(async () => { await onAssign({ weddingEventId: row.weddingEventId as string, vendorId: (picked as VendorHit).id, agreedPrice: amount, resolvesTaskId: row.taskId as string }); setOpen(false); })}
+              onClick={() => run(async () => { await onAssign({ weddingEventId: row.weddingEventId ?? null, vendorId: (picked as VendorHit).id, agreedPrice: amount, resolvesTaskId: row.taskId as string }); setOpen(false); })}
               className={`${btn} bg-emerald-600 text-white disabled:opacity-40`}
             >
               {busy ? 'Saving…' : 'Assign'}

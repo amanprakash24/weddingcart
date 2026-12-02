@@ -37,7 +37,12 @@ async function vendorById(vendorId: string) {
 // commission (money design rule 1, 25 Nov 2026). null for a member without view_financials, left out here on the server.
 function bookingView(payable: number | null, booking: {
   id: string; status: string; venueStatus: VenueBookingStatus; agreedPrice: number; respondedAt: Date | null; vendorDoneAt: Date | null;
-  weddingEvent: { id: string; type: string; label: string | null; date: Date; startTime: string | null; venueName: string | null; venueAddress: string | null; city: string; wedding: { id: string; weddingNumber: string; weddingType: string | null; guestCount: number | null; customer: { name: string | null } | null; events: { id: string; type: string; label: string | null; date: Date; startTime: string | null; venueName: string | null; city: string }[] } };
+  // A service may be outside any function (PR A correction): then it reads by what it is, on its own day, in the wedding's city.
+  weddingEvent: { id: string; type: string; label: string | null; date: Date; startTime: string | null; venueName: string | null; venueAddress: string | null; city: string } | null;
+  wedding: { id: string; weddingNumber: string; weddingType: string | null; guestCount: number | null; primaryDate: Date; city: string; customer: { name: string | null } | null; events: { id: string; type: string; label: string | null; date: Date; startTime: string | null; venueName: string | null; city: string }[] };
+  description: string | null;
+  serviceCategory: string | null;
+  serviceDate: Date | null;
   vendorPackage: { name: string; description: string } | null;
   tasks: { id: string; title: string; status: string; dueAt: Date | null }[];
 }) {
@@ -51,18 +56,18 @@ function bookingView(payable: number | null, booking: {
     respondedAt: booking.respondedAt?.toISOString() ?? null,
     vendorDone: booking.vendorDoneAt !== null, // the vendor said the work is done (PR 6)
     event: {
-      id: booking.weddingEvent.wedding.id,
-      name: booking.weddingEvent.wedding.customer?.name || booking.weddingEvent.wedding.weddingNumber,
-      reference: booking.weddingEvent.wedding.weddingNumber,
-      type: booking.weddingEvent.wedding.weddingType || 'Event',
-      guestCount: booking.weddingEvent.wedding.guestCount,
-      function: booking.weddingEvent.label || booking.weddingEvent.type,
-      date: booking.weddingEvent.date.toISOString(),
-      startTime: booking.weddingEvent.startTime,
-      venueName: booking.weddingEvent.venueName,
-      venueAddress: booking.weddingEvent.venueAddress,
-      city: booking.weddingEvent.city,
-      functions: booking.weddingEvent.wedding.events.map((event) => ({ id: event.id, name: event.label || event.type, date: event.date.toISOString(), startTime: event.startTime, venueName: event.venueName, city: event.city })),
+      id: booking.wedding.id,
+      name: booking.wedding.customer?.name || booking.wedding.weddingNumber,
+      reference: booking.wedding.weddingNumber,
+      type: booking.wedding.weddingType || 'Event',
+      guestCount: booking.wedding.guestCount,
+      function: booking.weddingEvent ? booking.weddingEvent.label || booking.weddingEvent.type : booking.description || booking.serviceCategory || 'Service',
+      date: (booking.serviceDate ?? booking.weddingEvent?.date ?? booking.wedding.primaryDate).toISOString(),
+      startTime: booking.weddingEvent?.startTime ?? null,
+      venueName: booking.weddingEvent?.venueName ?? null,
+      venueAddress: booking.weddingEvent?.venueAddress ?? null,
+      city: booking.weddingEvent?.city ?? booking.wedding.city,
+      functions: booking.wedding.events.map((event) => ({ id: event.id, name: event.label || event.type, date: event.date.toISOString(), startTime: event.startTime, venueName: event.venueName, city: event.city })),
     },
     requirements: booking.vendorPackage ? { name: booking.vendorPackage.name, description: booking.vendorPackage.description } : null,
     tasks: booking.tasks.map((task) => ({ ...task, dueAt: task.dueAt?.toISOString() ?? null })),
@@ -70,15 +75,12 @@ function bookingView(payable: number | null, booking: {
 }
 
 const bookingInclude = {
-  weddingEvent: {
-    include: {
-      wedding: {
-        select: {
-          id: true, weddingNumber: true, weddingType: true, guestCount: true,
-          customer: { select: { name: true } },
-          events: { orderBy: { date: 'asc' as const }, select: { id: true, type: true, label: true, date: true, startTime: true, venueName: true, city: true } },
-        },
-      },
+  weddingEvent: true,
+  wedding: {
+    select: {
+      id: true, weddingNumber: true, weddingType: true, guestCount: true, primaryDate: true, city: true,
+      customer: { select: { name: true } },
+      events: { orderBy: { date: 'asc' as const }, select: { id: true, type: true, label: true, date: true, startTime: true, venueName: true, city: true } },
     },
   },
   vendorPackage: { select: { name: true, description: true } },
@@ -91,10 +93,10 @@ export const venuePortalService = {
   // document filed as QUOTATION (it can be the couple's quotation).
   async getDashboard(vendorId: string, { seesMoney }: { seesMoney: boolean }) {
     const profile = { vendorId, vendor: await vendorById(vendorId) };
-    const bookings = await prisma.vendorBooking.findMany({ where: { vendorId: profile.vendorId }, include: bookingInclude, orderBy: { weddingEvent: { date: 'asc' } } });
+    const bookings = await prisma.vendorBooking.findMany({ where: { vendorId: profile.vendorId }, include: bookingInclude, orderBy: [{ wedding: { primaryDate: 'asc' } }, { createdAt: 'asc' }] });
     const bookingIds = bookings.map((booking) => booking.id);
     const documents = bookingIds.length ? await prisma.document.findMany({ where: { vendorBookingId: { in: bookingIds }, category: { in: ['VENUE_AGREEMENT', 'FLOOR_PLAN', 'MENU'] }, visibility: 'CUSTOMER_VISIBLE' }, select: { id: true, fileName: true, url: true, category: true, vendorBookingId: true, createdAt: true }, orderBy: { createdAt: 'desc' } }) : [];
-    const eventIds = bookings.map((booking) => booking.weddingEventId);
+    const eventIds = bookings.map((booking) => booking.weddingEventId).filter((id): id is string => Boolean(id));
     const packageIds = bookings.map((booking) => booking.vendorPackageId).filter((id): id is string => Boolean(id));
     const approvals = eventIds.length ? await prisma.approvalRequest.findMany({
       where: { weddingEventId: { in: eventIds }, subjectId: { in: [...bookingIds, ...packageIds] } },
@@ -130,12 +132,12 @@ export const venuePortalService = {
   // (weddingWorkspaceService.updateVendorBookingStatus): the confirm task closes, the wedding may become active, and the
   // timeline says the vendor answered, naming the person who did.
   async respond({ vendorId, userId }: { vendorId: string; userId: string }, bookingId: string, input: { answer?: unknown; reason?: unknown }) {
-    const booking = await prisma.vendorBooking.findFirst({ where: { id: bookingId, vendorId }, select: { id: true, status: true, weddingEvent: { select: { weddingId: true } } } });
+    const booking = await prisma.vendorBooking.findFirst({ where: { id: bookingId, vendorId }, select: { id: true, status: true, weddingId: true } });
     if (!booking) throw new NotFoundError('Booking', bookingId);
     if (booking.status !== 'PENDING_VENDOR_CONFIRMATION') throw new InvalidTransitionError('This booking has already been answered — reload to see where it stands');
     const checked = checkBookingResponse(input);
     if (!checked.ok) throw new ValidationError(checked.error);
-    const updated = await weddingWorkspaceService.updateVendorBookingStatus(booking.weddingEvent.weddingId, booking.id, checked.status, checked.reason ?? undefined, undefined, { actorId: userId, vendorOs: true });
+    const updated = await weddingWorkspaceService.updateVendorBookingStatus(booking.weddingId, booking.id, checked.status, checked.reason ?? undefined, undefined, { actorId: userId, vendorOs: true });
     return { id: updated.id, status: updated.status, declineReason: updated.declineReason };
   },
 
@@ -145,12 +147,12 @@ export const venuePortalService = {
     const text = typeof note === 'string' ? note.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
     return prisma.$transaction(async (tx) => {
       await auditAs(tx, userId, 'vendor: work done');
-      const booking = await tx.vendorBooking.findFirst({ where: { id: bookingId, vendorId }, select: { id: true, status: true, vendorDoneAt: true, weddingEvent: { select: { weddingId: true, label: true, type: true } } } });
+      const booking = await tx.vendorBooking.findFirst({ where: { id: bookingId, vendorId }, select: { id: true, status: true, vendorDoneAt: true, weddingId: true, description: true, weddingEvent: { select: { label: true, type: true } } } });
       if (!booking) throw new NotFoundError('Booking', bookingId);
       if (booking.status !== 'CONFIRMED') throw new InvalidTransitionError(booking.status === 'COMPLETED' ? 'This work is already completed' : 'Only confirmed work can be marked done');
       if (booking.vendorDoneAt) return { id: booking.id, vendorDoneAt: booking.vendorDoneAt.toISOString() };
       const updated = await tx.vendorBooking.update({ where: { id: booking.id }, data: { vendorDoneAt: new Date(), vendorDoneNote: text || null }, select: { id: true, vendorDoneAt: true } });
-      await tx.activityLog.create({ data: { type: 'NOTE', summary: `The vendor says the work for ${booking.weddingEvent.label || booking.weddingEvent.type} is done${text ? `: ${text}` : ''} — check it and mark it completed`, wedding: { connect: { id: booking.weddingEvent.weddingId } }, vendorBooking: { connect: { id: booking.id } }, performedBy: { connect: { id: userId } } } });
+      await tx.activityLog.create({ data: { type: 'NOTE', summary: `The vendor says the work for ${booking.weddingEvent ? booking.weddingEvent.label || booking.weddingEvent.type : booking.description || 'the service'} is done${text ? `: ${text}` : ''} — check it and mark it completed`, wedding: { connect: { id: booking.weddingId } }, vendorBooking: { connect: { id: booking.id } }, performedBy: { connect: { id: userId } } } });
       return { id: updated.id, vendorDoneAt: updated.vendorDoneAt!.toISOString() };
     });
   },

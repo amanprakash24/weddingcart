@@ -14,7 +14,7 @@ import { readJsonBody } from '@/lib/readJsonBody';
 // "Edit price" before a work order, and an adjustment after one.
 const text = (max: number) => z.string().trim().max(max).nullable().transform((v) => (v ? v : null));
 const bodySchema = z.object({
-  weddingEventId: z.string().trim().min(1, 'Pick a function'),
+  weddingEventId: z.string().trim().min(1).nullable(), // null = not part of any function (PR A correction)
   serviceDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a valid date').nullable(),
   serviceCategory: text(60),
   description: text(200),

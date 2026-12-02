@@ -188,13 +188,13 @@ describe('venuePortalService.setAvailability — self-service availability write
 describe('venuePortalService.respond — the vendor answers a booking request (12 Oct 2026)', () => {
   // The real staff change (weddingWorkspaceService.updateVendorBookingStatus) runs underneath, against this fake database.
   function makeRespondMock({ status = 'PENDING_VENDOR_CONFIRMATION', bookingVendorId = 'vendor-1' }: { status?: string; bookingVendorId?: string } = {}) {
-    const row = { id: 'vb-1', vendorId: bookingVendorId, weddingEventId: 'we-1', status, respondedAt: null, onTimeService: null, declineReason: null };
+    const row = { id: 'vb-1', weddingId: 'wedding-1', vendorId: bookingVendorId, weddingEventId: 'we-1', status, respondedAt: null, onTimeService: null, declineReason: null };
     const update = mock(async (args: { data: Record<string, unknown> }) => ({ ...row, ...args.data }));
     const logCreate = mock(async () => ({ id: 'log-1' }));
     const base = {
       vendorProfile: { findUnique: mock(async () => ({ vendorId: 'vendor-1', vendor: { id: 'vendor-1', name: 'Test Vendor', city: 'Patna', address: '', category: { name: 'Caterer' } } })) },
       vendorBooking: {
-        findFirst: mock(async ({ where }: { where: { vendorId: string } }) => (where.vendorId === bookingVendorId ? { id: 'vb-1', status, weddingEvent: { weddingId: 'wedding-1' } } : null)),
+        findFirst: mock(async ({ where }: { where: { vendorId: string } }) => (where.vendorId === bookingVendorId ? { id: 'vb-1', status, weddingId: 'wedding-1', weddingEvent: { weddingId: 'wedding-1' } } : null)),
         findUnique: mock(async () => row),
         updateMany: mock(async () => ({ count: 1 })),
         update,
@@ -248,7 +248,9 @@ describe('venuePortalService.getDashboard — one vendor, and money only for tho
   function makeDashboardMock() {
     const booking = {
       id: 'vb-1', status: 'PENDING_VENDOR_CONFIRMATION', venueStatus: 'PENDING', agreedPrice: 25000, respondedAt: null, weddingEventId: 'we-1', vendorPackageId: null,
-      weddingEvent: { id: 'we-1', type: 'WEDDING', label: 'Reception', date: new Date('2026-12-01T00:00:00Z'), startTime: null, venueName: null, venueAddress: null, city: 'Patna', wedding: { id: 'w-1', weddingNumber: 'WED-2026-0001', weddingType: null, guestCount: 300, customer: { name: 'Asha' }, events: [] } },
+      weddingId: 'w-1', serviceDate: null, description: null, serviceCategory: null, vendorDoneAt: null,
+      weddingEvent: { id: 'we-1', type: 'WEDDING', label: 'Reception', date: new Date('2026-12-01T00:00:00Z'), startTime: null, venueName: null, venueAddress: null, city: 'Patna' },
+      wedding: { id: 'w-1', weddingNumber: 'WED-2026-0001', weddingType: null, guestCount: 300, primaryDate: new Date('2026-12-01T00:00:00Z'), customer: { name: 'Asha' }, couple: null, events: [] },
       vendorPackage: null,
       tasks: [],
       // what services/vendorPayment.service.ts forVendor reads (the vendor's payable amount, 25 Nov 2026)

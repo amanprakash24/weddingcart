@@ -23,7 +23,7 @@ dbDescribe('Functions & Services (real database)', () => {
   const workspace = async () => JSON.parse(JSON.stringify(await app.weddingWorkspaceService.getWorkspace(weddingId))) as WeddingWorkspace;
   const view = async () => buildControlRoom(await workspace());
   const wedding = () => app.prisma.wedding.findUniqueOrThrow({ where: { id: weddingId } });
-  const bookingOn = async (vendorId: string) => app.prisma.vendorBooking.findFirstOrThrow({ where: { vendorId, weddingEvent: { weddingId } }, orderBy: { createdAt: 'desc' } });
+  const bookingOn = async (vendorId: string) => app.prisma.vendorBooking.findFirstOrThrow({ where: { vendorId, weddingId }, orderBy: { createdAt: 'desc' } });
   const tasksFor = (vendorBookingId: string) => app.prisma.task.findMany({ where: { vendorBookingId } });
   const logged = (startsWith: string) => app.prisma.activityLog.findFirst({ where: { weddingId, summary: { startsWith } } });
 
@@ -37,7 +37,7 @@ dbDescribe('Functions & Services (real database)', () => {
     staffId = staff.id;
     const make = async (name: string) => {
       const consultation = await fx.consultation({ name, weddingDate: '2027-02-10', guestCount: 150 });
-      const { booking } = await fx.confirmedBooking(consultation.id, { advance: 10000, items: [fx.line('Banquet hall hire', 40000, 1, vendorA, 'Venue'), fx.line('Photography', 15000, 1, vendorB, 'Photography')] });
+      const { booking } = await fx.confirmedBooking(consultation.id, { advance: 10000, items: [fx.atWedding(fx.line('Banquet hall hire', 40000, 1, vendorA, 'Venue')), fx.atWedding(fx.line('Photography', 15000, 1, vendorB, 'Photography'))] });
       return (await app.convertBookingToWedding(booking.id)).id;
     };
     weddingId = await make('DBTEST Functions One');

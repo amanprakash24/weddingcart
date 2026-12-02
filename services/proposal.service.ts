@@ -181,23 +181,35 @@ export function createProposalService(deps: ProposalDeps = defaultDeps()) {
     const bookingId = q.status === 'ACCEPTED' ? q.booking?.id : undefined;
     const confirmed = bookingId
       ? await deps.db.vendorBooking.findMany({
-          where: { status: 'CONFIRMED', weddingEvent: { wedding: { sourceBookingId: bookingId } } },
+          // the couple's confirmed vendors — a service Shaadi Shopping arranges itself is not a vendor (PR A correction)
+          where: { status: 'CONFIRMED', provider: 'VENDOR', wedding: { sourceBookingId: bookingId } },
           select: {
             vendor: { select: { name: true, category: { select: { name: true } } } },
             weddingEvent: { select: { type: true, label: true, date: true, venueName: true } },
+            wedding: { select: { primaryDate: true } },
+            serviceCategory: true,
+            serviceDate: true,
+            description: true,
           },
         })
       : [];
     const view = toCustomerProposal(q, source, vendorMap, now, {
       booked: q.booking?.status === 'CONFIRMED',
-      confirmedVendors: confirmed.map((c) => ({
-        vendorName: c.vendor.name,
-        category: c.vendor.category.name,
-        eventType: c.weddingEvent.type,
-        eventLabel: c.weddingEvent.label,
-        date: c.weddingEvent.date,
-        venueName: c.weddingEvent.venueName,
-      })),
+      confirmedVendors: confirmed.flatMap((c) =>
+        c.vendor
+          ? [
+              {
+                vendorName: c.vendor.name,
+                category: c.serviceCategory ?? c.vendor.category.name,
+                // a service outside any function reads by what it is ("Rooms for 10 Dec") instead of a function name
+                eventType: c.weddingEvent?.type ?? 'SERVICE',
+                eventLabel: c.weddingEvent ? c.weddingEvent.label : c.description ?? c.serviceCategory ?? 'Service',
+                date: c.serviceDate ?? c.weddingEvent?.date ?? c.wedding.primaryDate,
+                venueName: c.weddingEvent?.venueName ?? null,
+              },
+            ]
+          : []
+      ),
     });
     // D8: the business that owns this quotation — Shaadi Shopping, or the venue whose own customer this is.
     view.brand = await deps.brand(q.businessId);
