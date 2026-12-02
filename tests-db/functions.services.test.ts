@@ -90,7 +90,7 @@ dbDescribe('Functions & Services (real database)', () => {
     expect((await errorOf(app.weddingWorkspaceService.updateFunction(weddingId, foreign, { budget: 1 }, staffId)))?.name).toBe('NotFoundError');
   });
 
-  test('deleting: an empty function goes; the last one, one with vendors booked, and one with a quoted service waiting stay', async () => {
+  test('deleting: an empty function goes, and one with only a quoted service waiting (the service stays on the wedding); one with vendors booked stays', async () => {
     const emptyId = (await app.prisma.weddingEvent.findFirstOrThrow({ where: { weddingId, type: 'HALDI' } })).id; // the former "Cocktail night"
     await app.weddingWorkspaceService.deleteFunction(weddingId, emptyId, staffId);
     expect(await app.prisma.weddingEvent.findUnique({ where: { id: emptyId } })).toBeNull();
@@ -101,9 +101,11 @@ dbDescribe('Functions & Services (real database)', () => {
     // an event that has only a quoted-but-unassigned service
     const sangeet = await app.weddingWorkspaceService.addFunction(weddingId, { type: 'SANGEET', date: day('2027-02-09') }, staffId);
     await app.prisma.task.create({ data: { context: 'WEDDING_TASK', title: 'Assign a vendor for "DJ"', description: 'Quoted = ₹20,000. Choose the vendor.', weddingId, weddingEventId: sangeet.id } });
-    expect((await errorOf(app.weddingWorkspaceService.deleteFunction(weddingId, sangeet.id, staffId)))?.message).toContain('quoted service');
-    await app.prisma.task.deleteMany({ where: { weddingEventId: sangeet.id } });
+    // functions are optional (2 Dec 2026): the function goes, the quoted service stays on the wedding, not part of a function
     await app.weddingWorkspaceService.deleteFunction(weddingId, sangeet.id, staffId);
+    const dj = await app.prisma.task.findFirstOrThrow({ where: { weddingId, title: 'Assign a vendor for "DJ"' } });
+    expect([dj.status, dj.weddingEventId]).toEqual(['PENDING', null]);
+    await app.prisma.task.delete({ where: { id: dj.id } }); // keep the rest of this file's wedding as it was
 
     // a function whose vendor was cancelled and whose service was removed is empty again — history does not block it
     const reception = await app.weddingWorkspaceService.addFunction(weddingId, { type: 'RECEPTION', date: day('2027-02-13') }, staffId);
@@ -111,14 +113,16 @@ dbDescribe('Functions & Services (real database)', () => {
     expect((await errorOf(app.weddingWorkspaceService.deleteFunction(weddingId, reception.id, staffId)))?.message).toContain('vendor is booked');
     await app.weddingWorkspaceService.cancelVendorBooking(weddingId, booked.id, 'not needed', staffId);
     const waiting = await app.prisma.task.findFirstOrThrow({ where: { weddingEventId: reception.id, title: { startsWith: 'Assign a vendor for' }, status: 'PENDING' } });
-    expect((await errorOf(app.weddingWorkspaceService.deleteFunction(weddingId, reception.id, staffId)))?.message).toContain('quoted service');
-    await app.weddingWorkspaceService.updateTask(weddingId, waiting.id, { status: 'CANCELLED' }); // "Remove service" in the UI
     await app.weddingWorkspaceService.deleteFunction(weddingId, reception.id, staffId);
     expect(await app.prisma.weddingEvent.findUnique({ where: { id: reception.id } })).toBeNull();
+    // the cancelled service and its waiting replacement stay on the wedding, not part of a function
+    expect((await app.prisma.vendorBooking.findUniqueOrThrow({ where: { id: booked.id } })).weddingEventId).toBeNull();
+    expect((await app.prisma.task.findUniqueOrThrow({ where: { id: waiting.id } })).weddingEventId).toBeNull();
+    await app.weddingWorkspaceService.updateTask(weddingId, waiting.id, { status: 'CANCELLED' }); // "Remove service" in the UI
 
-    // the last remaining function of the other wedding
+    // a venue's own wedding keeps its last function (Venue OS passes keepOne)
     const lone = (await app.prisma.weddingEvent.findFirstOrThrow({ where: { weddingId: otherWeddingId } })).id;
-    expect((await errorOf(app.weddingWorkspaceService.deleteFunction(otherWeddingId, lone, staffId)))?.name).toBe('ValidationError');
+    expect((await errorOf(app.weddingWorkspaceService.deleteFunction(otherWeddingId, lone, staffId, { keepOne: true })))?.message).toContain('at least one function');
     expect((await errorOf(app.weddingWorkspaceService.deleteFunction(weddingId, lone, staffId)))?.name).toBe('NotFoundError'); // wrong wedding
   });
 

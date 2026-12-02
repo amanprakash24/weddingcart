@@ -20,6 +20,7 @@ export interface ServiceDetailsInput {
   serviceDate: string | null; // YYYY-MM-DD
   serviceCategory: string | null;
   description: string | null;
+  reissueWorkOrder?: boolean; // cancel the issued work order and issue a new one with these details
 }
 
 // The India day (YYYY-MM-DD) of a stored date, for a date input.
@@ -399,12 +400,14 @@ function ServiceDetailsForm({ booking, functionId, functions, busy, onSave, onBa
   const [day, setDay] = useState(dayOf(booking.serviceDate));
   const [category, setCategory] = useState(booking.serviceCategory ?? '');
   const [description, setDescription] = useState(booking.description ?? '');
-  const locked = !!booking.workOrderNumber;
+  // Once a work order is issued its function and date are what the vendor was sent — they change only by re-issuing it.
+  const [reissue, setReissue] = useState(false);
+  const locked = !!booking.workOrderNumber && !reissue;
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        onSave({ weddingEventId: fnId || null, serviceDate: day || null, serviceCategory: category.trim() || null, description: description.trim() || null });
+        onSave({ weddingEventId: fnId || null, serviceDate: day || null, serviceCategory: category.trim() || null, description: description.trim() || null, ...(reissue ? { reissueWorkOrder: true } : {}) });
       }}
       className="mt-2 grid grid-cols-1 gap-2 rounded-lg bg-gray-50 p-3 sm:grid-cols-2"
     >
@@ -423,9 +426,18 @@ function ServiceDetailsForm({ booking, functionId, functions, busy, onSave, onBa
       <label className="grid gap-1 text-xs text-gray-600">Description
         <input aria-label="Description" value={description} maxLength={200} onChange={(e) => setDescription(e.target.value)} placeholder="e.g. Food (B + L) for 11 Dec" className={input} />
       </label>
-      {locked && <p className="text-xs text-gray-600 sm:col-span-2">Function and date are fixed by work order {booking.workOrderNumber} — the vendor was sent them.</p>}
+      {booking.workOrderNumber && (
+        <div className="grid gap-1 text-xs text-gray-600 sm:col-span-2">
+          {locked && <p>Function and date are fixed by work order {booking.workOrderNumber} — the vendor was sent them.</p>}
+          <label className="flex items-start gap-2">
+            <input type="checkbox" className="mt-0.5" checked={reissue} onChange={(e) => setReissue(e.target.checked)} />
+            <span>Re-issue the work order: cancel {booking.workOrderNumber} (kept in the history) and issue a new one with these details — same vendor, same amount. Not possible once a payment or adjustment is recorded on it.</span>
+          </label>
+          {reissue && <p className="font-medium text-amber-800">Send the vendor the new work order after saving.</p>}
+        </div>
+      )}
       <div className="flex flex-wrap gap-2 sm:col-span-2">
-        <button type="submit" disabled={busy} className={`${btn} bg-gray-900 text-white disabled:opacity-40`}>{busy ? 'Saving…' : 'Save details'}</button>
+        <button type="submit" disabled={busy} className={`${btn} bg-gray-900 text-white disabled:opacity-40`}>{busy ? 'Saving…' : reissue ? 'Save & re-issue' : 'Save details'}</button>
         <button type="button" disabled={busy} onClick={onBack} className={`${btn} text-gray-500 hover:bg-gray-100`}>Back</button>
       </div>
     </form>

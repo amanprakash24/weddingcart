@@ -330,6 +330,85 @@ async function cancelVendorBookingInTx(
   }
 }
 
+// Re-issue a work order with corrected details (2 Dec 2026 — the founder's "Option A": cancel the work order keeping its history,
+// correct the service, issue a replacement with a new number). A work order belongs to one service for good, so the corrected service
+// is a new one: same vendor, price, pricing and quoted line, now with the new function / day / category / words, confirmed, with its
+// new work order; the old service and its work order are cancelled and kept, each pointing at the other in the timeline.
+// Refused when anything already hangs on the old one — a payment, an adjustment, a payout, a review, the vendor's "work done" — and
+// when the vendor's amount would come out different (e.g. the commission rate changed since): the amount is never changed here.
+async function reissueWithDetails(
+  weddingId: string,
+  booking: Awaited<ReturnType<typeof vendorBookingRepository.findById>> & object,
+  vendorName: string,
+  next: { target: { id: string; label: string | null; type: string } | null; serviceDate: Date | null; serviceCategory: string | null; description: string | null },
+  actorId: string | null
+) {
+  const vendorId = booking.vendorId;
+  if (booking.status !== 'CONFIRMED' || !vendorId) throw new InvalidTransitionError('Only a confirmed vendor’s work order can be re-issued');
+  return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    await auditAs(tx, actorId, 'Work order re-issued with corrected details');
+    // locked: nobody records a payment on it while it is being replaced
+    await tx.$queryRaw`SELECT "id" FROM "vendor_bookings" WHERE "id" = ${booking.id} FOR UPDATE`;
+    const old = await tx.vendorWorkOrder.findUnique({ where: { vendorBookingId: booking.id }, include: { adjustments: { select: { id: true } } } });
+    if (!old || old.status !== 'ISSUED') throw new ConflictError('This work order changed meanwhile — reload');
+    const [payments, payouts, review] = await Promise.all([
+      tx.vendorPayment.count({ where: { vendorBookingId: booking.id } }),
+      tx.payout.count({ where: { vendorBookingId: booking.id } }),
+      tx.review.count({ where: { vendorBookingId: booking.id } }),
+    ]);
+    const blocker =
+      payments > 0 ? 'a payment is already recorded on it'
+      : old.adjustments.length > 0 ? 'its amount was already adjusted'
+      : payouts > 0 ? 'a payout is already recorded on it'
+      : review > 0 ? 'the couple already reviewed it'
+      : booking.vendorDoneAt ? 'the vendor already marked the work done'
+      : null;
+    if (blocker) throw new ConflictError(`Work order ${old.number} cannot be re-issued — ${blocker}. Change the function or date with the vendor directly instead.`);
+
+    const fresh = await tx.vendorBooking.create({
+      data: {
+        wedding: { connect: { id: weddingId } },
+        ...(next.target ? { weddingEvent: { connect: { id: next.target.id } } } : {}),
+        provider: 'VENDOR',
+        vendor: { connect: { id: vendorId } },
+        ...(booking.vendorPackageId ? { vendorPackage: { connect: { id: booking.vendorPackageId } } } : {}),
+        status: 'CONFIRMED',
+        venueStatus: booking.venueStatus,
+        agreedPrice: booking.agreedPrice,
+        respondedAt: booking.respondedAt,
+        pricingModel: booking.pricingModel,
+        vendorPrice: booking.vendorPrice,
+        quotationItemId: booking.quotationItemId,
+        quotedPrice: booking.quotedPrice,
+        discountShare: booking.discountShare,
+        serviceDate: next.serviceDate,
+        serviceCategory: next.serviceCategory,
+        description: next.description,
+      },
+    });
+    const issued = await vendorWorkOrderService.issueInTx(tx, fresh.id, actorId, { expectPayable: old.vendorPayable });
+    if (!issued.workOrder) throw new ConflictError(`A new work order could not be issued for ${vendorName}${'reason' in issued && issued.reason ? ` — ${issued.reason}` : ''}`);
+    const reason = `Re-issued as ${issued.workOrder.number} with corrected details`;
+    await vendorWorkOrderService.cancelInTx(tx, booking.id, actorId, reason);
+    await tx.vendorBooking.update({ where: { id: booking.id }, data: { status: 'CANCELLED' } });
+    // its open follow-ups belong to the corrected service now
+    await tx.task.updateMany({ where: { vendorBookingId: booking.id, status: { in: ['PENDING', 'IN_PROGRESS'] } }, data: { vendorBookingId: fresh.id, weddingEventId: next.target?.id ?? null } });
+    const where = next.target ? next.target.label?.trim() || next.target.type.charAt(0) + next.target.type.slice(1).toLowerCase().replace(/_/g, ' ') : 'not part of a function';
+    const day = next.serviceDate ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(next.serviceDate) : 'no date';
+    await activityLogRepository.create(
+      {
+        type: ActivityType.STATUS_CHANGED,
+        summary: `${vendorName}: work order ${old.number} cancelled and re-issued as ${issued.workOrder.number} — ${where}, ${day}${next.serviceCategory ? `, ${next.serviceCategory}` : ''}${next.description ? `, “${next.description}”` : ''} (same amount)`,
+        wedding: { connect: { id: weddingId } },
+        vendorBooking: { connect: { id: fresh.id } },
+        performedBy: actorId ? { connect: { id: actorId } } : undefined,
+      },
+      tx
+    );
+    return tx.vendorBooking.findUniqueOrThrow({ where: { id: fresh.id } });
+  });
+}
+
 // A vendor booking of this wedding, with the vendor's name and category (a booking of another wedding is "not found").
 async function loadBookingForChange(weddingId: string, vendorBookingId: string) {
   const booking = await vendorBookingRepository.findById(vendorBookingId);
@@ -963,9 +1042,12 @@ export const weddingWorkspaceService = {
     });
   },
 
-  // Deleting a function is only for one that is empty (see functionDeleteBlocker): it cascades to vendor bookings and guest replies, so
-  // anything attached blocks it. The event row is locked first so a vendor cannot be booked into it while it is being removed.
-  async deleteFunction(weddingId: string, eventId: string, actorId: string | null) {
+  // Deleting a function (see functionDeleteBlocker): a vendor still in play or guest replies block it. Since functions are optional
+  // (PR A correction, 2 Dec 2026) the last one can go too, and quoted services still waiting for a vendor — like cancelled or declined
+  // services — simply stay on the wedding, not part of a function. The event row is locked first so a vendor cannot be booked into it
+  // while it is being removed. A venue's own wedding (Venue OS) keeps its earlier rules — at least one function, and quoted services
+  // waiting for a vendor block the delete — through `keepOne`.
+  async deleteFunction(weddingId: string, eventId: string, actorId: string | null, opts: { keepOne?: boolean } = {}) {
     const wedding = await findWeddingOrThrow(weddingId);
     assertPlanningOpen(wedding);
     return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
@@ -985,8 +1067,16 @@ export const weddingWorkspaceService = {
         }),
         tx.guestFunctionResponse.count({ where: { weddingEventId: eventId, status: { not: 'PENDING' } } }),
       ]);
-      const blocker = functionDeleteBlocker({ isLastFunction: functions <= 1, vendorBookings, servicesWithoutVendor, guestReplies });
+      const blocker = functionDeleteBlocker({
+        isLastFunction: !!opts.keepOne && functions <= 1,
+        vendorBookings,
+        servicesWithoutVendor: opts.keepOne ? servicesWithoutVendor : 0,
+        guestReplies,
+      });
       if (blocker) throw new ValidationError(blocker);
+      // Kept on the wedding: its cancelled / declined services (with their work-order history) and every task of the function.
+      await tx.vendorBooking.updateMany({ where: { weddingEventId: eventId }, data: { weddingEventId: null } });
+      await tx.task.updateMany({ where: { weddingEventId: eventId }, data: { weddingEventId: null } });
       await weddingEventRepository.delete(eventId, tx);
       await syncPrimaryDate(weddingId, tx);
       await activityLogRepository.create(
@@ -1056,11 +1146,12 @@ export const weddingWorkspaceService = {
   },
 
   // What a service is (PR A, 26 Nov 2026): move it to another function of this wedding, or change its day, category or words. Not the
-  // price (Edit price / adjustments). Once its work order is issued, the function and day are what the vendor was sent: they stay.
+  // price (Edit price / adjustments). Once its work order is issued, the function and day are what the vendor was sent: they stay —
+  // unless staff ask to re-issue it (reissueWorkOrder, 2 Dec 2026): see reissueWithDetails below.
   async updateVendorBookingDetails(
     weddingId: string,
     vendorBookingId: string,
-    input: { weddingEventId: string | null; serviceDate: string | null; serviceCategory: string | null; description: string | null }, // null function = not part of any
+    input: { weddingEventId: string | null; serviceDate: string | null; serviceCategory: string | null; description: string | null; reissueWorkOrder?: boolean }, // null function = not part of any
     actorId: string | null
   ) {
     const { booking, vendor } = await loadBookingForChange(weddingId, vendorBookingId);
@@ -1077,7 +1168,10 @@ export const weddingWorkspaceService = {
     if (moved || redated) {
       const wo = await prisma.vendorWorkOrder.findUnique({ where: { vendorBookingId }, select: { number: true, status: true } });
       if (wo?.status === 'ISSUED') {
-        throw new ConflictError(`Work order ${wo.number} is issued — its function and date are what the vendor was sent. Cancel and re-issue it to move the work.`);
+        if (!input.reissueWorkOrder) {
+          throw new ConflictError(`Work order ${wo.number} is issued — its function and date are what the vendor was sent. Tick "re-issue the work order" to cancel it and send a new one.`);
+        }
+        return reissueWithDetails(weddingId, booking, vendor.name, { target, serviceDate, serviceCategory: input.serviceCategory, description: input.description }, actorId);
       }
     }
     const changes: string[] = [];

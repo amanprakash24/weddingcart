@@ -1726,7 +1726,8 @@ model VendorBooking {
   weddingId       String
   wedding         Wedding             @relation(fields: [weddingId], references: [id], onDelete: Cascade)
   weddingEventId  String?
-  weddingEvent    WeddingEvent?       @relation(fields: [weddingEventId], references: [id], onDelete: Cascade)
+  // Deleting a function only takes its services out of it (2 Dec 2026): a service and its history belong to the wedding.
+  weddingEvent    WeddingEvent?       @relation(fields: [weddingEventId], references: [id], onDelete: SetNull)
   // Who provides it: a vendor (vendorId set) or Shaadi Shopping itself (no vendor — no work order, payout or commission). The
   // database keeps the two in step (vendor_bookings_provider_consistent).
   provider        ServiceProvider     @default(VENDOR)

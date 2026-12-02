@@ -210,7 +210,7 @@ export function createVenueWeddingService(deps: VenueWeddingDeps = defaultDeps()
 
     // Only an empty function can be removed, and never the last one — the existing rule says why not.
     async removeFunction(id: string, functionId: string, actorId: string | null): Promise<VenueWeddingDetail> {
-      await deps.workspace.deleteFunction(id, functionId, actorId);
+      await deps.workspace.deleteFunction(id, functionId, actorId, { keepOne: true }); // a venue's wedding keeps at least one function
       return this.get(id);
     },
 
