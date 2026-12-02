@@ -45,9 +45,18 @@ const bookingSelect = {
   id: true,
   status: true,
   vendor: { select: { id: true, name: true, category: { select: { name: true } } } },
-  weddingEvent: { select: { type: true, label: true, wedding: { select: { id: true, status: true, sourceBookingId: true } } } },
+  weddingEvent: { select: { type: true, label: true } },
+  wedding: { select: { id: true, status: true, sourceBookingId: true } },
+  description: true,
+  serviceCategory: true,
   review: { select: { id: true, rating: true, comment: true, authorName: true, status: true } },
 } as const;
+
+// The function a booked service was for, or — for a service outside any function — what it was (PR A correction).
+function serviceWhere(b: { weddingEvent: { type: string; label: string | null } | null; description?: string | null; serviceCategory?: string | null }): string {
+  if (b.weddingEvent) return b.weddingEvent.label?.trim() || titleCase(b.weddingEvent.type);
+  return b.description?.trim() || b.serviceCategory?.trim() || 'Service';
+}
 
 export function createReviewService(deps: ReviewDeps = defaultDeps()) {
   return {
@@ -57,20 +66,21 @@ export function createReviewService(deps: ReviewDeps = defaultDeps()) {
       const wedding = await deps.db.wedding.findUnique({ where: { sourceBookingId: bookingId }, select: { id: true, status: true } });
       if (!wedding || wedding.status !== 'COMPLETED') return null;
       const bookings = await deps.db.vendorBooking.findMany({
-        where: { status: { in: [...REVIEWABLE_BOOKING] }, weddingEvent: { weddingId: wedding.id } },
+        // vendors are reviewed — not what Shaadi Shopping arranged itself (PR A correction)
+        where: { status: { in: [...REVIEWABLE_BOOKING] }, provider: 'VENDOR', weddingId: wedding.id },
         select: bookingSelect,
         orderBy: { createdAt: 'asc' },
       });
       if (bookings.length === 0) return null;
       return {
         defaultName: coupleName?.trim() || '',
-        items: bookings.map((b) => ({
+        items: bookings.flatMap((b) => (b.vendor ? [{
           bookingId: b.id,
           vendorName: b.vendor.name,
-          category: b.vendor.category.name,
-          functionLabel: b.weddingEvent.label?.trim() || titleCase(b.weddingEvent.type),
+          category: b.serviceCategory ?? b.vendor.category.name,
+          functionLabel: serviceWhere(b),
           review: b.review ? { rating: b.review.rating, comment: b.review.comment, authorName: b.review.authorName, status: b.review.status } : null,
-        })),
+        }] : [])),
       };
     },
 
@@ -84,8 +94,9 @@ export function createReviewService(deps: ReviewDeps = defaultDeps()) {
 
       const booking = await deps.db.vendorBooking.findUnique({ where: { id: vendorBookingId }, select: bookingSelect });
       // A booking from someone else's wedding answers exactly like a missing one.
-      if (!booking || booking.weddingEvent.wedding.sourceBookingId !== quotationBookingId) throw new NotFoundError('Vendor booking', vendorBookingId);
-      const wedding = booking.weddingEvent.wedding;
+      if (!booking || !booking.vendor || booking.wedding.sourceBookingId !== quotationBookingId) throw new NotFoundError('Vendor booking', vendorBookingId);
+      const wedding = booking.wedding;
+      const vendor = booking.vendor;
       if (wedding.status !== 'COMPLETED') throw new ConflictError('Reviews open once your wedding is completed');
       if (!(REVIEWABLE_BOOKING as readonly string[]).includes(booking.status)) throw new ConflictError('This vendor was not booked for your wedding');
       if (booking.review && booking.review.status !== 'PENDING') throw new ConflictError('You have already reviewed this vendor — thank you!');
@@ -95,7 +106,7 @@ export function createReviewService(deps: ReviewDeps = defaultDeps()) {
           if (booking.review) {
             await tx.review.update({ where: { id: booking.review.id }, data: { rating: input.rating, comment: input.comment, authorName: input.authorName } });
           } else {
-            await tx.review.create({ data: { vendorId: booking.vendor.id, weddingId: wedding.id, vendorBookingId: booking.id, rating: input.rating, comment: input.comment, authorName: input.authorName } });
+            await tx.review.create({ data: { vendorId: vendor.id, weddingId: wedding.id, vendorBookingId: booking.id, rating: input.rating, comment: input.comment, authorName: input.authorName } });
           }
         } catch (err) {
           // Two tabs sending at once: the unique booking id lets only one in.
@@ -105,7 +116,7 @@ export function createReviewService(deps: ReviewDeps = defaultDeps()) {
         await deps.logActivity(
           {
             type: ActivityType.REVIEW_SUBMITTED,
-            summary: `The couple ${booking.review ? 'updated their review of' : 'reviewed'} ${booking.vendor.name}: ${input.rating}/5 — publish or hide it`,
+            summary: `The couple ${booking.review ? 'updated their review of' : 'reviewed'} ${vendor.name}: ${input.rating}/5 — publish or hide it`,
             detail: input.comment ?? undefined,
             wedding: { connect: { id: wedding.id } },
           },
@@ -123,7 +134,7 @@ export function createReviewService(deps: ReviewDeps = defaultDeps()) {
         select: {
           id: true, authorName: true, rating: true, comment: true, status: true, createdAt: true, moderatedAt: true, moderatedById: true,
           vendor: { select: { name: true, category: { select: { name: true } } } },
-          vendorBooking: { select: { weddingEvent: { select: { type: true, label: true } } } },
+          vendorBooking: { select: { weddingEvent: { select: { type: true, label: true } }, description: true, serviceCategory: true } },
         },
       });
       const names = await deps.userNames(rows.map((r) => r.moderatedById));
@@ -131,7 +142,7 @@ export function createReviewService(deps: ReviewDeps = defaultDeps()) {
         id: r.id,
         vendorName: r.vendor.name,
         category: r.vendor.category.name,
-        functionLabel: r.vendorBooking ? r.vendorBooking.weddingEvent.label?.trim() || titleCase(r.vendorBooking.weddingEvent.type) : '',
+        functionLabel: r.vendorBooking ? serviceWhere(r.vendorBooking) : '',
         authorName: r.authorName,
         rating: r.rating,
         comment: r.comment,

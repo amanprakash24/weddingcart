@@ -195,7 +195,7 @@ describe('view — Step 7: vendor public profile and confirmed vendors', () => {
     row.booking = { id: 'booking-1', status: 'CONFIRMED' };
     const p = await proposalService.view(TOKEN);
     const args = vendorBookingFindMany.mock.calls[0][0] as { where: unknown; select: Record<string, unknown> };
-    expect(args.where).toEqual({ status: 'CONFIRMED', weddingEvent: { wedding: { sourceBookingId: 'booking-1' } } });
+    expect(args.where).toEqual({ status: 'CONFIRMED', provider: 'VENDOR', wedding: { sourceBookingId: 'booking-1' } });
     expect(args.select).not.toHaveProperty('agreedPrice');
     expect(p?.booked).toBe(true);
     expect(p?.confirmedVendors).toEqual([{ name: 'Artistic Mehndi Studio', category: 'Mehndi', function: 'WEDDING', date: '2026-11-18T12:00:00.000Z', venueName: null }]);

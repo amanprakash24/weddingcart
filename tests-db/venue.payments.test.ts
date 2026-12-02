@@ -181,7 +181,7 @@ dbDescribe('payments on a venue’s own booking (real database)', () => {
     // The business provides its own lines: no vendor booking, no "assign a vendor" task. The one to-do is giving the couple their
     // My Wedding sign-in code (22 Nov 2026) — they have no sign-in yet.
     expect(w.tasks.map((t) => t.title)).toEqual(['Give the couple their My Wedding sign-in code']);
-    expect(await runAsSystem('test check', () => app.prisma.vendorBooking.count({ where: { weddingEvent: { weddingId: item.id } } }))).toBe(0);
+    expect(await runAsSystem('test check', () => app.prisma.vendorBooking.count({ where: { weddingId: item.id } }))).toBe(0);
     // Every record of the wedding belongs to venue A; the agreement's invoice and its payments moved to the wedding untouched.
     const owned = await runAsSystem('test check', () => app.prisma.invoice.findMany({ where: { quotationId }, select: { weddingId: true, businessId: true } }));
     expect(owned.length).toBeGreaterThan(0);

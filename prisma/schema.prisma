@@ -900,6 +900,8 @@ model BookingItem {
   packageName    String
   price          Int
   quantity       Int
+  // The quotation line this item came from (kept as text: quotation lines of an accepted quotation never change). Null = older bookings.
+  quotationItemId String?
 
   @@map("booking_items")
 }
@@ -1298,7 +1300,11 @@ model QuotationItem {
   sortOrder     Int
   description   String // e.g. "Grand Ballroom — 500 guests"
   category      String? // Venue / Catering / Decoration …
-  functionLabel String? // e.g. "Sangeet" — informational until a Wedding exists
+  functionLabel String? // e.g. "Sangeet" — the function this line is for; the wedding is built from these (PR A, 26 Nov 2026)
+  // The day this line happens (UTC midnight of the India day). With functionLabel it decides which wedding function the service joins.
+  eventDate     DateTime?
+  // Arranged by Shaadi Shopping itself (no vendor): becomes a Shaadi Shopping service on the wedding, not an "assign a vendor" task.
+  arrangedBySs  Boolean   @default(false)
   vendorId      String? // null = custom line; a vendor is assigned after conversion
   vendor        Vendor?   @relation(fields: [vendorId], references: [id])
   unitPrice     Int
@@ -1415,6 +1421,7 @@ model Wedding {
 
   couple             Couple?
   events             WeddingEvent[]
+  services           VendorBooking[] // every service of the wedding, with or without a function (PR A correction)
   tasks              Task[]
   activities         ActivityLog[]
   documents          Document[]
@@ -1667,10 +1674,17 @@ enum VenueBookingStatus {
 
 model VendorBooking {
   id              String              @id @default(uuid())
-  weddingEventId  String
-  weddingEvent    WeddingEvent        @relation(fields: [weddingEventId], references: [id], onDelete: Cascade)
-  vendorId        String
-  vendor          Vendor              @relation(fields: [vendorId], references: [id])
+  // A service belongs to its wedding (PR A correction, 26 Nov 2026). A function (Haldi, Wedding …) is optional: Accommodation,
+  // Catering or a hall can be a service of the wedding without being part of any function.
+  weddingId       String
+  wedding         Wedding             @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  weddingEventId  String?
+  weddingEvent    WeddingEvent?       @relation(fields: [weddingEventId], references: [id], onDelete: Cascade)
+  // Who provides it: a vendor (vendorId set) or Shaadi Shopping itself (no vendor — no work order, payout or commission). The
+  // database keeps the two in step (vendor_bookings_provider_consistent).
+  provider        ServiceProvider     @default(VENDOR)
+  vendorId        String?
+  vendor          Vendor?             @relation(fields: [vendorId], references: [id])
   vendorPackageId String?
   vendorPackage   VendorPackage?      @relation(fields: [vendorPackageId], references: [id])
   status          VendorBookingStatus @default(PENDING_VENDOR_CONFIRMATION)
@@ -1692,6 +1706,14 @@ model VendorBooking {
   // Set by the founder only; locked once the work order is issued (database rule, migration 20261125200000_vendor_work_orders).
   pricingModel   VendorPricingModel?
   vendorPrice    Int?
+  // What this service is, from its quotation line (PR A, 26 Nov 2026). All null on services made before it: the card then shows the
+  // vendor listing's category, as before. Editable by staff (function / date / category / description); the price only via adjustments.
+  quotationItemId String?
+  description     String?
+  serviceCategory String?
+  serviceDate     DateTime?
+  quotedPrice     Int? // the line as quoted (unit price × quantity), before its share of any discount
+  discountShare   Int? // its share of the quotation's discount; agreedPrice started as quotedPrice − discountShare
   workOrder      VendorWorkOrder?
   // Completion (money design v1, PR 6): the vendor says the work is done; staff verify it ("Mark completed" sets status COMPLETED).
   vendorDoneAt   DateTime?
@@ -1700,7 +1722,13 @@ model VendorBooking {
   verifiedById   String?
   review     Review? // the couple's review of this booking (Roadmap 1.4)
 
+  @@index([weddingId])
   @@map("vendor_bookings")
+}
+
+enum ServiceProvider {
+  VENDOR
+  SHAADI_SHOPPING
 }
 
 enum MilestoneStatus {

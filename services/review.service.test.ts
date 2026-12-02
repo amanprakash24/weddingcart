@@ -17,7 +17,8 @@ const booking = (id: string, vendor: string) => ({
   id,
   status: bookingStatus,
   vendor: { id: `v-${id}`, name: vendor, category: { name: 'Venues' } },
-  weddingEvent: { type: 'WEDDING', label: null, wedding: { id: 'w1', status: weddingStatus, sourceBookingId: 'b1' } },
+  weddingEvent: { type: 'WEDDING', label: null },
+  wedding: { id: 'w1', status: weddingStatus, sourceBookingId: 'b1' },
   get review() {
     const r = reviews.find((x) => x.vendorBookingId === id);
     return r ? { id: r.id, rating: r.rating, comment: r.comment, authorName: r.authorName, status: r.status } : null;

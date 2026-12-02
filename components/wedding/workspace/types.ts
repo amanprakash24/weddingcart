@@ -34,9 +34,16 @@ export interface WorkspacePayout {
 
 export interface WorkspaceVendorBooking {
   id: string;
-  vendorId: string;
+  vendorId: string | null; // null = arranged by Shaadi Shopping itself (PR A correction)
+  provider: 'VENDOR' | 'SHAADI_SHOPPING';
   vendorName: string;
   vendorCategory: string;
+  // What the service is, from its quotation line (PR A, 26 Nov 2026); null on older services.
+  description: string | null;
+  serviceCategory: string | null;
+  serviceDate: string | null;
+  quotedPrice: number | null; // hidden (null) without vendor-money access
+  discountShare: number | null;
   status: VendorBookingStatus;
   agreedPrice: number;
   workOrderNumber: string | null; // an issued work order fixes the price (26 Nov 2026)
@@ -221,6 +228,7 @@ export interface WeddingWorkspace {
     preferences: string | null;
   } | null;
   events: WorkspaceWeddingEvent[];
+  servicesWithoutFunction: WorkspaceVendorBooking[]; // services not part of any function (PR A correction)
   timeline: WorkspaceMilestone[];
   activity: WorkspaceActivity[];
   tasks: WeddingTask[];

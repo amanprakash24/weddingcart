@@ -39,9 +39,9 @@ dbDescribe('completing a wedding that no vendor confirmed (real database)', () =
     const past = inDays(-3);
     await app.prisma.wedding.update({ where: { id: weddingId }, data: { primaryDate: past } });
     await app.prisma.weddingEvent.updateMany({ where: { weddingId }, data: { date: past } });
-    await app.prisma.vendorBooking.deleteMany({ where: { weddingEvent: { weddingId } } });
+    await app.prisma.vendorBooking.deleteMany({ where: { weddingId } });
 
-    expect(await app.prisma.vendorBooking.count({ where: { weddingEvent: { weddingId } } })).toBe(0);
+    expect(await app.prisma.vendorBooking.count({ where: { weddingId } })).toBe(0);
     expect(await app.prisma.task.count({ where: { weddingId, status: { in: ['PENDING', 'IN_PROGRESS'] } } })).toBeGreaterThan(0);
     const invoices = await app.prisma.invoice.findMany({ where: { weddingId } });
     expect(invoices.length).toBeGreaterThan(0);

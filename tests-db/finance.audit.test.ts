@@ -31,7 +31,7 @@ dbDescribe('Finance audit log and reconciliation (real database)', () => {
     const money = await app.agreement.loadAgreementMoney(q.id);
     await app.commercialFlow.recordPaymentForQuotation(q.id, { amount: money.confirmationAmount, method: 'UPI' }, actor);
     weddingId = (await app.prisma.wedding.findFirstOrThrow({ where: { sourceBookingId: booking.id } })).id;
-    vbId = (await app.prisma.vendorBooking.findFirstOrThrow({ where: { weddingEvent: { weddingId } } })).id;
+    vbId = (await app.prisma.vendorBooking.findFirstOrThrow({ where: { weddingId } })).id;
   });
   afterAll(async () => {
     if (app && vbId) await app.prisma.vendorPayment.deleteMany({ where: { vendorBookingId: vbId } });

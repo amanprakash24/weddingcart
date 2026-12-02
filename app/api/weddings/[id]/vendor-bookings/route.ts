@@ -7,7 +7,7 @@ import { platformScoped } from '@/lib/ownership/entry';
 import { readJsonBody } from '@/lib/readJsonBody';
 
 const bodySchema = z.object({
-  weddingEventId: z.string().trim().min(1),
+  weddingEventId: z.string().trim().min(1).nullable(), // null = a service not part of any function (PR A)
   vendorId: z.string().trim().min(1),
   agreedPrice: z.number().int().positive(),
   resolvesTaskId: z.string().trim().min(1).optional(),

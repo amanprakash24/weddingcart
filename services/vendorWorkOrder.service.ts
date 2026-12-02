@@ -62,33 +62,42 @@ async function planFor(db: Tx | typeof prisma, vendorBookingId: string) {
       vendorPackage: { select: { name: true, description: true } },
       payouts: { select: { status: true, commissionRate: true, commissionAmount: true, netAmount: true } },
       vendorPayments: { select: { amount: true, voidedAt: true } },
-      weddingEvent: { select: { type: true, label: true, date: true, startTime: true, venueName: true, venueAddress: true, city: true, wedding: { select: { id: true, weddingNumber: true, guestCount: true, customer: { select: { name: true } }, couple: { select: { brideName: true, groomName: true } } } } } },
+      weddingEvent: { select: { type: true, label: true, date: true, startTime: true, venueName: true, venueAddress: true, city: true } },
+      wedding: { select: { id: true, weddingNumber: true, guestCount: true, primaryDate: true, city: true, customer: { select: { name: true } }, couple: { select: { brideName: true, groomName: true } } } },
     },
   });
   if (!b) throw new NotFoundError('VendorBooking', vendorBookingId);
-  const ev = b.weddingEvent;
+  // A work order is the vendor's paper: a service Shaadi Shopping arranges itself has none (PR A correction).
+  if (!b.vendor || !b.vendorId) throw new ConflictError('This service is arranged by Shaadi Shopping — it has no vendor and no work order');
+  const vendor = { ...b.vendor, id: b.vendorId };
+  const ev = b.weddingEvent; // optional: a service need not be part of a function
+  const wedding = { ...b.wedding, id: b.weddingId };
   const scope: Omit<WorkOrderScope, 'terms'> = {
-    weddingNumber: ev.wedding.weddingNumber,
-    coupleName: ev.wedding.customer?.name || [ev.wedding.couple?.brideName, ev.wedding.couple?.groomName].filter(Boolean).join(' & ') || null,
-    functionName: ev.label || ev.type.charAt(0) + ev.type.slice(1).toLowerCase().replace(/_/g, ' '),
-    functionDate: indiaDay(ev.date),
-    startTime: ev.startTime,
-    venueName: ev.venueName,
-    venueAddress: ev.venueAddress,
-    city: ev.city,
-    guestCount: ev.wedding.guestCount,
-    service: b.vendor.category?.name ?? 'Service',
-    packageName: b.vendorPackage?.name ?? null,
+    weddingNumber: wedding.weddingNumber,
+    coupleName: wedding.customer?.name || [wedding.couple?.brideName, wedding.couple?.groomName].filter(Boolean).join(' & ') || null,
+    functionName: ev ? ev.label || ev.type.charAt(0) + ev.type.slice(1).toLowerCase().replace(/_/g, ' ') : NO_FUNCTION,
+    // The service's own day, category and words when its quotation line gave them (PR A), else the function's / wedding's and the listing's.
+    functionDate: indiaDay(b.serviceDate ?? ev?.date ?? wedding.primaryDate),
+    startTime: ev?.startTime ?? null,
+    venueName: ev?.venueName ?? null,
+    venueAddress: ev?.venueAddress ?? null,
+    city: ev?.city ?? wedding.city,
+    guestCount: wedding.guestCount,
+    service: b.serviceCategory ?? vendor.category?.name ?? 'Service',
+    packageName: b.description ?? b.vendorPackage?.name ?? null,
     deliverables: b.vendorPackage?.description ?? null,
   };
   const payout = b.payouts[0] ?? null;
   const built = buildWorkOrder(
-    { id: b.id, status: b.status, venueStatus: b.venueStatus, agreedPrice: b.agreedPrice, currentRate: await rateFor(b.vendor.categoryId, db as Tx), pricingModel: b.pricingModel, vendorPrice: b.vendorPrice, payout, payments: [] },
+    { id: b.id, status: b.status, venueStatus: b.venueStatus, agreedPrice: b.agreedPrice, currentRate: await rateFor(vendor.categoryId, db as Tx), pricingModel: b.pricingModel, vendorPrice: b.vendorPrice, payout, payments: [] },
     scope
   );
   const paid = b.vendorPayments.filter((p) => p.voidedAt === null).reduce((s, p) => s + p.amount, 0) + (payout?.status === 'PAID' ? payout.netAmount : 0);
-  return { b, ev, scope, built, paid };
+  return { b, vendor, wedding, scope, built, paid };
 }
+
+// What a work order says for a service that is not part of any function (Accommodation, a hall …).
+const NO_FUNCTION = 'Service (not part of a function)';
 
 export const vendorWorkOrderService = {
   // Issue the work order for a confirmed assignment, inside the caller's transaction. Idempotent: an existing one is returned. When it
@@ -97,12 +106,12 @@ export const vendorWorkOrderService = {
   async issueInTx(tx: Tx, vendorBookingId: string, actorId: string | null, opts: { historical?: boolean; expectPayable?: number } = {}) {
     const existing = await tx.vendorWorkOrder.findUnique({ where: { vendorBookingId } });
     if (existing) return { issued: false as const, workOrder: existing };
-    const { b, ev, scope, built } = await planFor(tx, vendorBookingId);
+    const { b, vendor, wedding, scope, built } = await planFor(tx, vendorBookingId);
     if (opts.expectPayable !== undefined && (!built.ok || built.value.vendorPayable !== opts.expectPayable)) {
-      throw new ConflictError(`The amount for ${b.vendor.name} (${scope.weddingNumber} · ${scope.functionName}) has changed since the preview — reload it and check again`);
+      throw new ConflictError(`The amount for ${vendor.name} (${scope.weddingNumber} · ${scope.functionName}) has changed since the preview — reload it and check again`);
     }
     if (!built.ok) {
-      await tx.activityLog.create({ data: { type: 'NOTE', summary: `Work order not issued for ${b.vendor.name}: ${built.reason}`, wedding: { connect: { id: ev.wedding.id } }, vendorBooking: { connect: { id: b.id } }, ...(actorId ? { performedBy: { connect: { id: actorId } } } : {}) } });
+      await tx.activityLog.create({ data: { type: 'NOTE', summary: `Work order not issued for ${vendor.name}: ${built.reason}`, wedding: { connect: { id: wedding.id } }, vendorBooking: { connect: { id: b.id } }, ...(actorId ? { performedBy: { connect: { id: actorId } } } : {}) } });
       return { issued: false as const, workOrder: null, reason: built.reason };
     }
     const number = await generateWorkOrderNumber(tx);
@@ -111,7 +120,7 @@ export const vendorWorkOrderService = {
       data: {
         number,
         vendorBooking: { connect: { id: b.id } },
-        vendor: { connect: { id: b.vendorId } },
+        vendor: { connect: { id: vendor.id } },
         pricingModel: v.pricingModel,
         vendorPayable: v.vendorPayable,
         clientPrice: v.clientPrice,
@@ -123,7 +132,7 @@ export const vendorWorkOrderService = {
         issuedById: actorId,
       },
     });
-    await tx.activityLog.create({ data: { type: 'STATUS_CHANGED', summary: `Work order ${number} issued to ${b.vendor.name}: ${inr(v.vendorPayable)} for ${scope.functionName}${opts.historical ? ' (issued later for an earlier confirmation)' : ''}`, wedding: { connect: { id: ev.wedding.id } }, vendorBooking: { connect: { id: b.id } }, ...(actorId ? { performedBy: { connect: { id: actorId } } } : {}) } });
+    await tx.activityLog.create({ data: { type: 'STATUS_CHANGED', summary: `Work order ${number} issued to ${vendor.name}: ${inr(v.vendorPayable)} for ${scope.functionName}${opts.historical ? ' (issued later for an earlier confirmation)' : ''}`, wedding: { connect: { id: wedding.id } }, vendorBooking: { connect: { id: b.id } }, ...(actorId ? { performedBy: { connect: { id: actorId } } } : {}) } });
     return { issued: true as const, workOrder };
   },
 
@@ -132,12 +141,12 @@ export const vendorWorkOrderService = {
     const ids = await prisma.vendorBooking.findMany({ where: { status: { in: ['CONFIRMED', 'COMPLETED'] }, workOrder: null }, select: { id: true }, orderBy: { createdAt: 'asc' } });
     const rows: HistoricalRow[] = [];
     for (const { id } of ids) {
-      const { b, scope, built, paid } = await planFor(prisma, id);
+      const { b, vendor, scope, built, paid } = await planFor(prisma, id);
       const payable = built.ok ? built.value.vendorPayable : null;
       rows.push({
         vendorBookingId: b.id,
         weddingNumber: scope.weddingNumber,
-        vendorName: b.vendor.name,
+        vendorName: vendor.name,
         service: scope.service,
         functionName: scope.functionName,
         functionDate: scope.functionDate,
@@ -185,10 +194,11 @@ export const vendorWorkOrderService = {
     return prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM vendor_bookings WHERE id = ${vendorBookingId} FOR UPDATE`;
       const b = await tx.vendorBooking.findFirst({
-        where: { id: vendorBookingId, weddingEvent: { weddingId } },
+        where: { id: vendorBookingId, weddingId },
         include: { vendor: { select: { name: true } }, workOrder: { include: { adjustments: { select: { payableDelta: true } } } }, vendorPayments: { select: { amount: true, voidedAt: true } }, payouts: { select: { status: true, netAmount: true } } },
       });
       if (!b) throw new NotFoundError('VendorBooking', vendorBookingId);
+      if (!b.vendor) throw new ConflictError('This service is arranged by Shaadi Shopping — it has no work order to adjust');
       if (!b.workOrder || b.workOrder.status !== 'ISSUED') throw new ConflictError('There is no issued work order for this work — change the price directly while it is not yet confirmed');
       const payableNow = b.workOrder.vendorPayable + b.workOrder.adjustments.reduce((n, x) => n + x.payableDelta, 0);
       const paid = b.vendorPayments.filter((p) => p.voidedAt === null).reduce((n, p) => n + p.amount, 0) + b.payouts.filter((p) => p.status === 'PAID').reduce((n, p) => n + p.netAmount, 0);
@@ -221,8 +231,9 @@ export const vendorWorkOrderService = {
   async setPricing(weddingId: string, vendorBookingId: string, input: PricingInput, actorId: string | null) {
     return prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM vendor_bookings WHERE id = ${vendorBookingId} FOR UPDATE`;
-      const b = await tx.vendorBooking.findFirst({ where: { id: vendorBookingId, weddingEvent: { weddingId } }, include: { vendor: { select: { name: true } }, workOrder: { select: { number: true, status: true } } } });
+      const b = await tx.vendorBooking.findFirst({ where: { id: vendorBookingId, weddingId }, include: { vendor: { select: { name: true } }, workOrder: { select: { number: true, status: true } } } });
       if (!b) throw new NotFoundError('VendorBooking', vendorBookingId);
+      if (!b.vendor) throw new ConflictError('This service is arranged by Shaadi Shopping — there is no vendor price to set');
       if (b.workOrder?.status === 'ISSUED') throw new ConflictError(`Work order ${b.workOrder.number} is issued — its amount is locked; changes are made as adjustments`);
       if (b.status === 'CANCELLED' || b.status === 'DECLINED' || b.status === 'COMPLETED') throw new ConflictError('This work is closed');
       const c = checkPricing(input, b.agreedPrice);
@@ -251,7 +262,7 @@ export const vendorWorkOrderService = {
 
   // The team's view (full money access on the wedding — the route checks). Commission and margin: founder only.
   async forStaff(weddingId: string, workOrderId: string, opts: { seesCommission: boolean }): Promise<StaffWorkOrderView> {
-    const w = await prisma.vendorWorkOrder.findFirst({ where: { id: workOrderId, vendorBooking: { weddingEvent: { weddingId } } }, include: { vendor: { select: { name: true } }, adjustments: { orderBy: { createdAt: 'asc' }, select: { kind: true, payableDelta: true, reason: true, createdAt: true } } } });
+    const w = await prisma.vendorWorkOrder.findFirst({ where: { id: workOrderId, vendorBooking: { weddingId } }, include: { vendor: { select: { name: true } }, adjustments: { orderBy: { createdAt: 'asc' }, select: { kind: true, payableDelta: true, reason: true, createdAt: true } } } });
     if (!w) throw new NotFoundError('VendorWorkOrder', workOrderId);
     return {
       ...vendorWorkOrderView(w),

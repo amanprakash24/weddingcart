@@ -28,7 +28,7 @@ dbDescribe('Vendor allocation follows the agreed amount (real database)', () => 
     await app.commercialFlow.recordPaymentForQuotation(q.id, { amount: money.confirmationAmount, method: 'UPI' }, null);
     return app.prisma.wedding.findFirstOrThrow({ where: { sourceBookingId: booking.id } });
   }
-  const vendorRows = (weddingId: string) => app.prisma.vendorBooking.findMany({ where: { weddingEvent: { weddingId } }, select: { agreedPrice: true } });
+  const vendorRows = (weddingId: string) => app.prisma.vendorBooking.findMany({ where: { weddingId }, select: { agreedPrice: true } });
   const assignTasks = (weddingId: string) => app.prisma.task.findMany({ where: { weddingId, title: { startsWith: 'Assign a vendor for' } }, select: { description: true } });
 
   test('a ₹10,000 discount on ₹4,40,000 of lines: the vendor gets ₹3,90,909, the custom line ₹39,091 — together exactly ₹4,30,000', async () => {

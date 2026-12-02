@@ -23,7 +23,7 @@ dbDescribe('Couple vendors and quote requests (real database)', () => {
   let originalStatus: { id: string; status: 'DRAFT' | 'PENDING_VERIFICATION' | 'PUBLISHED' }[] = [];
 
   const errorOf = async (p: Promise<unknown>) => (await p.then(() => null, (e: Error) => e)) as Error | null;
-  const vendorBookings = () => app.prisma.vendorBooking.count({ where: { weddingEvent: { weddingId } } });
+  const vendorBookings = () => app.prisma.vendorBooking.count({ where: { weddingId } });
 
   beforeAll(async () => {
     app = await loadApp();
@@ -41,7 +41,7 @@ dbDescribe('Couple vendors and quote requests (real database)', () => {
     await app.prisma.vendor.updateMany({ where: { id: { in: [vendorA, vendorB] } }, data: { status: 'PUBLISHED' } });
     await app.prisma.vendor.update({ where: { id: draftVendor }, data: { status: 'DRAFT' } });
     const c = await fx.consultation({ name: 'DBTEST couple vendors', weddingDate: '2027-01-20', guestCount: 200 });
-    const q = await fx.acceptedQuote(c.id, { items: [fx.line('Decoration package', 85500, 1, undefined, 'Decorators')], advance: 5000 });
+    const q = await fx.acceptedQuote(c.id, { items: [fx.atWedding(fx.line('Decoration package', 85500, 1, undefined, 'Decorators'))], advance: 5000 });
     const booking = await app.quotationService.createBooking(q.id, {}, null);
     await app.commercialFlow.recordPaymentForQuotation(q.id, { amount: 21375, method: 'UPI' }, null);
     weddingId = (await app.prisma.wedding.findFirstOrThrow({ where: { sourceBookingId: booking.id } })).id;

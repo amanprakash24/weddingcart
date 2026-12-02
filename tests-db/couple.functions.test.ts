@@ -24,7 +24,7 @@ dbDescribe('Couple-controlled functions (real database)', () => {
   const snapshot = async () => {
     const w = await app.prisma.wedding.findUniqueOrThrow({ where: { id: weddingId }, select: { primaryDate: true, status: true } });
     const a = await app.prisma.commercialAgreement.findFirstOrThrow({ where: { confirmationId: null, quotationId }, select: { agreementTotal: true } });
-    const vb = await app.prisma.vendorBooking.findMany({ where: { weddingEvent: { weddingId } }, select: { id: true, status: true, agreedPrice: true }, orderBy: { id: 'asc' } });
+    const vb = await app.prisma.vendorBooking.findMany({ where: { weddingId }, select: { id: true, status: true, agreedPrice: true }, orderBy: { id: 'asc' } });
     return JSON.stringify({ w, a, vb });
   };
 
@@ -41,7 +41,7 @@ dbDescribe('Couple-controlled functions (real database)', () => {
 
     const [{ id: vendorId }] = await fx.vendors(1);
     const c = await fx.consultation({ name: 'DBTEST couple functions', weddingDate: inDays(30), guestCount: 300 });
-    const q = await fx.acceptedQuote(c.id, { items: [fx.line('Decoration package', 85500, 1, vendorId, 'Decorators')], advance: 5000 });
+    const q = await fx.acceptedQuote(c.id, { items: [fx.atWedding(fx.line('Decoration package', 85500, 1, vendorId, 'Decorators'))], advance: 5000 });
     quotationId = q.id;
     const booking = await app.quotationService.createBooking(q.id, {}, null);
     await app.commercialFlow.recordPaymentForQuotation(q.id, { amount: 21375, method: 'UPI' }, null);

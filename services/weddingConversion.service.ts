@@ -6,6 +6,7 @@ import { subjectWhere } from '@/lib/crm/subject';
 import { generateWeddingNumber } from '@/services/documentNumber.service';
 import { agreedPriceFor, planVendorlessItem } from '@/lib/booking/unassigned';
 import { netShares } from '@/lib/booking/allocate';
+import { planLineFunctions } from '@/lib/wedding/lineFunctions';
 import { COUPLE_SIGN_IN_TASK } from '@/lib/customer/weddingLink';
 import { prisma } from '@/lib/prisma';
 import { bookingRepository } from '@/repositories/booking.repository';
@@ -24,7 +25,7 @@ import type { SourceType } from '@/services/leadInbox.service';
 import { Prisma, type Wedding, type Lead, type Enquiry, type Consultation } from '@/generated/prisma/client';
 import { weddingCustomerFields } from '@/lib/customer/weddingLink';
 import { PLATFORM_BUSINESS_ID } from '@/lib/ownership/owned';
-import { functionsFromLabels } from '@/lib/wedding/functions';
+import { FUNCTION_TYPES, functionsFromLabels } from '@/lib/wedding/functions';
 
 type Tx = Prisma.TransactionClient;
 type ConvertibleSubject = Lead | Enquiry | Consultation;
@@ -199,11 +200,52 @@ export async function convertBookingToWedding(bookingId: string): Promise<Weddin
     const functionTypes = ownBooking && booking.quotationId
       ? functionsFromLabels((await tx.quotationItem.findMany({ where: { quotationId: booking.quotationId }, select: { functionLabel: true } })).map((i) => i.functionLabel))
       : (['WEDDING'] as const);
-    const weddingEvents = [];
-    for (const type of functionTypes) {
-      weddingEvents.push(await weddingEventRepository.create({ wedding: { connect: { id: wedding.id } }, type, date: booking.weddingDate!, city: booking.city }, tx));
+    // Shaadi Shopping's booking (PR A, corrected 26 Nov 2026). Each quotation line carries its day and, when it is part of one, its
+    // function — an occasion (Haldi, Wedding …). A service (Accommodation, Catering, a hall …) need not be part of any function: it
+    // is a service of the wedding on its own day. Functions are made only for the occasions the lines name (lib/wedding/lineFunctions.ts)
+    // — never from a service's name. A booking made before lines carried this (no quotationItemId on any item) gets the one "Wedding"
+    // function with everything under it, exactly as before.
+    const lineFacts =
+      !ownBooking && booking.quotationId
+        ? await tx.quotationItem.findMany({
+            where: { quotationId: booking.quotationId },
+            select: { id: true, functionLabel: true, eventDate: true, category: true, description: true, arrangedBySs: true },
+          })
+        : [];
+    const factOf = new Map(lineFacts.map((l) => [l.id, l]));
+    const facts = (item: (typeof booking.items)[number]) => (item.quotationItemId ? factOf.get(item.quotationItemId) : undefined);
+    const linesKnowFunctions = !ownBooking && booking.items.some((item) => facts(item));
+
+    const weddingEvents: { id: string }[] = [];
+    const eventOfItem = new Map<string, { id: string } | null>();
+    if (ownBooking || !linesKnowFunctions) {
+      for (const type of functionTypes) {
+        weddingEvents.push(await weddingEventRepository.create({ wedding: { connect: { id: wedding.id } }, type, date: booking.weddingDate!, city: booking.city }, tx));
+      }
+    } else {
+      const plan = planLineFunctions(
+        booking.items.map((item) => ({ key: item.id, functionLabel: facts(item)?.functionLabel ?? null, eventDate: facts(item)?.eventDate ?? null })),
+        booking.weddingDate!
+      );
+      // In the order the wedding runs: by day, then by occasion.
+      const order = plan.created
+        .map((_, i) => i)
+        .sort((a, b) => plan.created[a].date.getTime() - plan.created[b].date.getTime() || FUNCTION_TYPES.indexOf(plan.created[a].type) - FUNCTION_TYPES.indexOf(plan.created[b].type));
+      const made = new Map<number, { id: string }>();
+      for (const i of order) {
+        const fn = plan.created[i];
+        const ev = await weddingEventRepository.create({ wedding: { connect: { id: wedding.id } }, type: fn.type, date: fn.date, city: booking.city }, tx);
+        made.set(i, ev);
+        weddingEvents.push(ev);
+      }
+      for (const [key, target] of plan.targets) eventOfItem.set(key, target && 'newIndex' in target ? made.get(target.newIndex)! : null);
     }
-    const weddingEvent = weddingEvents[0];
+    // The function a service is part of — none when its line names no occasion.
+    const eventFor = (item: { id: string }): { id: string } | null => (eventOfItem.has(item.id) ? eventOfItem.get(item.id)! : (weddingEvents[0] ?? null));
+    const inFunction = (item: { id: string }) => {
+      const ev = eventFor(item);
+      return ev ? { weddingEvent: { connect: { id: ev.id } } } : {};
+    };
 
     await activityLogRepository.create(
       {
@@ -238,6 +280,31 @@ export async function convertBookingToWedding(bookingId: string): Promise<Weddin
     for (const [index, item] of booking.items.entries()) {
       const share = shares[index];
       if (!item.vendorId && ownBooking) continue;
+      const line = facts(item);
+      // What this service is, from its quotation line (PR A): shown on its card instead of the vendor listing's category.
+      const serviceFields = line
+        ? {
+            quotationItemId: item.quotationItemId,
+            description: line.description,
+            serviceCategory: line.category,
+            serviceDate: line.eventDate ?? null,
+            quotedPrice: agreedPriceFor(item),
+            discountShare: agreedPriceFor(item) - share,
+          }
+        : {};
+      // Arranged by Shaadi Shopping itself (PR A correction): a service of the wedding with no vendor — nobody to confirm, no work
+      // order, payout or commission. It is confirmed with the couple's booking.
+      if (!item.vendorId && line?.arrangedBySs) {
+        const own = await vendorBookingRepository.create(
+          { wedding: { connect: { id: wedding.id } }, ...inFunction(item), provider: 'SHAADI_SHOPPING', agreedPrice: share, status: 'CONFIRMED', ...serviceFields },
+          tx
+        );
+        await activityLogRepository.create(
+          { type: 'STATUS_CHANGED', summary: `Shaadi Shopping arranges "${line.description}" itself`, wedding: { connect: { id: wedding.id } }, vendorBooking: { connect: { id: own.id } } },
+          tx
+        );
+        continue;
+      }
       if (!item.vendorId) {
         // Resolved in docs/wedding-os/step4-workflow-review.md: BookingItem.vendorId
         // can be null (vendor removed since — e.g. the "Touch Of Cozy" case),
@@ -262,7 +329,7 @@ export async function convertBookingToWedding(bookingId: string): Promise<Weddin
             description: plan.taskDescription,
             priority: 'HIGH',
             wedding: { connect: { id: wedding.id } },
-            weddingEvent: { connect: { id: weddingEvent.id } },
+            ...inFunction(item),
           },
           tx
         );
@@ -271,11 +338,13 @@ export async function convertBookingToWedding(bookingId: string): Promise<Weddin
 
       const vendorBooking = await vendorBookingRepository.create(
         {
-          weddingEvent: { connect: { id: weddingEvent.id } },
+          wedding: { connect: { id: wedding.id } },
+          ...inFunction(item),
           vendor: { connect: { id: item.vendorId } },
           // the line's share of the agreed amount (unit price × quantity, less its part of any discount) — not one unit of it
           agreedPrice: share,
           status: 'PENDING_VENDOR_CONFIRMATION',
+          ...serviceFields,
         },
         tx
       );
@@ -286,7 +355,7 @@ export async function convertBookingToWedding(bookingId: string): Promise<Weddin
           title: `Confirm booking with ${item.vendorName} for "${item.packageName}"`,
           priority: 'MEDIUM',
           wedding: { connect: { id: wedding.id } },
-          weddingEvent: { connect: { id: weddingEvent.id } },
+          ...inFunction(item),
           vendorBooking: { connect: { id: vendorBooking.id } },
         },
         tx

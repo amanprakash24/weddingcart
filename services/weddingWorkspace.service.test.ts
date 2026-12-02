@@ -8,9 +8,10 @@ import { InvalidTransitionError, NotFoundError } from '@/lib/errors';
 // @/lib/prisma at module-load time, so this is the one mock point that
 // satisfies every one of them without needing to mock each repository
 // module individually.
-function fakeVendorBooking(status: string) {
+function fakeVendorBooking(status: string, weddingId = 'wedding-1') {
   return {
     id: 'vb-1',
+    weddingId,
     weddingEventId: 'we-1',
     vendorId: 'vendor-1',
     status,
@@ -35,7 +36,7 @@ function makePrismaMock({
 
   const base = {
     vendorBooking: {
-      findUnique: mock(async () => fakeVendorBooking(vendorBookingStatus)),
+      findUnique: mock(async () => fakeVendorBooking(vendorBookingStatus, weddingId)),
       update: updateMock,
       updateMany: mock(async () => ({ count: 1 })),
     },
@@ -239,7 +240,7 @@ function makePlanMock(over: { taskWeddingId?: string; taskTitle?: string; staff?
     activityLog: { create: logCreate },
     weddingEvent: { findUnique: mock(async () => ({ id: 'we-1', weddingId: 'wedding-1' })) },
     vendor: { findUnique: mock(async () => ({ id: 'vendor-1', name: 'Lens Studio' })) },
-    vendorBooking: { findUnique: mock(async () => ({ id: 'vb-1', weddingEventId: 'we-1', status: over.vendorBookingStatus ?? 'PENDING_VENDOR_CONFIRMATION', respondedAt: null, onTimeService: null })), update: vbUpdate, create: vbCreate, updateMany: mock(async () => ({ count: 1 })) },
+    vendorBooking: { findUnique: mock(async () => ({ id: 'vb-1', weddingId: 'wedding-1', weddingEventId: 'we-1', status: over.vendorBookingStatus ?? 'PENDING_VENDOR_CONFIRMATION', respondedAt: null, onTimeService: null })), update: vbUpdate, create: vbCreate, updateMany: mock(async () => ({ count: 1 })) },
   };
   const prismaMock = { ...base, $transaction: mock(async (fn: (tx: typeof base) => unknown) => fn(base)) };
   return { prismaMock, weddingUpdate, taskUpdate, taskUpdateMany, logCreate };

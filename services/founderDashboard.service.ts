@@ -143,17 +143,18 @@ export async function getRevenue(): Promise<RevenueSummary> {
 // when there's nothing to compute, same pattern as getVelocity()'s 0-sample case.
 async function getExpectedCommission(): Promise<number> {
   const confirmedBookings = await prisma.vendorBooking.findMany({
-    where: { status: 'CONFIRMED' },
+    where: { status: 'CONFIRMED', provider: 'VENDOR' }, // commission only comes from vendors' work, never from what Shaadi Shopping arranges itself
     select: { agreedPrice: true, vendor: { select: { categoryId: true } } },
   });
-  if (confirmedBookings.length === 0) return 0;
+  const vendorWork = confirmedBookings.flatMap((b) => (b.vendor ? [{ agreedPrice: b.agreedPrice, categoryId: b.vendor.categoryId }] : []));
+  if (vendorWork.length === 0) return 0;
 
   // A category with no CommissionRate configured (and no global fallback)
   // makes findCurrentRate throw — correct behavior for payout.service.ts,
   // which must never create a payout without a real rate, but this is a
   // read-only forecast. Treat an unresolved category as a 0 contribution
   // (logged) rather than failing the whole dashboard over missing config.
-  const categoryIds = [...new Set(confirmedBookings.map((b) => b.vendor.categoryId))];
+  const categoryIds = [...new Set(vendorWork.map((b) => b.categoryId))];
   const rateEntries = await Promise.all(
     categoryIds.map(async (id): Promise<[string, number | null]> => {
       try {
@@ -166,8 +167,8 @@ async function getExpectedCommission(): Promise<number> {
   );
   const rateByCategoryId = new Map(rateEntries);
 
-  return confirmedBookings.reduce((sum, b) => {
-    const rate = rateByCategoryId.get(b.vendor.categoryId);
+  return vendorWork.reduce((sum, b) => {
+    const rate = rateByCategoryId.get(b.categoryId);
     if (rate == null) return sum;
     return sum + Math.round((b.agreedPrice * rate) / 100);
   }, 0);

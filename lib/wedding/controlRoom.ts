@@ -146,19 +146,24 @@ export const functionLabel = (e: { label: string | null; type: string }) => e.la
 
 export function buildVendors(ws: WeddingWorkspace): VendorRow[] {
   const rows: VendorRow[] = [];
-  for (const event of ws.events) {
-    for (const vb of event.vendorBookings) {
-      if (vb.status === 'CANCELLED') continue;
-      const state: VendorRow['state'] =
-        vb.status === 'CONFIRMED' || vb.status === 'COMPLETED' ? 'confirmed' : vb.status === 'DECLINED' ? 'declined' : 'pending';
-      rows.push({ key: vb.id, name: vb.vendorName, category: vb.vendorCategory, functionName: functionLabel(event), state, isVenue: isVenueCategory(vb.vendorCategory), vendorBookingId: vb.id, weddingEventId: event.id });
-    }
+  // Services under a function, then those not part of any (PR A correction: Accommodation, Catering …).
+  const placed = [
+    ...ws.events.flatMap((event) => event.vendorBookings.map((vb) => ({ vb, event: event as WorkspaceWeddingEvent | null }))),
+    ...(ws.servicesWithoutFunction ?? []).map((vb) => ({ vb, event: null as WorkspaceWeddingEvent | null })),
+  ];
+  for (const { vb, event } of placed) {
+    if (vb.status === 'CANCELLED') continue;
+    const state: VendorRow['state'] =
+      vb.status === 'CONFIRMED' || vb.status === 'COMPLETED' ? 'confirmed' : vb.status === 'DECLINED' ? 'declined' : 'pending';
+    const category = vb.serviceCategory || vb.vendorCategory;
+    rows.push({ key: vb.id, name: vb.vendorName, category, functionName: event ? functionLabel(event) : null, state, isVenue: isVenueCategory(category), vendorBookingId: vb.id, weddingEventId: event?.id });
   }
   for (const task of ws.tasks) {
     if (!isOpenTask(task)) continue;
     const service = unassignedServiceFromTask(task.title);
     if (service) {
-      const event = ws.events.find((e) => e.id === task.weddingEventId) ?? ws.events.find((e) => e.tasks.some((t) => t.id === task.id)) ?? ws.events[0];
+      // a quoted service with no function stays with no function (PR A correction) — it is not put under the first one
+      const event = task.weddingEventId ? ws.events.find((e) => e.id === task.weddingEventId) : ws.events.find((e) => e.tasks.some((t) => t.id === task.id));
       rows.push({ key: `task-${task.id}`, name: service, category: service, functionName: event ? functionLabel(event) : null, state: 'unassigned', isVenue: isVenueCategory(service), taskId: task.id, weddingEventId: event?.id, quotedPrice: quotedPriceFromTask(task.description) });
     }
   }
@@ -268,9 +273,10 @@ export function toNextActionInput(ws: WeddingWorkspace, now: Date): NextActionIn
     couple: ws.couple ? { brideName: ws.couple.brideName, groomName: ws.couple.groomName } : null,
     tasks: realTasks(ws).map((t) => ({ title: t.title, status: t.status, priority: t.priority, dueAt: t.dueAt })),
     unassignedServices: ws.tasks.filter((t) => isOpenTask(t) && unassignedServiceFromTask(t.title)).map((t) => unassignedServiceFromTask(t.title) as string),
-    vendorBookings: ws.events.flatMap((e) =>
-      e.vendorBookings.map((v) => ({ vendorName: v.vendorName, vendorCategory: v.vendorCategory, status: v.status, eventDate: e.date }))
-    ),
+    vendorBookings: [
+      ...ws.events.flatMap((e) => e.vendorBookings.map((v) => ({ vendorName: v.vendorName, vendorCategory: v.vendorCategory, status: v.status, eventDate: e.date }))),
+      ...(ws.servicesWithoutFunction ?? []).map((v) => ({ vendorName: v.vendorName, vendorCategory: v.serviceCategory || v.vendorCategory, status: v.status, eventDate: v.serviceDate ?? ws.wedding.primaryDate })),
+    ],
     invoices: ws.finance.invoices.map((i) => ({
       status: i.status,
       outstanding: i.outstanding,

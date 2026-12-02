@@ -66,7 +66,7 @@ export const PARENT_LINKS: Record<OwnedModel | ChildModel, ParentLink[]> = {
   Guest: [link('wedding', 'Wedding')],
   GuestFunctionResponse: [link('guest', 'Guest'), link('weddingEvent', 'WeddingEvent')],
   VendorEnquiry: [link('lead', 'Lead'), link('enquiry', 'Enquiry'), link('consultation', 'Consultation'), link('quotation', 'Quotation')],
-  VendorBooking: [link('weddingEvent', 'WeddingEvent')],
+  VendorBooking: [link('wedding', 'Wedding'), link('weddingEvent', 'WeddingEvent')], // its wedding always; its function only when it has one (PR A correction)
   TimelineMilestone: [link('wedding', 'Wedding')],
   Document: [link('wedding', 'Wedding'), link('vendorBooking', 'VendorBooking')],
   Task: [link('lead', 'Lead'), link('enquiry', 'Enquiry'), link('consultation', 'Consultation'), link('wedding', 'Wedding'), link('weddingEvent', 'WeddingEvent'), link('vendorBooking', 'VendorBooking')],
@@ -122,6 +122,7 @@ export const OWNED_RELATIONS: Partial<Record<OwnedModel | ChildModel, string[]>>
   LeadInsight: ['lead', 'enquiry', 'consultation'],
   Couple: ['wedding'],
   WeddingEvent: ['wedding'],
+  VendorBooking: ['wedding'], // PR A correction: a service belongs to its wedding
   Guest: ['wedding'],
   VendorEnquiry: ['lead', 'enquiry', 'consultation', 'quotation'],
   TimelineMilestone: ['wedding'],

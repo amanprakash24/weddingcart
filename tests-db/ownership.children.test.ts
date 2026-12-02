@@ -54,7 +54,7 @@ dbDescribe('record ownership — child records follow their parent (real databas
 
   test('the platform wedding really has children (so the next checks are not vacuous)', async () => {
     expect(await app.prisma.weddingEvent.count({ where: { weddingId: platformWeddingId } })).toBeGreaterThan(0);
-    expect(await app.prisma.vendorBooking.count({ where: { weddingEvent: { weddingId: platformWeddingId } } })).toBeGreaterThan(0);
+    expect(await app.prisma.vendorBooking.count({ where: { weddingId: platformWeddingId } })).toBeGreaterThan(0);
     expect(await app.prisma.task.count({ where: { weddingId: platformWeddingId } })).toBeGreaterThan(0);
     expect(await app.prisma.activityLog.count({ where: { weddingId: platformWeddingId } })).toBeGreaterThan(0);
     expect(await app.prisma.quotationItem.count({ where: { quotation: { consultationId: platformConsultationId } } })).toBeGreaterThan(0);
@@ -63,7 +63,7 @@ dbDescribe('record ownership — child records follow their parent (real databas
   test('the venue sees none of a Shaadi Shopping wedding’s functions, vendors, guests, tasks, timeline, activity or quote lines', async () => {
     await runInScope(venue, async () => {
       expect(await app.prisma.weddingEvent.count({ where: { weddingId: platformWeddingId } })).toBe(0);
-      expect(await app.prisma.vendorBooking.findMany({ where: { weddingEvent: { weddingId: platformWeddingId } } })).toEqual([]);
+      expect(await app.prisma.vendorBooking.findMany({ where: { weddingId: platformWeddingId } })).toEqual([]);
       expect(await app.prisma.guest.findUnique({ where: { id: platformGuestId } })).toBeNull();
       expect(await app.prisma.task.count({ where: { weddingId: platformWeddingId } })).toBe(0);
       expect(await app.prisma.timelineMilestone.count({ where: { weddingId: platformWeddingId } })).toBe(0);

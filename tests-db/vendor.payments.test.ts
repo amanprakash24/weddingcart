@@ -35,7 +35,7 @@ dbDescribe('Vendor payments and money (real database)', () => {
     const money = await app.agreement.loadAgreementMoney(q.id);
     await app.commercialFlow.recordPaymentForQuotation(q.id, { amount: money.confirmationAmount, method: 'UPI' }, null);
     weddingId = (await app.prisma.wedding.findFirstOrThrow({ where: { sourceBookingId: booking.id } })).id;
-    const vb = await app.prisma.vendorBooking.findFirstOrThrow({ where: { weddingEvent: { weddingId }, vendorId } });
+    const vb = await app.prisma.vendorBooking.findFirstOrThrow({ where: { weddingId, vendorId } });
     vbId = vb.id;
   });
   afterAll(async () => {

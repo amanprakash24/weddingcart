@@ -28,7 +28,7 @@ dbDescribe('Historical work orders (real database)', () => {
     const money = await app.agreement.loadAgreementMoney(q.id);
     await app.commercialFlow.recordPaymentForQuotation(q.id, { amount: money.confirmationAmount, method: 'UPI' }, null);
     const weddingId = (await app.prisma.wedding.findFirstOrThrow({ where: { sourceBookingId: booking.id } })).id;
-    [a, b] = (await app.prisma.vendorBooking.findMany({ where: { weddingEvent: { weddingId } }, orderBy: { createdAt: 'asc' } })).map((x) => x.id);
+    [a, b] = (await app.prisma.vendorBooking.findMany({ where: { weddingId }, orderBy: { createdAt: 'asc' } })).map((x) => x.id);
     // confirmed BEFORE work orders existed: set the status directly, as the older rows were
     await app.prisma.vendorBooking.updateMany({ where: { id: { in: [a, b] } }, data: { status: 'CONFIRMED' } });
   });
