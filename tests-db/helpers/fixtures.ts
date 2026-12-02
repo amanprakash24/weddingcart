@@ -115,6 +115,8 @@ export function createFixtures(app: App) {
     await prisma.invoice.deleteMany({
       where: { OR: [{ clientName: PLANTED_INVOICE_CLIENT }, { weddingId: { in: weddingIds } }, { id: { in: advanceIds } }, { quotationId: { in: quotationIds } }] },
     });
+    // Vendor payments block deleting their service (RESTRICT) — test rows only, so they go first (a failed run never leaves the database stuck).
+    await prisma.vendorPayment.deleteMany({ where: { vendorBooking: { weddingId: { in: weddingIds } } } });
     for (const id of weddingIds) await prisma.wedding.delete({ where: { id } }); // cascades events, vendor bookings, tasks, milestones, logs
     await prisma.booking.deleteMany({ where: { id: { in: bookingIds } } });
     await prisma.confirmation.deleteMany({ where: { quotationId: { in: quotationIds } } }); // PR 8 (lines go with them)

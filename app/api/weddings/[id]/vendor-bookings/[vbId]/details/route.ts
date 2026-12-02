@@ -18,6 +18,7 @@ const bodySchema = z.object({
   serviceDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a valid date').nullable(),
   serviceCategory: text(60),
   description: text(200),
+  reissueWorkOrder: z.boolean().optional(), // cancel the issued work order and issue a new one with these details (2 Dec 2026)
 });
 
 async function handlePATCH(req: NextRequest, { params }: { params: Promise<{ id: string; vbId: string }> }) {
