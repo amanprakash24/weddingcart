@@ -4,6 +4,7 @@ import { ADMIN_ROLES } from '@/lib/auth/roles';
 import { handleApiError } from '@/lib/errors';
 import { platformScoped } from '@/lib/ownership/entry';
 import { vendorQuotationService } from '@/services/vendorQuotation.service';
+import { vendorQuoteMoneyDenied } from '@/lib/vendorQuote/access';
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
@@ -12,6 +13,8 @@ async function handlePOST(req: NextRequest, { params }: { params: Promise<{ id: 
   const session = await requireRole(ADMIN_ROLES);
   if (!session) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   try {
+    const denied = await vendorQuoteMoneyDenied((await params).id);
+    if (denied) return denied;
     const { url, view } = await vendorQuotationService.send((await params).id, req.nextUrl.origin, session.user.id ?? null);
     return NextResponse.json({ success: true, data: view, url }, { headers: NO_STORE });
   } catch (err) {

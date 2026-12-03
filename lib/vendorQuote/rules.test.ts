@@ -3,6 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import {
   enquiryAnswer,
   linesFromQuotation,
+  linesFromServices,
+  servicePricing,
   parseVendorAnswers,
   rateOf,
   staffApprove,
@@ -124,4 +126,21 @@ test('after a counter, the counter is what is on the table — not the vendor’
   const countered = line({ status: 'WAITING', ourRate: 2400, vendorRate: 2500, quantity: 6 });
   expect(totals([countered]).onTable).toBe(14400);
   expect(totals([line({ status: 'WAITING', ourRate: null, vendorRate: null })]).onTable).toBe(0);
+});
+
+describe('on a wedding', () => {
+  test('lines from the vendor’s services keep a rate typed before for the same service', () => {
+    const s = { quotationItemId: null, functionLabel: null, eventDate: null, category: 'Hall', description: 'Main hall', quantity: 1 };
+    expect(linesFromServices([{ ...s, id: 'b1' }, { ...s, id: 'b2' }], [{ vendorBookingId: 'b2', ourRate: 900 }]).map((l) => [l.vendorBookingId, l.position, l.ourRate])).toEqual([['b1', 0, null], ['b2', 1, 900]]);
+  });
+  test('an agreed rate becomes the service’s fixed vendor price — only when it is safe', () => {
+    const open = { status: 'PENDING_VENDOR_CONFIRMATION', clientPrice: 50000, workOrderIssued: false, vendorPrice: null, pricingModel: null };
+    const agreed = [line({ status: 'AGREED', agreedRate: 20000 }), line({ status: 'DECLINED' })]; // 2 × 20 000
+    expect(servicePricing(agreed, open)).toEqual({ kind: 'apply', vendorPrice: 40000 });
+    expect(servicePricing([line({ status: 'AGREED', agreedRate: 1 }), line()], open)).toEqual({ kind: 'wait' }); // a line still open
+    expect(servicePricing(agreed, { ...open, workOrderIssued: true })).toMatchObject({ kind: 'skip', reason: expect.stringContaining('Adjust the amount') });
+    expect(servicePricing(agreed, { ...open, clientPrice: 39999 })).toMatchObject({ kind: 'skip', reason: expect.stringContaining('above what the couple pays') });
+    expect(servicePricing(agreed, { ...open, status: 'CANCELLED' })).toMatchObject({ kind: 'skip' });
+    expect(servicePricing(agreed, { ...open, pricingModel: 'FIXED', vendorPrice: 40000 })).toEqual({ kind: 'wait' });
+  });
 });

@@ -65,7 +65,7 @@ export const PARENT_LINKS: Record<OwnedModel | ChildModel, ParentLink[]> = {
   WeddingEvent: [link('wedding', 'Wedding')],
   Guest: [link('wedding', 'Wedding')],
   GuestFunctionResponse: [link('guest', 'Guest'), link('weddingEvent', 'WeddingEvent')],
-  VendorEnquiry: [link('lead', 'Lead'), link('enquiry', 'Enquiry'), link('consultation', 'Consultation'), link('quotation', 'Quotation')],
+  VendorEnquiry: [link('lead', 'Lead'), link('enquiry', 'Enquiry'), link('consultation', 'Consultation'), link('quotation', 'Quotation'), link('wedding', 'Wedding')],
   VendorBooking: [link('wedding', 'Wedding'), link('weddingEvent', 'WeddingEvent')], // its wedding always; its function only when it has one (PR A correction)
   TimelineMilestone: [link('wedding', 'Wedding')],
   Document: [link('wedding', 'Wedding'), link('vendorBooking', 'VendorBooking')],
@@ -79,7 +79,7 @@ export const PARENT_LINKS: Record<OwnedModel | ChildModel, ParentLink[]> = {
   WorkOrderAdjustment: [link('workOrder', 'VendorWorkOrder')],
   CreditNote: [link('invoice', 'Invoice')],
   ConfirmationLine: [link('confirmation', 'Confirmation')],
-  VendorQuoteLine: [link('enquiry', 'VendorEnquiry'), link('quotationItem', 'QuotationItem')], // a vendor quotation's line (PR B)
+  VendorQuoteLine: [link('enquiry', 'VendorEnquiry'), link('quotationItem', 'QuotationItem'), link('vendorBooking', 'VendorBooking')], // a vendor quotation's line (PR B)
   // The couple's "I have paid" claims (Roadmap 1.3) belong to the business whose quotation they are on.
   PaymentSubmission: [link('quotation', 'Quotation')],
   CoupleVendor: [link('wedding', 'Wedding'), link('weddingEvent', 'WeddingEvent')],
@@ -125,7 +125,7 @@ export const OWNED_RELATIONS: Partial<Record<OwnedModel | ChildModel, string[]>>
   WeddingEvent: ['wedding'],
   VendorBooking: ['wedding'], // PR A correction: a service belongs to its wedding
   Guest: ['wedding'],
-  VendorEnquiry: ['lead', 'enquiry', 'consultation', 'quotation'],
+  VendorEnquiry: ['lead', 'enquiry', 'consultation', 'quotation', 'wedding'],
   TimelineMilestone: ['wedding'],
   Document: ['wedding'],
   Task: ['lead', 'enquiry', 'consultation', 'wedding'],

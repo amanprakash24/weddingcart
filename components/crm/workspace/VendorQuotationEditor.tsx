@@ -73,7 +73,7 @@ export default function VendorQuotationEditor({ enquiryId, readOnly, onChanged }
       </div>
 
       {view.lines.length === 0 ? (
-        <p className="text-sm text-gray-600">No lines yet. Prepare them from this customer’s quotation — only this vendor’s lines are copied, never the customer’s price.</p>
+        <p className="text-sm text-gray-600">{view.onWedding ? 'No lines yet. Prepare them from this vendor’s services on the wedding — the customer’s price is never sent.' : 'No lines yet. Prepare them from this customer’s quotation — only this vendor’s lines are copied, never the customer’s price.'}</p>
       ) : (
         <ul className="grid gap-2">
           {view.lines.map((l) => (
@@ -149,7 +149,7 @@ export default function VendorQuotationEditor({ enquiryId, readOnly, onChanged }
         <div className="flex flex-wrap gap-2">
           {view.canPrepare && (view.quotationChanged || view.lines.length === 0) && (
             <button type="button" disabled={busy} onClick={() => run(() => call(`${base}/prepare`, 'POST'))} className="rounded-lg bg-amber-500 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
-              {view.lines.length === 0 ? 'Prepare from the quotation' : 'Quotation changed — prepare again'}
+              {view.onWedding ? (view.lines.length === 0 ? 'Prepare from this vendor’s services' : 'Services changed — prepare again') : view.lines.length === 0 ? 'Prepare from the quotation' : 'Quotation changed — prepare again'}
             </button>
           )}
           {view.lines.length > 0 && (

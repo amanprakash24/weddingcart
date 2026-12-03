@@ -256,3 +256,50 @@ export function toVendorQuoteView(e: {
     totals: totals(lines),
   };
 }
+
+// ---- on a wedding (PR B part 2, 2 Dec 2026) ------------------------------------------------------------------------------------
+
+export interface WeddingService {
+  id: string; // the vendor booking
+  quotationItemId: string | null;
+  functionLabel: string | null;
+  eventDate: Date | null;
+  category: string | null;
+  description: string;
+  quantity: number;
+}
+
+// The vendor's services on the wedding, as quotation lines (in the order given). A rate staff already typed for the same service is kept.
+export function linesFromServices(services: WeddingService[], previous: { vendorBookingId: string | null; ourRate: number | null }[] = []) {
+  const kept = new Map(previous.filter((p) => p.vendorBookingId && p.ourRate != null).map((p) => [p.vendorBookingId!, p.ourRate]));
+  return services.map((s, position) => ({
+    vendorBookingId: s.id,
+    quotationItemId: s.quotationItemId,
+    position,
+    functionLabel: s.functionLabel,
+    eventDate: s.eventDate,
+    category: s.category,
+    description: s.description,
+    quantity: s.quantity,
+    ourRate: kept.get(s.id) ?? null,
+  }));
+}
+
+// What an agreed vendor quotation does to the wedding's service it prices: becomes its fixed vendor price — once every line of that
+// service is agreed (or declined), never on a closed service or one whose work order is issued (its amount is locked: adjustments),
+// and never above what the couple pays for it (that is a loss the founder decides on, with a reason). Nothing is ever confirmed here.
+export type ServicePricing = { kind: 'apply'; vendorPrice: number } | { kind: 'wait' } | { kind: 'skip'; reason: string };
+
+export function servicePricing(
+  lines: QuoteLine[],
+  service: { status: string; clientPrice: number; workOrderIssued: boolean; vendorPrice: number | null; pricingModel: string | null }
+): ServicePricing {
+  const live = lines.filter((l) => l.status !== 'DECLINED');
+  if (live.length === 0 || live.some((l) => l.status !== 'AGREED')) return { kind: 'wait' };
+  const vendorPrice = live.reduce((s, l) => s + (l.agreedRate ?? 0) * l.quantity, 0);
+  if (service.status === 'CANCELLED' || service.status === 'DECLINED' || service.status === 'COMPLETED') return { kind: 'skip', reason: 'the service is closed' };
+  if (service.workOrderIssued) return { kind: 'skip', reason: 'its work order is already issued — use "Adjust the amount" if the vendor amount changes' };
+  if (vendorPrice > service.clientPrice) return { kind: 'skip', reason: `the agreed ${`₹${vendorPrice.toLocaleString('en-IN')}`} is above what the couple pays (${`₹${service.clientPrice.toLocaleString('en-IN')}`}) — the founder sets the vendor price, with a reason` };
+  if (service.pricingModel === 'FIXED' && service.vendorPrice === vendorPrice) return { kind: 'wait' }; // already so
+  return { kind: 'apply', vendorPrice };
+}
