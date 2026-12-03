@@ -76,21 +76,25 @@ dbDescribe('Vendor quotations on a wedding (real database)', () => {
 
   test('started on the wedding: lines from the vendor’s services; above the couple’s price it is not applied; one quotation per vendor', async () => {
     const [v] = await fx.vendors(1);
-    const { q } = await consultationWithQuote('DBTEST vq wedding B', [W(fx.line('Stage decoration', 30000, 1, v.id, 'Decoration'))]);
+    const { q } = await consultationWithQuote('DBTEST vq wedding B', [W(fx.line('Stage decoration', 30000, 1, v.id, 'Decoration')), W(fx.line('Stage lights', 6000, 1, v.id, 'Decoration'))]);
     await app.prisma.vendorEnquiry.deleteMany({ where: { quotationId: q.id } }); // as if no lead-stage quotation was made
     const w = await toWedding(q.id);
     const list = await vq.listForWedding(w.id);
-    expect(list.map((r) => [r.vendorId, r.services, r.enquiryId])).toEqual([[v.id, 1, null]]);
+    expect(list.map((r) => [r.vendorId, r.services, r.enquiryId])).toEqual([[v.id, 2, null]]);
     const started = await vq.startForWedding(w.id, v.id, null);
-    expect([started.onWedding, started.lines.map((l) => [l.description, l.couplePrice])]).toEqual([true, [['Stage decoration', 30000]]]);
+    expect([started.onWedding, started.lines.map((l) => [l.description, l.couplePrice]).sort()]).toEqual([true, [['Stage decoration', 30000], ['Stage lights', 6000]]]);
+    const deco = started.lines.find((l) => l.description === 'Stage decoration')!;
+    const lights = started.lines.find((l) => l.description === 'Stage lights')!;
     expect((await vq.startForWedding(w.id, v.id, null)).enquiryId).toBe(started.enquiryId); // opened, not doubled
 
     const token = tokenOf((await vq.send(started.enquiryId, 'https://example.test', null)).url);
-    await vq.vendorAnswer(token, [{ lineId: started.lines[0].id, action: 'PROPOSE', rate: 32000 }]);
-    await vq.decide(started.enquiryId, started.lines[0].id, { approve: true }, null);
+    await vq.vendorAnswer(token, [{ lineId: deco.id, action: 'PROPOSE', rate: 32000 }, { lineId: lights.id, action: 'PROPOSE', rate: 5000 }]);
+    await vq.decide(started.enquiryId, deco.id, { approve: true }, null);
+    await vq.decide(started.enquiryId, lights.id, { approve: true }, null); // re-checks every service: must not repeat the note
     const s = await serviceOf(w.id, 'Stage decoration');
     expect([s.pricingModel, s.vendorPrice]).toEqual([null, null]); // ₹32 000 > the couple's ₹30 000: the founder decides
-    expect(await app.prisma.activityLog.findFirst({ where: { weddingId: w.id, summary: { contains: 'not applied' } } })).not.toBeNull();
+    expect(await app.prisma.activityLog.count({ where: { weddingId: w.id, summary: { contains: 'not applied' } } })).toBe(1);
+    expect((await serviceOf(w.id, 'Stage lights')).vendorPrice).toBe(5000);
   });
 
   test('a service whose work order is issued is not offered for quoting', async () => {

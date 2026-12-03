@@ -408,7 +408,10 @@ async function applyAgreedInTx(tx: Prisma.TransactionClient, enquiryId: string, 
     if (p.kind === 'wait') continue;
     const what = b.description ?? 'the service';
     if (p.kind === 'skip') {
-      await tx.activityLog.create({ data: { type: 'NOTE', summary: `Vendor quotation agreed with ${b.vendor.name} for ${what}, but not applied: ${p.reason}`, wedding: { connect: { id: b.weddingId } }, vendorBooking: { connect: { id: b.id } }, ...(actorId ? { performedBy: { connect: { id: actorId } } } : {}) } });
+      // every approval re-checks all the vendor's services: say it once, not again on each later approval
+      const summary = `Vendor quotation agreed with ${b.vendor.name} for ${what}, but not applied: ${p.reason}`;
+      if (await tx.activityLog.findFirst({ where: { vendorBookingId: b.id, summary }, select: { id: true } })) continue;
+      await tx.activityLog.create({ data: { type: 'NOTE', summary, wedding: { connect: { id: b.weddingId } }, vendorBooking: { connect: { id: b.id } }, ...(actorId ? { performedBy: { connect: { id: actorId } } } : {}) } });
       continue;
     }
     await auditAs(tx, actorId, 'Vendor quotation agreed');
