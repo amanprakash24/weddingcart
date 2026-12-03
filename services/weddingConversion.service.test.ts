@@ -135,6 +135,8 @@ function makePrismaMock({
     quotationItem: { findMany: mock(async () => []) },
     weddingEvent: { create: weddingEventCreateMock },
     vendorBooking: { create: vendorBookingCreateMock },
+    // no vendor quotations to move to the wedding (PR B part 2)
+    vendorEnquiry: { findMany: mock(async () => []) },
     task: { create: taskCreateMock },
     activityLog: { create: activityLogCreateMock },
     user: { findFirst: customerLoginMock }, // the couple's login, looked up by mobile (lib/customer/weddingLink.ts)
@@ -551,6 +553,7 @@ describe('convertLeadToWedding — advisory lock acquisition (concurrency fix)',
       quotation: { findFirst: mock(async () => acceptedQuotation), update: quotationUpdateMock },
       weddingEvent: { create: mock(async () => ({ id: 'we-1' })) },
       activityLog: { create: mock(async () => ({ id: 'log-1' })) },
+      vendorEnquiry: { findMany: mock(async () => []) }, // no vendor quotations to move (PR B part 2)
       lead: stageDelegate(),
       enquiry: stageDelegate(),
       consultation: stageDelegate(),

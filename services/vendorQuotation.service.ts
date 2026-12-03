@@ -8,6 +8,7 @@ import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@/generated/prisma/client';
 import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
 import { subjectCreateData } from '@/lib/crm/subject';
+import { auditAs } from '@/lib/finance/audit';
 import { activityLogRepository } from '@/repositories/activityLog.repository';
 import { hashCustomerToken, isPreviewBot, isWellFormedToken, newCustomerToken } from '@/lib/quotation/proposal';
 import type { SourceType } from '@/services/leadInbox.service';
@@ -17,6 +18,8 @@ import {
   lineAmount,
   latestRate,
   linesFromQuotation,
+  linesFromServices,
+  servicePricing,
   LINE_STATUS_LABEL,
   noteOf,
   rateOf,
@@ -46,9 +49,15 @@ function parseSourceKey(key: string): { sourceType: SourceType; sourceId: string
   return { sourceType: key.slice(0, i) as SourceType, sourceId: key.slice(i + 1) };
 }
 
-async function log(tx: Prisma.TransactionClient, sourceKey: string, type: 'VENDOR_ENQUIRY_SENT' | 'VENDOR_ENQUIRY_ANSWERED', summary: string, detail: string | null, actorId: string | null) {
-  const { sourceType, sourceId } = parseSourceKey(sourceKey);
-  await activityLogRepository.create({ type, summary, detail, performedBy: actorId ? { connect: { id: actorId } } : undefined, ...subjectCreateData(sourceType, sourceId) }, tx);
+export const weddingSourceKey = (weddingId: string) => `WEDDING:${weddingId}`;
+
+// On the customer record's timeline (lead / enquiry / consultation) and, once there is one, the wedding's.
+async function log(tx: Prisma.TransactionClient, e: { sourceKey: string; weddingId: string | null }, type: 'VENDOR_ENQUIRY_SENT' | 'VENDOR_ENQUIRY_ANSWERED', summary: string, detail: string | null, actorId: string | null) {
+  const subject = e.sourceKey.startsWith('WEDDING:') ? {} : (({ sourceType, sourceId }) => subjectCreateData(sourceType, sourceId))(parseSourceKey(e.sourceKey));
+  await activityLogRepository.create(
+    { type, summary, detail, performedBy: actorId ? { connect: { id: actorId } } : undefined, ...subject, ...(e.weddingId ? { wedding: { connect: { id: e.weddingId } } } : {}) },
+    tx
+  );
 }
 
 // The fields a LineChange writes.
@@ -105,15 +114,19 @@ export interface StaffQuoteView {
   totals: { agreed: number; onTable: number; open: number };
   sentAt: string | null;
   viewedAt: string | null;
-  // the couple's quotation changed since these lines were prepared (or there are none yet) — prepare again
+  // the couple's quotation (or, on a wedding, the vendor's services) changed since these lines were prepared, or there are none yet
   quotationChanged: boolean;
   canPrepare: boolean;
+  onWedding: boolean; // prepared from the wedding's services rather than the customer's quotation (PR B part 2)
 }
 
 async function loadEnquiry(enquiryId: string) {
   const e = await prisma.vendorEnquiry.findFirst({
     where: { id: enquiryId },
-    include: { vendor: { select: { name: true } }, quoteLines: { orderBy: { position: 'asc' }, include: { quotationItem: { select: { unitPrice: true, quotationId: true } } } } },
+    include: {
+      vendor: { select: { name: true } },
+      quoteLines: { orderBy: { position: 'asc' }, include: { quotationItem: { select: { unitPrice: true, quotationId: true } }, vendorBooking: { select: { agreedPrice: true } } } },
+    },
   });
   if (!e) throw new NotFoundError('Vendor enquiry', enquiryId);
   return e;
@@ -124,6 +137,9 @@ export const vendorQuotationService = {
     const e = await loadEnquiry(enquiryId);
     const t = totals(e.quoteLines);
     const preparedFrom = new Set(e.quoteLines.map((l) => l.quotationItem?.quotationId ?? null));
+    // on a wedding: the vendor's services that can still be priced, against what the lines price
+    const eligible = e.weddingId ? (await servicesToQuote(prisma, e.weddingId, e.vendorId)).map((x) => x.id).sort().join() : null;
+    const priced = e.quoteLines.map((l) => l.vendorBookingId ?? '').sort().join();
     return {
       enquiryId: e.id,
       vendorName: e.vendor.name,
@@ -136,7 +152,7 @@ export const vendorQuotationService = {
         category: l.category,
         description: l.description,
         quantity: l.quantity,
-        couplePrice: l.quotationItem?.unitPrice ?? null,
+        couplePrice: l.quotationItem?.unitPrice ?? (l.vendorBooking ? Math.round(l.vendorBooking.agreedPrice / l.quantity) : null),
         ourRate: l.ourRate,
         vendorRate: l.vendorRate,
         agreedRate: l.agreedRate,
@@ -151,25 +167,36 @@ export const vendorQuotationService = {
       totals: t,
       sentAt: e.quoteSentAt?.toISOString() ?? null,
       viewedAt: e.quoteViewedAt?.toISOString() ?? null,
-      quotationChanged: !!e.quotationId && (e.quoteLines.length === 0 || preparedFrom.size !== 1 || !preparedFrom.has(e.quotationId)),
-      canPrepare: e.status !== 'WITHDRAWN' && !!e.quotationId && !e.quoteLines.some((l) => l.status === 'AGREED'),
+      quotationChanged: e.weddingId
+        ? e.quoteLines.length === 0 || (eligible !== priced && !e.quoteLines.some((l) => l.status === 'AGREED'))
+        : !!e.quotationId && (e.quoteLines.length === 0 || preparedFrom.size !== 1 || !preparedFrom.has(e.quotationId)),
+      canPrepare: e.status !== 'WITHDRAWN' && (!!e.weddingId || !!e.quotationId) && !e.quoteLines.some((l) => l.status === 'AGREED'),
+      onWedding: !!e.weddingId,
     };
   },
 
   // Lines from the couple's current quotation — this vendor's lines only. Allowed until any line is agreed; a rate staff already
   // typed for the same line is kept. The vendor's earlier answers to replaced lines are dropped (the question changed).
+  // On a wedding (PR B part 2): from the vendor's services on the wedding that can still be priced (waiting or confirmed, no work order
+  // issued yet) — each line prices one service.
   async prepare(enquiryId: string, actorId: string | null): Promise<StaffQuoteView> {
     const e = await loadEnquiry(enquiryId);
     if (e.status === 'WITHDRAWN') throw new ConflictError('This vendor is no longer linked to the customer');
-    if (!e.quotationId) throw new ConflictError('Put this vendor on a quotation line first');
     if (e.quoteLines.some((l) => l.status === 'AGREED')) throw new ConflictError('A line is already agreed with this vendor — it can no longer be prepared again');
-    const items = await prisma.quotationItem.findMany({ where: { quotationId: e.quotationId } });
-    const lines = linesFromQuotation(e.vendorId, items, e.quoteLines);
-    if (lines.length === 0) throw new ConflictError('This vendor has no lines on the current quotation');
+    let lines: (ReturnType<typeof linesFromQuotation>[number] | ReturnType<typeof linesFromServices>[number])[];
+    if (e.weddingId) {
+      lines = linesFromServices(await servicesToQuote(prisma, e.weddingId, e.vendorId), e.quoteLines);
+      if (lines.length === 0) throw new ConflictError('This vendor has no service on the wedding that can still be priced (work orders already issued?)');
+    } else {
+      if (!e.quotationId) throw new ConflictError('Put this vendor on a quotation line first');
+      const items = await prisma.quotationItem.findMany({ where: { quotationId: e.quotationId } });
+      lines = linesFromQuotation(e.vendorId, items, e.quoteLines);
+      if (lines.length === 0) throw new ConflictError('This vendor has no lines on the current quotation');
+    }
     await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await tx.vendorQuoteLine.deleteMany({ where: { enquiryId } });
       await tx.vendorQuoteLine.createMany({ data: lines.map((l) => ({ ...l, enquiryId })) });
-      await log(tx, e.sourceKey, 'VENDOR_ENQUIRY_SENT', `Vendor quotation for ${e.vendor.name} prepared: ${lines.length} line${lines.length === 1 ? '' : 's'}`, null, actorId);
+      await log(tx, e, 'VENDOR_ENQUIRY_SENT', `Vendor quotation for ${e.vendor.name} prepared: ${lines.length} line${lines.length === 1 ? '' : 's'}`, null, actorId);
     });
     return this.staffView(enquiryId);
   },
@@ -197,7 +224,7 @@ export const vendorQuotationService = {
         const n = await tx.vendorQuoteLine.updateMany({ where: { id, status: was.status, updatedAt: was.updatedAt }, data: lineData(change, actorId) as Prisma.VendorQuoteLineUpdateManyMutationInput });
         if (n.count !== 1) throw new ConflictError('The vendor just answered — reload to see it');
         if (change.status === 'WAITING' && was.status === 'VENDOR_PROPOSED') {
-          await log(tx, e.sourceKey, 'VENDOR_ENQUIRY_SENT', `Counter to ${e.vendor.name}: ${was.description} at ${inr(change.ourRate!)} (they asked ${inr(was.vendorRate!)})`, null, actorId);
+          await log(tx, e, 'VENDOR_ENQUIRY_SENT', `Counter to ${e.vendor.name}: ${was.description} at ${inr(change.ourRate!)} (they asked ${inr(was.vendorRate!)})`, null, actorId);
         }
       }
       await tx.vendorEnquiry.update({ where: { id: enquiryId }, data: { quoteNote: note, vendorAdvance: advance } });
@@ -213,7 +240,7 @@ export const vendorQuotationService = {
     const token = newCustomerToken();
     await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await tx.vendorEnquiry.update({ where: { id: enquiryId }, data: { quoteTokenHash: hashCustomerToken(token), quoteSentAt: new Date(), quoteViewedAt: null } });
-      await log(tx, e.sourceKey, 'VENDOR_ENQUIRY_SENT', `Vendor quotation link ${e.quoteSentAt ? 'made again' : 'made'} for ${e.vendor.name}`, null, actorId);
+      await log(tx, e, 'VENDOR_ENQUIRY_SENT', `Vendor quotation link ${e.quoteSentAt ? 'made again' : 'made'} for ${e.vendor.name}`, null, actorId);
     });
     return { url: vendorQuoteUrl(baseUrl, token), view: await this.staffView(enquiryId) };
   },
@@ -230,8 +257,9 @@ export const vendorQuotationService = {
       const summary = change.status === 'AGREED'
         ? `${e.vendor.name}'s rate approved: ${was.description} at ${inr(change.agreedRate!)} × ${was.quantity}`
         : `Counter to ${e.vendor.name}: ${was.description} at ${inr(change.ourRate!)} (they asked ${inr(was.vendorRate!)})`;
-      await log(tx, e.sourceKey, change.status === 'AGREED' ? 'VENDOR_ENQUIRY_ANSWERED' : 'VENDOR_ENQUIRY_SENT', summary, null, actorId);
+      await log(tx, e, change.status === 'AGREED' ? 'VENDOR_ENQUIRY_ANSWERED' : 'VENDOR_ENQUIRY_SENT', summary, null, actorId);
       await syncEnquiryAnswer(tx, enquiryId, null, actorId);
+      if (change.status === 'AGREED') await applyAgreedInTx(tx, enquiryId, actorId);
     });
     return this.staffView(enquiryId);
   },
@@ -261,12 +289,176 @@ export const vendorQuotationService = {
       const words = changes.map(({ was, change }) =>
         change.status === 'AGREED' ? `${was.description}: agreed at ${inr(change.agreedRate!)}` : change.status === 'VENDOR_PROPOSED' ? `${was.description}: asks ${inr(change.vendorRate!)}` : `${was.description}: declined`
       );
-      await log(tx, e.sourceKey, 'VENDOR_ENQUIRY_ANSWERED', `${e.vendor.name} answered the quotation link — ${words.join('; ')}`, changes.map((c) => c.change.vendorNote).filter(Boolean).join(' · ') || null, null);
+      await log(tx, e, 'VENDOR_ENQUIRY_ANSWERED', `${e.vendor.name} answered the quotation link — ${words.join('; ')}`, changes.map((c) => c.change.vendorNote).filter(Boolean).join(' · ') || null, null);
       await syncEnquiryAnswer(tx, e.id, VENDOR_LINK_CHANNEL, null);
+      if (changes.some((c) => c.change.status === 'AGREED')) await applyAgreedInTx(tx, e.id, null);
     });
     return this.vendorView(token, 'bot'); // already viewed — do not touch "viewed"
   },
+
+  // ---- on a wedding (PR B part 2) -----------------------------------------------------------------------------------------------
+
+  // The wedding this vendor quotation belongs to, if any — the staff routes check money access on it.
+  async weddingIdOf(enquiryId: string): Promise<string | null> {
+    const e = await prisma.vendorEnquiry.findFirst({ where: { id: enquiryId }, select: { weddingId: true } });
+    if (!e) throw new NotFoundError('Vendor enquiry', enquiryId);
+    return e.weddingId;
+  },
+
+  // Every vendor with a live service on the wedding, and their vendor quotation if there is one.
+  async listForWedding(weddingId: string) {
+    const services = await prisma.vendorBooking.findMany({
+      where: { weddingId, provider: 'VENDOR', status: { notIn: ['CANCELLED', 'DECLINED'] } },
+      select: { vendorId: true, vendor: { select: { name: true } } },
+    });
+    const enquiries = await prisma.vendorEnquiry.findMany({ where: { weddingId }, include: { quoteLines: true } });
+    const vendors = new Map<string, { vendorId: string; vendorName: string; services: number }>();
+    for (const s of services) {
+      if (!s.vendorId) continue;
+      const v = vendors.get(s.vendorId) ?? { vendorId: s.vendorId, vendorName: s.vendor?.name ?? 'Vendor', services: 0 };
+      v.services += 1;
+      vendors.set(s.vendorId, v);
+    }
+    return [...vendors.values()]
+      .sort((a, b) => a.vendorName.localeCompare(b.vendorName))
+      .map((v) => {
+        const e = enquiries.find((x) => x.vendorId === v.vendorId) ?? null;
+        return {
+          ...v,
+          enquiryId: e?.id ?? null,
+          lines: e?.quoteLines.length ?? 0,
+          totals: e ? totals(e.quoteLines) : null,
+          sentAt: e?.quoteSentAt?.toISOString() ?? null,
+          viewedAt: e?.quoteViewedAt?.toISOString() ?? null,
+        };
+      });
+  },
+
+  // Start (or open) the vendor quotation for one vendor of the wedding: one per vendor per wedding — a lead-stage one that moved to the
+  // wedding is that one.
+  async startForWedding(weddingId: string, vendorId: string, actorId: string | null): Promise<StaffQuoteView> {
+    const existing = await prisma.vendorEnquiry.findFirst({ where: { weddingId, vendorId }, select: { id: true } });
+    if (existing) return this.staffView(existing.id);
+    const wedding = await prisma.wedding.findFirst({ where: { id: weddingId }, select: { id: true, primaryDate: true, city: true, guestCount: true } });
+    if (!wedding) throw new NotFoundError('Wedding', weddingId);
+    const services = await servicesToQuote(prisma, weddingId, vendorId);
+    if (services.length === 0) throw new ConflictError('This vendor has no service on the wedding that can still be priced');
+    const vendor = await prisma.vendor.findUnique({ where: { id: vendorId }, select: { name: true } });
+    const created = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const e = await tx.vendorEnquiry.create({
+        data: {
+          vendor: { connect: { id: vendorId } },
+          sourceKey: weddingSourceKey(weddingId),
+          wedding: { connect: { id: weddingId } },
+          services: [...new Set(services.map((s) => s.category ?? s.description))].join(', '),
+          functions: [...new Set(services.map((s) => s.functionLabel).filter(Boolean))].join(', ') || null,
+          eventDate: wedding.primaryDate.toISOString().slice(0, 10),
+          guestCount: wedding.guestCount,
+          city: wedding.city,
+          eventType: 'Wedding',
+        },
+      });
+      await tx.vendorQuoteLine.createMany({ data: linesFromServices(services).map((l) => ({ ...l, enquiryId: e.id })) });
+      await log(tx, e, 'VENDOR_ENQUIRY_SENT', `Vendor quotation for ${vendor?.name ?? 'a vendor'} started on the wedding: ${services.length} service${services.length === 1 ? '' : 's'}`, null, actorId);
+      return e;
+    });
+    return this.staffView(created.id);
+  },
 };
+
+// ---- on a wedding (PR B part 2, 2 Dec 2026) ------------------------------------------------------------------------------------
+
+type Db = Prisma.TransactionClient | typeof prisma;
+
+// The vendor's services on the wedding that a vendor quotation can still price: waiting for the vendor or confirmed, with no work order
+// issued (an issued work order's amount is locked). In the order the wedding runs.
+async function servicesToQuote(db: Db, weddingId: string, vendorId: string) {
+  const rows = await db.vendorBooking.findMany({
+    where: { weddingId, vendorId, status: { in: ['PENDING_VENDOR_CONFIRMATION', 'CONFIRMED'] }, OR: [{ workOrder: null }, { workOrder: { status: { not: 'ISSUED' } } }] },
+    include: { weddingEvent: { select: { type: true, label: true, date: true } }, vendor: { select: { category: { select: { name: true } } } }, vendorPackage: { select: { name: true } } },
+    orderBy: { createdAt: 'asc' },
+  });
+  const items = await db.quotationItem.findMany({ where: { id: { in: rows.map((r) => r.quotationItemId).filter((x): x is string => !!x) } }, select: { id: true, quantity: true } });
+  const qty = new Map(items.map((i) => [i.id, i.quantity]));
+  return rows
+    .map((r) => ({
+      id: r.id,
+      quotationItemId: r.quotationItemId,
+      functionLabel: r.weddingEvent ? r.weddingEvent.label?.trim() || r.weddingEvent.type.charAt(0) + r.weddingEvent.type.slice(1).toLowerCase().replace(/_/g, ' ') : null,
+      eventDate: r.serviceDate ?? r.weddingEvent?.date ?? null,
+      category: r.serviceCategory ?? r.vendor?.category?.name ?? null,
+      description: r.description ?? r.vendorPackage?.name ?? r.serviceCategory ?? r.vendor?.category?.name ?? 'Service',
+      quantity: (r.quotationItemId && qty.get(r.quotationItemId)) || 1,
+    }))
+    .sort((a, b) => (a.eventDate?.getTime() ?? 0) - (b.eventDate?.getTime() ?? 0));
+}
+
+// After a line is agreed: each wedding service whose lines are all settled takes the agreed amount as its fixed vendor price — unless
+// that is unsafe (lib/vendorQuote/rules.ts servicePricing). Never confirms anything: staff still press "Confirmed" once the vendor
+// confirms the date, and the work order is issued then, at this price.
+async function applyAgreedInTx(tx: Prisma.TransactionClient, enquiryId: string, actorId: string | null) {
+  const lines = await tx.vendorQuoteLine.findMany({ where: { enquiryId, vendorBookingId: { not: null } } });
+  const byService = new Map<string, typeof lines>();
+  for (const l of lines) byService.set(l.vendorBookingId!, [...(byService.get(l.vendorBookingId!) ?? []), l]);
+  for (const [vbId, own] of byService) {
+    await tx.$queryRaw`SELECT "id" FROM "vendor_bookings" WHERE "id" = ${vbId} FOR UPDATE`;
+    const b = await tx.vendorBooking.findUnique({ where: { id: vbId }, include: { vendor: { select: { name: true } }, workOrder: { select: { status: true } } } });
+    if (!b || !b.vendor) continue;
+    const p = servicePricing(own, { status: b.status, clientPrice: b.agreedPrice, workOrderIssued: b.workOrder?.status === 'ISSUED', vendorPrice: b.vendorPrice, pricingModel: b.pricingModel });
+    if (p.kind === 'wait') continue;
+    const what = b.description ?? 'the service';
+    if (p.kind === 'skip') {
+      // every approval re-checks all the vendor's services: say it once, not again on each later approval
+      const summary = `Vendor quotation agreed with ${b.vendor.name} for ${what}, but not applied: ${p.reason}`;
+      if (await tx.activityLog.findFirst({ where: { vendorBookingId: b.id, summary }, select: { id: true } })) continue;
+      await tx.activityLog.create({ data: { type: 'NOTE', summary, wedding: { connect: { id: b.weddingId } }, vendorBooking: { connect: { id: b.id } }, ...(actorId ? { performedBy: { connect: { id: actorId } } } : {}) } });
+      continue;
+    }
+    await auditAs(tx, actorId, 'Vendor quotation agreed');
+    await tx.vendorBooking.update({ where: { id: b.id }, data: { pricingModel: 'FIXED', vendorPrice: p.vendorPrice } });
+    await tx.activityLog.create({
+      data: {
+        type: 'NOTE',
+        summary: `Pricing for ${b.vendor.name}: fixed vendor price ${inr(p.vendorPrice)} for ${what}, as agreed on the vendor quotation${b.status === 'PENDING_VENDOR_CONFIRMATION' ? ' — press Confirmed once they confirm the date' : ''}`,
+        wedding: { connect: { id: b.weddingId } },
+        vendorBooking: { connect: { id: b.id } },
+        ...(actorId ? { performedBy: { connect: { id: actorId } } } : {}),
+      },
+    });
+  }
+}
+
+// When the customer's booking becomes a wedding: its vendor quotations move to the wedding, each line finds the wedding service it
+// prices (the same quotation line, else the same words for the same vendor — only when exactly one matches), and lines already agreed
+// are applied. Called inside the conversion's transaction.
+export async function attachVendorQuotationsInTx(
+  tx: Prisma.TransactionClient,
+  weddingId: string,
+  source: { leadId?: string | null; enquiryId?: string | null; consultationId?: string | null },
+  actorId: string | null
+) {
+  const or = [
+    source.leadId ? { leadId: source.leadId } : null,
+    source.enquiryId ? { enquiryId: source.enquiryId } : null,
+    source.consultationId ? { consultationId: source.consultationId } : null,
+  ].filter((x): x is NonNullable<typeof x> => !!x);
+  if (or.length === 0) return;
+  const enquiries = await tx.vendorEnquiry.findMany({ where: { weddingId: null, status: { not: 'WITHDRAWN' }, OR: or }, include: { quoteLines: true } });
+  if (enquiries.length === 0) return;
+  const services = await tx.vendorBooking.findMany({ where: { weddingId }, select: { id: true, vendorId: true, quotationItemId: true, description: true } });
+  const norm = (t: string | null) => (t ?? '').trim().toLowerCase();
+  for (const e of enquiries) {
+    await tx.vendorEnquiry.update({ where: { id: e.id }, data: { weddingId } });
+    const mine = services.filter((s) => s.vendorId === e.vendorId);
+    for (const l of e.quoteLines.filter((x) => !x.vendorBookingId)) {
+      const byLine = l.quotationItemId ? mine.filter((s) => s.quotationItemId === l.quotationItemId) : [];
+      const byWords = mine.filter((s) => norm(s.description) === norm(l.description) || norm(s.description).startsWith(`${norm(l.description)} (`));
+      const match = byLine.length === 1 ? byLine[0] : byWords.length === 1 ? byWords[0] : null;
+      if (match) await tx.vendorQuoteLine.update({ where: { id: l.id }, data: { vendorBookingId: match.id } });
+    }
+    await applyAgreedInTx(tx, e.id, actorId);
+  }
+}
 
 async function byToken(token: unknown) {
   if (!isWellFormedToken(token)) throw new NotFoundError('Vendor quotation', 'unavailable');

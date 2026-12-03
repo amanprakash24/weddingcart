@@ -1423,6 +1423,7 @@ model Wedding {
   couple             Couple?
   events             WeddingEvent[]
   services           VendorBooking[] // every service of the wedding, with or without a function (PR A correction)
+  vendorEnquiries    VendorEnquiry[] // vendor quotations for this wedding (PR B part 2)
   tasks              Task[]
   activities         ActivityLog[]
   documents          Document[]
@@ -1609,6 +1610,8 @@ model VendorQuoteLine {
   enquiry         VendorEnquiry         @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
   quotationItemId String? // the couple's line this answers (kept when that quotation is later revised away)
   quotationItem   QuotationItem?        @relation(fields: [quotationItemId], references: [id], onDelete: SetNull)
+  vendorBookingId String? // the wedding's service this line prices (PR B part 2) — an agreed rate becomes its fixed vendor price
+  vendorBooking   VendorBooking?        @relation(fields: [vendorBookingId], references: [id], onDelete: SetNull)
   position        Int
   functionLabel   String?
   eventDate       DateTime?
@@ -1627,6 +1630,7 @@ model VendorQuoteLine {
   updatedAt       DateTime              @updatedAt
 
   @@index([enquiryId])
+  @@index([vendorBookingId])
   @@map("vendor_quote_lines")
 }
 
@@ -1663,6 +1667,10 @@ model VendorEnquiry {
   consultation   Consultation? @relation(fields: [consultationId], references: [id], onDelete: Cascade)
   quotationId    String? // the quote that last linked this vendor, if any
   quotation      Quotation?    @relation(fields: [quotationId], references: [id], onDelete: SetNull)
+  // The wedding this vendor quotation is for (PR B part 2, 2 Dec 2026): set when it is started on the wedding (sourceKey WEDDING:<id>),
+  // or when the customer's booking becomes a wedding (a lead-stage one moves to it).
+  weddingId      String?
+  wedding        Wedding?      @relation(fields: [weddingId], references: [id], onDelete: SetNull)
 
   // What the vendor is asked — operational facts only, never the couple's identity or the customer price.
   services   String // "Venue, Decoration"
@@ -1694,6 +1702,7 @@ model VendorEnquiry {
   updatedAt DateTime @updatedAt
 
   @@unique([vendorId, sourceKey])
+  @@index([weddingId])
   @@index([vendorId, status])
   @@index([sourceKey])
   @@map("vendor_enquiries")
@@ -1769,6 +1778,7 @@ model VendorBooking {
   verifiedAt     DateTime?
   verifiedById   String?
   review     Review? // the couple's review of this booking (Roadmap 1.4)
+  vendorQuoteLines VendorQuoteLine[] // vendor quotation lines pricing this service (PR B part 2)
 
   @@index([weddingId])
   @@map("vendor_bookings")

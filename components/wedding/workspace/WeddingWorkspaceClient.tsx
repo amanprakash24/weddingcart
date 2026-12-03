@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Timeline from '@/components/crm/workspace/Timeline';
 import WeddingTasks, { type NewTask, type TaskPatch } from '@/components/wedding/plan/WeddingTasks';
 import VendorsToSortOut, { type AssignInput } from '@/components/wedding/plan/VendorsToSortOut';
+import VendorQuotationsPanel from './VendorQuotationsPanel';
 import type { StaffMember } from '@/components/wedding/plan/CoordinatorPicker';
 import ControlRoomHeader from '@/components/wedding/control-room/ControlRoomHeader';
 import Overview, { NoMoneyAccess } from '@/components/wedding/control-room/Overview';
@@ -287,6 +288,8 @@ export default function WeddingWorkspaceClient({ id }: { id: string }) {
             functionDecisionBase={`${basePath}/functions`}
             onRefresh={load}
           />
+          {/* Vendor quotations (PR B part 2, 2 Dec 2026): per-service rates with the vendor, on a private link */}
+          <VendorQuotationsPanel weddingId={id} onChanged={load} />
           {/* Vendors — money and work (25 Nov 2026): owed, paid, left, work status; payments recorded one by one */}
           <VendorMoneyPanel weddingId={id} refreshKey={workspace.events.reduce((n, e) => n + e.vendorBookings.length, workspace.servicesWithoutFunction?.length ?? 0)} />
           <ServiceRequirements events={workspace.events} servicesWithoutFunction={workspace.servicesWithoutFunction ?? []} unassigned={view.vendors.filter((r) => r.state === 'unassigned')} />
