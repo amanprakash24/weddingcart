@@ -152,7 +152,8 @@ export const vendorQuotationService = {
         category: l.category,
         description: l.description,
         quantity: l.quantity,
-        couplePrice: l.quotationItem?.unitPrice ?? (l.vendorBooking ? Math.round(l.vendorBooking.agreedPrice / l.quantity) : null),
+        // on a wedding: what the couple pays for the service after any discount (the figure the price check uses), per unit
+        couplePrice: l.vendorBooking ? Math.round(l.vendorBooking.agreedPrice / l.quantity) : (l.quotationItem?.unitPrice ?? null),
         ourRate: l.ourRate,
         vendorRate: l.vendorRate,
         agreedRate: l.agreedRate,

@@ -111,8 +111,13 @@ export default function VendorQuoteClient({ token, initial }: { token: string; i
                   </>
                 ) : (
                   <>
-                    <dt className="text-[#6B5B4D]">Our rate</dt>
-                    <dd className="text-right text-[#2A1F1B]">{l.ourRate == null ? 'Please give your rate' : `${inr(l.ourRate)}${l.quantity > 1 ? ' each' : ''}`}</dd>
+                    {/* no rate from us and theirs already given: nothing to ask for any more */}
+                    {(l.ourRate != null || l.yourRate == null) && (
+                      <>
+                        <dt className="text-[#6B5B4D]">Our rate</dt>
+                        <dd className="text-right text-[#2A1F1B]">{l.ourRate == null ? 'Please give your rate' : `${inr(l.ourRate)}${l.quantity > 1 ? ' each' : ''}`}</dd>
+                      </>
+                    )}
                     {l.yourRate != null && (
                       <>
                         <dt className="text-[#6B5B4D]">Your rate</dt>
