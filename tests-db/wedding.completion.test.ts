@@ -14,7 +14,8 @@ dbDescribe('completing a wedding that no vendor confirmed (real database)', () =
     app = await loadApp();
     fx = createFixtures(app);
     await fx.purge();
-    const consultation = await fx.consultation({ weddingDate: '2026-12-05' });
+    // always ahead of the run date: a fixed date stops being "ahead" once that day arrives
+    const consultation = await fx.consultation({ weddingDate: inDays(30).toISOString().slice(0, 10) });
     const { booking } = await fx.confirmedBooking(consultation.id);
     weddingId = (await app.convertBookingToWedding(booking.id)).id;
   });
