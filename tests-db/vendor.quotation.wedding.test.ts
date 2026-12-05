@@ -97,6 +97,36 @@ dbDescribe('Vendor quotations on a wedding (real database)', () => {
     expect((await serviceOf(w.id, 'Stage lights')).vendorPrice).toBe(5000);
   });
 
+  // Regression (PR #284): on a wedding, "Customer price" showed the quotation price before discount, while the price check used
+  // the couple's price after it.
+  test('"Customer price" on a wedding is the couple’s price after discount, per unit — the figure the price check uses; lead stage unchanged', async () => {
+    const [v] = await fx.vendors(1);
+    const c = await fx.consultation({ name: 'DBTEST vq wedding discount', weddingDate: '2027-02-20', guestCount: 150 });
+    const q = await fx.acceptedQuote(c.id, { items: [W(fx.line('Main hall', 50000, 1, v.id, 'Venue')), W(fx.line('Rooms', 3000, 4, v.id, 'Accommodation'))], advance: 10000, discount: 6200 });
+    await enquiries.syncForSource('CONSULTATION', c.id, null);
+    const e = await app.prisma.vendorEnquiry.findFirstOrThrow({ where: { consultationId: c.id, vendorId: v.id } });
+    const atLead = await vq.prepare(e.id, null);
+    expect(atLead.lines.map((l) => [l.description, l.couplePrice])).toEqual([['Main hall', 50000], ['Rooms', 3000]]); // quotation price per unit
+
+    const w = await toWedding(q.id);
+    const hall = await serviceOf(w.id, 'Main hall');
+    const rooms = await serviceOf(w.id, 'Rooms');
+    expect(hall.agreedPrice).toBeLessThan(50000); // the discount reached the services
+    expect(rooms.agreedPrice).toBeLessThan(12000);
+    const onWedding = await vq.staffView(e.id);
+    const H = onWedding.lines.find((l) => l.description === 'Main hall')!;
+    const R = onWedding.lines.find((l) => l.description === 'Rooms')!;
+    expect([H.couplePrice, R.couplePrice, R.quantity]).toEqual([hall.agreedPrice, Math.round(rooms.agreedPrice / 4), 4]);
+
+    // the check agrees with the figure shown: exactly the shown hall price is applied; one rupee a room above it is not
+    const token = tokenOf((await vq.send(e.id, 'https://example.test', null)).url);
+    await vq.vendorAnswer(token, [{ lineId: H.id, action: 'PROPOSE', rate: H.couplePrice! }, { lineId: R.id, action: 'PROPOSE', rate: R.couplePrice! + 1 }]);
+    await vq.decide(e.id, H.id, { approve: true }, null);
+    await vq.decide(e.id, R.id, { approve: true }, null);
+    expect((await serviceOf(w.id, 'Main hall')).vendorPrice).toBe(hall.agreedPrice);
+    expect((await serviceOf(w.id, 'Rooms')).vendorPrice).toBeNull();
+  });
+
   test('a service whose work order is issued is not offered for quoting', async () => {
     const [v] = await fx.vendors(1);
     const cat = await app.prisma.vendor.findUniqueOrThrow({ where: { id: v.id }, select: { categoryId: true } });
