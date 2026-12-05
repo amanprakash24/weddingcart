@@ -13,6 +13,7 @@ import { Vendor, Package } from '@/types';
 import { getShaadiPhone } from '@/lib/shaadiPhone';
 import { checkEnquiryForm, submitEnquiry } from '@/lib/enquiry/publicEnquiry';
 import { listingPath } from '@/lib/listing/href';
+import { useViewer, VIEWER_Z_INDEX } from '@/components/ui/useViewer';
 
 const CATEGORY_LABELS: Record<string, string> = {
   venue: 'Wedding Venue', makeup: 'Bridal Makeup Artist', mehndi: 'Mehndi Artist',
@@ -250,6 +251,7 @@ export default function VendorPortfolioClient({ id }: { id: string }) {
   const { scrollYProgress } = useScroll({ target: heroRef, offset: ['start start', 'end start'] });
   const heroScale = useTransform(scrollYProgress, [0, 1], [1, 1.08]);
   const heroOpacity = useTransform(scrollYProgress, [0, 0.7], [1, 0]);
+  useViewer(lightbox !== null, () => setLightbox(null));
 
   useEffect(() => {
     fetch(`/api/vendors/${id}`)
@@ -595,10 +597,11 @@ export default function VendorPortfolioClient({ id }: { id: string }) {
       {/* ── LIGHTBOX ── */}
       <AnimatePresence>
         {lightbox !== null && (
-          <motion.div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4"
+          <motion.div className="fixed inset-0 bg-black/95 flex items-center justify-center p-4" style={{ zIndex: VIEWER_Z_INDEX }}
+            role="dialog" aria-modal="true" aria-label="Photos"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             onClick={() => setLightbox(null)}>
-            <button className="absolute top-4 right-4 text-white/60 hover:text-white p-2 rounded-full bg-white/10 hover:bg-white/20 transition-all">
+            <button type="button" onClick={() => setLightbox(null)} aria-label="Close photos" className="absolute top-4 right-4 w-11 h-11 flex items-center justify-center text-white/60 hover:text-white rounded-full bg-white/10 hover:bg-white/20 transition-all">
               <X className="w-5 h-5" />
             </button>
             <button onClick={(e) => { e.stopPropagation(); setLightbox((l) => l !== null && l > 0 ? l - 1 : gallery.length - 1); }}
