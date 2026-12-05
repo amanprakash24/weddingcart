@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { VendorQuoteView } from '@/lib/vendorQuote/rules';
+import { showsOurRate } from '@/lib/vendorQuote/display';
 import { SHAADI_PHONE, SHAADI_PHONE_DISPLAY } from '@/lib/shaadiContact';
 
 // The vendor's quotation (PR B, 2 Dec 2026): their lines, what we offer per line (or a request for their rate), and an answer per
@@ -111,8 +112,12 @@ export default function VendorQuoteClient({ token, initial }: { token: string; i
                   </>
                 ) : (
                   <>
-                    <dt className="text-[#6B5B4D]">Our rate</dt>
-                    <dd className="text-right text-[#2A1F1B]">{l.ourRate == null ? 'Please give your rate' : `${inr(l.ourRate)}${l.quantity > 1 ? ' each' : ''}`}</dd>
+                    {showsOurRate(l) && (
+                      <>
+                        <dt className="text-[#6B5B4D]">Our rate</dt>
+                        <dd className="text-right text-[#2A1F1B]">{l.ourRate == null ? 'Please give your rate' : `${inr(l.ourRate)}${l.quantity > 1 ? ' each' : ''}`}</dd>
+                      </>
+                    )}
                     {l.yourRate != null && (
                       <>
                         <dt className="text-[#6B5B4D]">Your rate</dt>
