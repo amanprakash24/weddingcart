@@ -10,6 +10,7 @@ const CITIES = ['Patna', 'Delhi', 'Mumbai', 'Jaipur', 'Bangalore', 'Chennai', 'H
 const GUEST_COUNT_CATEGORIES = new Set(['venue', 'catering', 'accommodation', 'hospitality', 'planning', 'decorator']);
 import { Vendor, Package } from '@/types';
 import { useCart } from '@/context/CartContext';
+import { useViewer, VIEWER_Z_INDEX } from '@/components/ui/useViewer';
 import { getShaadiPhone } from '@/lib/shaadiPhone';
 import { checkEnquiryForm, isTenDigitPhone, submitEnquiry } from '@/lib/enquiry/publicEnquiry';
 import { ONLINE_RATING_LABEL, VERIFIED_REVIEWS_LABEL, type PublicReview } from '@/lib/reviews/reviewView';
@@ -43,6 +44,8 @@ export default function VendorDetailClient({ id, verified = null }: Props) {
   const [submitted, setSubmitted] = useState(false);
   const [enquiryError, setEnquiryError] = useState('');
   const { addItem, removeItem, items } = useCart();
+  useViewer(lightbox !== null, () => setLightbox(null));
+  useViewer(showVirtualTour, () => setShowVirtualTour(false));
 
   useEffect(() => {
     fetch(`/api/vendors/${id}`)
@@ -607,9 +610,9 @@ export default function VendorDetailClient({ id, verified = null }: Props) {
 
       {/* Lightbox */}
       {lightbox !== null && (
-        <div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4" onClick={() => setLightbox(null)}>
-          <button className="absolute top-4 right-4 text-white hover:text-gray-300">
-            <X className="w-8 h-8" />
+        <div className="fixed inset-0 bg-black/95 flex items-center justify-center p-4" style={{ zIndex: VIEWER_Z_INDEX }} role="dialog" aria-modal="true" aria-label={`${vendor.name} photos`} onClick={() => setLightbox(null)}>
+          <button type="button" onClick={() => setLightbox(null)} aria-label="Close photos" className="absolute top-4 right-4 w-11 h-11 flex items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20">
+            <X className="w-7 h-7" />
           </button>
           <div className="relative w-full max-w-4xl aspect-video" onClick={(e) => e.stopPropagation()}>
             <Image src={images[lightbox]} alt={`${vendor.name} photo ${lightbox + 1} — ${categoryLabel} in ${vendor.city}`} fill sizes="90vw" className="object-contain" />
@@ -629,9 +632,9 @@ export default function VendorDetailClient({ id, verified = null }: Props) {
 
       {/* Virtual Tour modal */}
       {showVirtualTour && vendor.virtualTourVideo && (
-        <div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4" onClick={() => setShowVirtualTour(false)}>
-          <button onClick={() => setShowVirtualTour(false)} className="absolute top-4 right-4 text-white hover:text-gray-300 z-10">
-            <X className="w-8 h-8" />
+        <div className="fixed inset-0 bg-black/95 flex items-center justify-center p-4" style={{ zIndex: VIEWER_Z_INDEX }} role="dialog" aria-modal="true" aria-label={`${vendor.name} video tour`} onClick={() => setShowVirtualTour(false)}>
+          <button type="button" onClick={() => setShowVirtualTour(false)} aria-label="Close video tour" className="absolute top-4 right-4 z-10 w-11 h-11 flex items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20">
+            <X className="w-7 h-7" />
           </button>
           <div className="w-full max-w-4xl" onClick={(e) => e.stopPropagation()}>
             <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-black">

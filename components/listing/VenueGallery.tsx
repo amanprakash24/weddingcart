@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Image from 'next/image';
+import { useViewer, VIEWER_Z_INDEX } from '@/components/ui/useViewer';
 import s from './venue.module.css';
 
 // The venue's photos as a curved strip (the middle faces you, the ends turn in, like a curved screen), plus every photo
@@ -13,16 +14,7 @@ export default function VenueGallery({ name, photos, video }: { name: string; ph
   const strip = photos.slice(0, 5);
   const angles = strip.length === 5 ? ANGLES : strip.map((_, i) => (i - (strip.length - 1) / 2) * 13);
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(null);
-    document.addEventListener('keydown', close);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', close);
-      document.body.style.overflow = '';
-    };
-  }, [open]);
+  useViewer(open !== null, () => setOpen(null));
 
   if (photos.length === 0 && !video) return null;
 
@@ -55,14 +47,22 @@ export default function VenueGallery({ name, photos, video }: { name: string; ph
       )}
 
       {open && (
-        <div className={s.lightbox} role="dialog" aria-modal="true" aria-label={open === 'video' ? `${name} tour video` : `All photos of ${name}`}>
-          <button type="button" className={s.closeBtn} onClick={() => setOpen(null)} autoFocus>Close</button>
+        // a tap anywhere but a photo or the video (the dark background, the gaps between photos) closes it
+        <div
+          className={s.lightbox}
+          style={{ zIndex: VIEWER_Z_INDEX }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={open === 'video' ? `${name} tour video` : `All photos of ${name}`}
+          onClick={(e) => { if (!(e.target as HTMLElement).closest('[data-viewer-content]')) setOpen(null); }}
+        >
+          <button type="button" className={s.closeBtn} style={{ zIndex: VIEWER_Z_INDEX + 1 }} onClick={() => setOpen(null)} autoFocus>Close</button>
           {open === 'video' && video ? (
-            <video src={video} controls autoPlay playsInline style={{ display: 'block', width: '100%', maxWidth: 1000, margin: '0 auto', borderRadius: 16 }} />
+            <video data-viewer-content src={video} controls autoPlay playsInline style={{ display: 'block', width: '100%', maxWidth: 1000, margin: '0 auto', borderRadius: 16 }} />
           ) : (
             <div className={s.lightboxGrid}>
               {photos.map((src, i) => (
-                <div key={src}>
+                <div key={src} data-viewer-content>
                   <Image src={src} alt={`${name}, photo ${i + 1}`} fill sizes="(max-width: 760px) 100vw, 360px" className="object-cover" />
                 </div>
               ))}
