@@ -58,7 +58,7 @@ const createWedding = mock(async (_bookingId: string) => {
 });
 
 const consultationUpdate = mock(async ({ where, data }: { where: { id: string }; data: Record<string, string> }) => Object.assign(enquiries[where.id], data));
-const body = (input: { items: { description: string; quantity: number; unitPrice: number; functionLabel?: string | null; gstRateBp?: number | null; details?: string | null }[]; discount: number; gstEnabled?: boolean; gstAmount?: number; sellerGstin?: string | null; advanceAmount: number; validUntil: Date; inclusions: string | null; exclusions: string | null; terms: string | null }) => {
+const body = (input: { items: { description: string; quantity: number; unitPrice: number; functionLabel?: string | null; customFunction?: boolean; eventDate?: string | null; gstRateBp?: number | null; details?: string | null }[]; discount: number; gstEnabled?: boolean; gstAmount?: number; sellerGstin?: string | null; advanceAmount: number; validUntil: Date; inclusions: string | null; exclusions: string | null; terms: string | null }) => {
   const subtotal = input.items.reduce((s, i) => s + i.quantity * i.unitPrice, 0);
   return { items: input.items.map((i) => ({ ...i, lineTotal: i.quantity * i.unitPrice })), subtotal, discount: input.discount, gstEnabled: input.gstEnabled ?? false, gstAmount: input.gstAmount ?? 0, sellerGstin: input.sellerGstin ?? null, total: subtotal - input.discount + (input.gstAmount ?? 0), advanceAmount: input.advanceAmount, validUntil: input.validUntil, inclusions: input.inclusions, exclusions: input.exclusions, terms: input.terms };
 };
@@ -165,11 +165,18 @@ describe('a venue’s own quotation', () => {
   test('a line’s function is stored as its label, and read back as the function', async () => {
     await service.save('e1', { ...good, items: [{ description: 'Haldi decoration', quantity: '1', unitPrice: '25000', function: 'HALDI' }, { description: 'Hall hire', quantity: '1', unitPrice: '200000' }] }, 'u1');
     expect(create.mock.calls[0][2].items).toEqual([
-      { description: 'Haldi decoration', quantity: 1, unitPrice: 25000, functionLabel: 'Haldi', gstRateBp: null, details: null },
-      { description: 'Hall hire', quantity: 1, unitPrice: 200000, functionLabel: null, gstRateBp: null, details: null },
+      { description: 'Haldi decoration', quantity: 1, unitPrice: 25000, functionLabel: 'Haldi', customFunction: false, eventDate: null, gstRateBp: null, details: null },
+      { description: 'Hall hire', quantity: 1, unitPrice: 200000, functionLabel: null, customFunction: false, eventDate: null, gstRateBp: null, details: null },
     ]);
     Object.assign(quotes[0].items[0], { functionLabel: 'Haldi' });
     expect((await service.get('e1')).quotation?.items.map((i) => i.function)).toEqual(['HALDI', null]);
+  });
+
+  test('D6: a line may have its own day and a function with its own name ("Other"), read back as typed', async () => {
+    await service.save('e1', { ...good, items: [{ description: 'Mayra lunch', quantity: '1', unitPrice: '30000', function: 'OTHER', functionName: 'Mayra', date: '2027-02-11' }] }, 'u1');
+    expect(create.mock.calls[0][2].items).toEqual([{ description: 'Mayra lunch', quantity: 1, unitPrice: 30000, functionLabel: 'Mayra', customFunction: true, eventDate: '2027-02-11', gstRateBp: null, details: null }]);
+    Object.assign(quotes[0].items[0], { functionLabel: 'Mayra', customFunction: true, eventDate: new Date('2027-02-11T00:00:00.000Z') });
+    expect((await service.get('e1')).quotation?.items[0]).toMatchObject({ function: 'OTHER', functionName: 'Mayra', date: '2027-02-11' });
   });
 
   test('a venue that set no rule quotes under 25%', async () => {

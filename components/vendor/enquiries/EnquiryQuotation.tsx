@@ -25,7 +25,8 @@ import SameDateWarning from './SameDateWarning';
 // GST and the line total as they type, worked out by the same code the server uses (lib/quotation/lineGst.ts).
 
 // details: what the line includes (a catering menu's dishes), frozen on the quotation and shown to the couple under the line.
-type Line = { description: string; quantity: string; unitPrice: string; function: FunctionType | ''; gstPercent: string; details: string };
+// functionName: the name of an "Other" function (D6); date: the line's own day, YYYY-MM-DD, blank = the wedding date (D6).
+type Line = { description: string; quantity: string; unitPrice: string; function: FunctionType | ''; functionName: string; date: string; gstPercent: string; details: string };
 type Form = { items: Line[]; discount: string; validUntil: string; inclusions: string; exclusions: string; terms: string };
 
 const TONE: Record<QuoteStage, PillStatus> = { DRAFT: 'dateHeld', SENT: 'info', CHANGES: 'overdue', ACCEPTED: 'confirmed', ENDED: 'neutral' };
@@ -38,11 +39,11 @@ const istDay = (offsetDays = 0) => new Intl.DateTimeFormat('en-CA', { timeZone: 
 const dayWords = (value: string) => new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date(value.length === 10 ? `${value}T12:00:00+05:30` : value));
 const num = (raw: string) => Number(raw.replace(/[₹,\s]/g, '')) || 0;
 
-const FUNCTION_OPTIONS = [{ value: '', label: 'Not for one function' }, ...FUNCTION_TYPES.map((fn) => ({ value: fn, label: FUNCTION_TYPE_LABELS[fn] }))];
-const emptyLine = (): Line => ({ description: '', quantity: '1', unitPrice: '', function: '', gstPercent: '', details: '' });
+const FUNCTION_OPTIONS = [{ value: '', label: 'Not for one function' }, ...FUNCTION_TYPES.map((fn) => ({ value: fn, label: fn === 'OTHER' ? 'Other function (type its name)' : FUNCTION_TYPE_LABELS[fn] }))];
+const emptyLine = (): Line => ({ description: '', quantity: '1', unitPrice: '', function: '', functionName: '', date: '', gstPercent: '', details: '' });
 const blankForm = (): Form => ({ items: [emptyLine()], discount: '', validUntil: istDay(7), inclusions: '', exclusions: '', terms: '' });
 const formOf = (q: VenueQuotationView): Form => ({
-  items: q.items.map((i) => ({ description: i.description, quantity: String(i.quantity), unitPrice: String(i.unitPrice), function: i.function ?? '', gstPercent: i.gstRateBp === null ? '' : gstPercentText(i.gstRateBp), details: i.details ?? '' })),
+  items: q.items.map((i) => ({ description: i.description, quantity: String(i.quantity), unitPrice: String(i.unitPrice), function: i.function ?? '', functionName: i.functionName ?? '', date: i.date ?? '', gstPercent: i.gstRateBp === null ? '' : gstPercentText(i.gstRateBp), details: i.details ?? '' })),
   discount: q.discount ? String(q.discount) : '',
   validUntil: q.validUntil && q.validUntil >= istDay() ? q.validUntil : istDay(7),
   inclusions: q.inclusions ?? '',
@@ -132,13 +133,15 @@ export default function EnquiryQuotation({ enquiryId, closed, onChanged }: { enq
       quantity: String(o.perPlate ? plates : 1),
       unitPrice: String(o.price),
       function: o.function ?? '',
+      functionName: '',
+      date: '',
       gstPercent: '',
       details: o.menu && o.menu.dishes.length ? menuDetails(o.menu, o.diet) : '',
     });
   // An extra can only come from the menu it belongs to — the business's own list (founder: controlled customisation).
   const addExtra = (o: Offering, x: MenuExtra) => {
     const l = extraLine(o.name, x, state.customer.guests);
-    pushLine({ description: l.description, quantity: String(l.quantity), unitPrice: String(l.unitPrice), function: o.function ?? '', gstPercent: '', details: '' });
+    pushLine({ description: l.description, quantity: String(l.quantity), unitPrice: String(l.unitPrice), function: o.function ?? '', functionName: '', date: '', gstPercent: '', details: '' });
   };
 
   const startEditing = () => {
@@ -236,7 +239,13 @@ export default function EnquiryQuotation({ enquiryId, closed, onChanged }: { enq
                 {(l.details || /per plate/i.test(l.description)) && (
                   <Textarea label="What this includes (optional)" value={l.details} onChange={(ev) => setLine(i, 'details', ev.target.value)} error={errors[`items.${i}.details`]} rows={Math.min(8, Math.max(2, l.details.split('\n').length))} maxLength={VENUE_QUOTE_LIMITS.detailsMax} helperText="The couple sees this under the line. Change it for this couple if you like — your menu stays as it is." />
                 )}
-                <Select label="For which function? (optional)" value={l.function} onChange={(ev) => setLine(i, 'function', ev.target.value)} error={errors[`items.${i}.function`]} options={FUNCTION_OPTIONS} className="min-h-12 text-base" />
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Select label="For which function? (optional)" value={l.function} onChange={(ev) => setLine(i, 'function', ev.target.value)} error={errors[`items.${i}.function`]} options={FUNCTION_OPTIONS} className="min-h-12 text-base" />
+                  {l.function === 'OTHER' && (
+                    <Input label="Name of the function" value={l.functionName} onChange={(ev) => setLine(i, 'functionName', ev.target.value)} error={errors[`items.${i}.functionName`]} placeholder="e.g. Mayra" maxLength={VENUE_QUOTE_LIMITS.functionNameMax} className="min-h-12 text-base" />
+                  )}
+                  <Input label="Date (optional)" type="date" value={l.date} onChange={(ev) => setLine(i, 'date', ev.target.value)} error={errors[`items.${i}.date`]} helperText="Empty = the wedding date" className="min-h-12 text-base" />
+                </div>
                 <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto] items-start gap-2">
                   <Input label="How many" inputMode="numeric" value={l.quantity} onChange={(ev) => setLine(i, 'quantity', ev.target.value)} error={errors[`items.${i}.quantity`]} className="min-h-12 text-base" />
                   <Input label="Price each (₹)" inputMode="numeric" value={l.unitPrice} onChange={(ev) => setLine(i, 'unitPrice', ev.target.value)} error={errors[`items.${i}.unitPrice`]} placeholder="200000" className="min-h-12 text-base" />
@@ -329,7 +338,7 @@ export default function EnquiryQuotation({ enquiryId, closed, onChanged }: { enq
         <ul className="space-y-2 text-sm">
           {q.items.map((i, n) => (
             <li key={n} className="flex justify-between gap-3">
-              <span className="text-[var(--color-text-primary)]">{i.function && <span className="text-[var(--color-text-muted)]">{FUNCTION_TYPE_LABELS[i.function]} · </span>}{i.description}{i.quantity > 1 && <span className="text-[var(--color-text-muted)]"> · {i.quantity.toLocaleString('en-IN')} × {inr(i.unitPrice)}</span>}{i.details && <span className="mt-0.5 block whitespace-pre-line text-xs text-[var(--color-text-muted)]">{i.details}</span>}</span>
+              <span className="text-[var(--color-text-primary)]">{(i.function || i.date) && <span className="text-[var(--color-text-muted)]">{[i.function === 'OTHER' ? i.functionName : i.function ? FUNCTION_TYPE_LABELS[i.function] : null, i.date ? dayWords(i.date) : null].filter(Boolean).join(', ')} · </span>}{i.description}{i.quantity > 1 && <span className="text-[var(--color-text-muted)]"> · {i.quantity.toLocaleString('en-IN')} × {inr(i.unitPrice)}</span>}{i.details && <span className="mt-0.5 block whitespace-pre-line text-xs text-[var(--color-text-muted)]">{i.details}</span>}</span>
               <span className="shrink-0 text-right text-[var(--color-text-primary)]">
                 {inr(i.lineTotal)}
                 {i.gstRateBp !== null && i.gstRateBp > 0 && <span className="block text-xs text-[var(--color-text-muted)]">+ GST {gstPercentText(i.gstRateBp)}%{i.taxable !== i.lineTotal && <> on {inr(i.taxable)}</>} {inr(i.gst)}</span>}
