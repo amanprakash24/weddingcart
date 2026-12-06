@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { ActivityType, ApprovalStatus, ApprovalSubjectType } from '@/generated/prisma/client';
 import { NotFoundError } from '@/lib/errors';
+import { changeRequestService } from '@/services/changeRequest.service';
 
 export interface ApprovalInput {
   subjectType: ApprovalSubjectType;
@@ -95,10 +96,12 @@ export const approvalService = {
   ) {
     const approval = await prisma.approvalRequest.findFirst({
       where: { id: approvalId, wedding: { customerId: userId } },
-      select: { id: true, title: true, weddingId: true, status: true, deadline: true, wedding: { select: { coordinatorId: true } } },
+      select: { id: true, title: true, weddingId: true, status: true, deadline: true, subjectType: true, subjectId: true, wedding: { select: { coordinatorId: true } } },
     });
+    // An extra or change (PR #288): one decision, final. "Changes requested" closes it (nothing billed); staff raise a new one.
+    const isChange = approval?.subjectType === 'CHANGE_REQUEST';
     if (!approval || !approval.weddingId) throw new NotFoundError('ApprovalRequest', approvalId);
-    if (approval.status !== ApprovalStatus.PENDING_CLIENT && approval.status !== ApprovalStatus.CHANGES_REQUESTED) {
+    if (approval.status !== ApprovalStatus.PENDING_CLIENT && (isChange || approval.status !== ApprovalStatus.CHANGES_REQUESTED)) {
       throw new Error('This approval is no longer awaiting a client decision');
     }
     if (approval.deadline && approval.deadline < new Date()) {
@@ -112,13 +115,14 @@ export const approvalService = {
       const updated = await tx.approvalRequest.update({
         where: { id: approval.id },
         data: {
-          status: decision,
+          status: isChange && decision === 'CHANGES_REQUESTED' ? ApprovalStatus.REJECTED : decision,
           clientComment: decision === 'CHANGES_REQUESTED' ? clientComment!.trim() : null,
           approvedAt: decision === 'APPROVED' ? new Date() : null,
           approvedById: decision === 'APPROVED' ? userId : null,
         },
         include: { weddingEvent: { select: { id: true, label: true, type: true } } },
       });
+      if (isChange) await changeRequestService.clientDecidedInTx(tx, approval.subjectId, decision, decision === 'CHANGES_REQUESTED' ? clientComment!.trim() : null, userId);
       await tx.activityLog.create({
         data: {
           type: activityType(updated.status),

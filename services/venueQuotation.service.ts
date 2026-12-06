@@ -78,7 +78,7 @@ export interface VenueBookingMoney {
   holdOver: boolean; // a part payment held the date and the hold period has passed
   payments: { id: string; amount: number; method: string; reference: string | null; paidAt: string }[];
   // The invoices of this booking, each with its own tax line: taxable + gst = total. gst is 0 (and gstin null) with no GST charged.
-  invoices: { number: string; kind: 'ADVANCE' | 'BALANCE' | 'OTHER'; taxable: number; gst: number; total: number; paid: number; gstin: string | null }[];
+  invoices: { number: string; kind: 'ADVANCE' | 'BALANCE' | 'OTHER' | 'ADDITIONAL'; taxable: number; gst: number; total: number; paid: number; gstin: string | null }[];
   // "I have paid" from the couple's link — claims, never money, until the business finds the money and says so. Those still to
   // check and those it could not find (one it found is a payment above).
   claims: VenueClaim[];

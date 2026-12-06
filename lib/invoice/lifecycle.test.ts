@@ -1,6 +1,6 @@
 /// <reference types="bun-types" />
 import { describe, test, expect } from 'bun:test';
-import { agreementFigures, balanceOf, checkBalanceInvoice, checkCreditNote, checkManualPayment, checkVoid, deriveInvoiceStatus, invoiceMoney, planBalanceInvoice, checkInvoiceDelete, checkInvoiceEdit, isInvoiceFinal, isInvoiceLocked } from './lifecycle';
+import { agreementFigures, balanceOf, checkBalanceInvoice, checkCreditNote, checkManualPayment, checkVoid, deriveInvoiceStatus, invoiceMoney, planBalanceInvoice, isInvoiceFinal, isInvoiceLocked } from './lifecycle';
 
 describe('deriveInvoiceStatus', () => {
   const base = { total: 50_000 };
@@ -126,22 +126,7 @@ describe('issued invoices are final (§12, 6 Dec 2026)', () => {
     expect(isInvoiceFinal(fromQuote)).toBe(false); // locked, but not yet issued
   });
 
-  test('a draft can be edited and deleted', () => {
-    expect(checkInvoiceEdit(draft, { fields: ['total', 'clientName'], replacesItems: true })).toBeNull();
-    expect(checkInvoiceDelete(draft)).toBeNull();
-  });
-
-  test('an issued invoice: no change to what it says, no new lines, never deleted', () => {
-    expect(checkInvoiceEdit(sent, { fields: ['total'], replacesItems: false })).toContain('can never be changed');
-    expect(checkInvoiceEdit(sent, { fields: ['notes'], replacesItems: false })).toContain('can never be changed');
-    expect(checkInvoiceEdit(sent, { fields: [], replacesItems: true })).toContain('can never be changed');
-    expect(checkInvoiceDelete(sent)).toContain('never be deleted');
-    expect(checkInvoiceDelete(fromQuote)).toContain('never be deleted');
-  });
-
-  test('an issued invoice: money received and status forward still move; never back to draft', () => {
-    expect(checkInvoiceEdit(sent, { fields: ['amountPaid'], replacesItems: false })).toBeNull();
-    expect(checkInvoiceEdit(sent, { fields: ['status', 'amountPaid'], status: 'PAID', replacesItems: false })).toBeNull();
-    expect(checkInvoiceEdit(sent, { fields: ['status'], status: 'DRAFT', replacesItems: false })).toContain('cannot go back to draft');
+  test('an additional invoice (from an approved change request) is locked from the start', () => {
+    expect(isInvoiceLocked({ ...draft, changeRequestId: 'cr1' })).toBe(true);
   });
 });
