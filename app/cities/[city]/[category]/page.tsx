@@ -8,6 +8,7 @@ import { toLegacyVendors } from '@/lib/serializers/vendor';
 import { JsonLd } from '@/components/JsonLd';
 import VendorCard from '@/components/VendorCard';
 import SsPlanningFeature from '@/components/planning/SsPlanningFeature';
+import ExpertHelpEmptyState from '@/components/listing/ExpertHelpEmptyState';
 import RelatedGuides, { type RelatedGuide } from '@/components/RelatedGuides';
 import { BIHAR_CITIES } from '@/data/biharCities';
 import type { Vendor } from '@/types';
@@ -567,19 +568,7 @@ export default async function CityCategoryPage({
           {catSlug === 'planning' && <SsPlanningFeature city={city.name} />}
           {/* On planning, our own card above is the answer — no "no vendors yet" under it */}
           {vendors.length === 0 && catSlug === 'planning' ? null : vendors.length === 0 ? (
-            <div className="text-center py-20">
-              <p className="text-gray-600 text-lg mb-2">No vendors listed yet in {city.name}</p>
-              <p className="text-gray-400 text-sm mb-6">We are onboarding vendors regularly. Contact us to be listed or for recommendations.</p>
-              <a
-                href="https://wa.me/917646028228"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-white text-sm font-semibold"
-                style={{ background: '#25D366' }}
-              >
-                <MessageCircle className="w-4 h-4" /> Ask on WhatsApp
-              </a>
-            </div>
+            <ExpertHelpEmptyState service={cat.plural} city={city.name} />
           ) : (
             <>
               <p className="text-gray-500 text-sm mb-6">
