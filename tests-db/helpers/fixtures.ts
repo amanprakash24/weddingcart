@@ -133,8 +133,8 @@ export function createFixtures(app: App) {
     const { changeRequestService } = await import('@/services/changeRequest.service');
     const r = await changeRequestService.create(weddingId, { type: 'EXTRA_SERVICE', title }, null, { byClient: false });
     await changeRequestService.price(weddingId, r.id, { lines: lines.map((l) => ({ quantity: 1, ...l })), affectsVenue: false }, null);
-    await changeRequestService.record(weddingId, r.id, { party: 'SHAADI_SHOPPING', decision: 'APPROVED', channel: null, givenBy: null, note: null }, null);
-    const done = await changeRequestService.record(weddingId, r.id, { party: 'CLIENT', decision: 'APPROVED', channel: 'PHONE', givenBy: 'DBTEST bride', note: null }, null);
+    await changeRequestService.record(weddingId, r.id, { party: 'SHAADI_SHOPPING', decision: 'APPROVED', channel: null, givenBy: null, note: null }, null, { role: 'FOUNDER', name: 'DBTEST staff' });
+    const done = await changeRequestService.record(weddingId, r.id, { party: 'CLIENT', decision: 'APPROVED', channel: 'PHONE', givenBy: 'DBTEST bride', note: null }, null, { role: 'FOUNDER', name: 'DBTEST staff' });
     if (!done.invoice) throw new Error('no additional invoice was made');
     return { changeRequest: done, invoice: await prisma.invoice.findUniqueOrThrow({ where: { id: done.invoice.id }, include: { items: true } }) };
   }

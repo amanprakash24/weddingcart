@@ -3294,6 +3294,8 @@ model ChangeRequestApproval {
   channel         ChangeRequestChannel
   givenBy         String? // who at the venue / which family member, when recorded by staff
   recordedById    String? // the signed-in person who pressed the button
+  recordedByRole  String // their role at that moment: COUPLE (approved in My Wedding) or the staff role (FOUNDER, SALES, OPERATIONS…)
+  recordedByName  String? // their name at that moment
   note            String?
   createdAt       DateTime              @default(now())
 

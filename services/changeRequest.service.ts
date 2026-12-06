@@ -41,7 +41,8 @@ export interface ChangeRequestView {
   gstAmount: number | null;
   total: number | null;
   affectsVenue: boolean | null;
-  parties: { party: keyof typeof PARTY_LABELS; decision: 'APPROVED' | 'REJECTED' | null; channel: string | null; givenBy: string | null; note: string | null; at: string | null }[];
+  // recordedByRole: COUPLE = the couple themselves in My Wedding; otherwise the staff role of whoever recorded it (with recordedByName)
+  parties: { party: keyof typeof PARTY_LABELS; decision: 'APPROVED' | 'REJECTED' | null; channel: string | null; givenBy: string | null; note: string | null; at: string | null; recordedByRole: string | null; recordedByName: string | null }[];
   waitingFor: (keyof typeof PARTY_LABELS)[];
   invoice: { id: string; number: string; total: number; cancelledBy: string | null } | null; // cancelledBy: its CXL- (it then bills nothing)
   closedReason: string | null;
@@ -62,7 +63,7 @@ function view(r: Row): ChangeRequestView {
     .filter((p) => (p === 'SHAADI_SHOPPING' ? r.needsShaadiShopping : p === 'VENUE' ? r.needsVenue : r.needsClient))
     .map((p) => {
       const a = r.approvals.find((x) => x.party === p);
-      return { party: p, decision: a?.decision ?? null, channel: a?.channel ?? null, givenBy: a?.givenBy ?? null, note: a?.note ?? null, at: a?.createdAt.toISOString() ?? null };
+      return { party: p, decision: a?.decision ?? null, channel: a?.channel ?? null, givenBy: a?.givenBy ?? null, note: a?.note ?? null, at: a?.createdAt.toISOString() ?? null, recordedByRole: a?.recordedByRole ?? null, recordedByName: a?.recordedByName ?? null };
     });
   return {
     id: r.id,
@@ -188,7 +189,9 @@ export const changeRequestService = {
     const rows = await prisma.changeRequest.findMany({ where: { weddingId }, include, orderBy: { createdAt: 'desc' } });
     return rows.map((r) => {
       const v = view(r);
-      return { id: v.id, number: v.number, title: v.title, description: v.description, status: v.status, total: v.total, invoiceNumber: v.invoice?.number ?? null, createdAt: v.createdAt };
+      // a cancelled invoice is not the couple's to pay: its number is not shown, only that nothing is billed for it now
+      const invoiceCancelled = Boolean(v.invoice?.cancelledBy);
+      return { id: v.id, number: v.number, title: v.title, description: v.description, status: v.status, total: v.total, invoiceNumber: invoiceCancelled ? null : v.invoice?.number ?? null, invoiceCancelled, waitingForYou: v.waitingFor.includes('CLIENT'), closedReason: v.closedReason, createdAt: v.createdAt };
     });
   },
 
@@ -290,14 +293,16 @@ export const changeRequestService = {
   },
 
   // Staff record a decision: Shaadi Shopping's own (in the app), or the venue's / the client's given outside the app (how and who).
-  async record(weddingId: string, id: string, raw: { party: unknown; decision: unknown; channel: unknown; givenBy: unknown; note: unknown }, actorId: string | null) {
+  // `by` is who pressed the button: their staff role (lib/changeRequest/rules.ts staffRole) and name, kept with the decision.
+  async record(weddingId: string, id: string, raw: { party: unknown; decision: unknown; channel: unknown; givenBy: unknown; note: unknown }, actorId: string | null, by: { role: string; name: string | null }) {
     return prisma.$transaction(async (tx) => {
       await auditAs(tx, actorId, 'change request decision');
       const r = await load(tx, weddingId, id, true);
       if (r.status !== 'AWAITING_APPROVALS') throw new ConflictError(r.status === 'REQUESTED' ? `Price ${r.number} first` : `${r.number} is closed`);
       const c = checkRecord(raw, { required: r, decisions: r.approvals.map((a) => ({ party: a.party, decision: a.decision })) });
       if (!c.ok) throw new ValidationError(c.error);
-      await tx.changeRequestApproval.create({ data: { changeRequest: { connect: { id } }, ...c.value, recordedById: actorId } });
+      if (!by.role.trim() || by.role === 'COUPLE') throw new ValidationError('Staff record decisions under their own staff role');
+      await tx.changeRequestApproval.create({ data: { changeRequest: { connect: { id } }, ...c.value, recordedById: actorId, recordedByRole: by.role, recordedByName: by.name?.trim() || null } });
       if (c.value.party === 'CLIENT') {
         // recorded for the client: their My Wedding request is answered too
         await tx.approvalRequest.updateMany({
@@ -305,7 +310,7 @@ export const changeRequestService = {
           data: c.value.decision === 'APPROVED' ? { status: 'APPROVED', approvedAt: new Date(), notes: `Recorded by staff (${c.value.channel.toLowerCase()}, ${c.value.givenBy})` } : { status: 'REJECTED', notes: c.value.note },
         });
       }
-      await log(tx, weddingId, `${r.number}: ${PARTY_LABELS[c.value.party]} ${c.value.decision === 'APPROVED' ? 'approved' : 'rejected'}${c.value.givenBy ? ` (${c.value.givenBy}, recorded by staff)` : ''}${c.value.note ? ` — ${c.value.note}` : ''}`, actorId);
+      await log(tx, weddingId, `${r.number}: ${PARTY_LABELS[c.value.party]} ${c.value.decision === 'APPROVED' ? 'approved' : 'rejected'}${c.value.givenBy ? ` (${c.value.givenBy}, ${c.value.channel.toLowerCase().replace('_', ' ')})` : ''} — recorded by ${by.name?.trim() || 'staff'} (${by.role})${c.value.note ? ` — ${c.value.note}` : ''}`, actorId);
       const fresh = await load(tx, weddingId, id);
       const invoice = await invoiceIfReady(tx, fresh, actorId);
       if (!invoice) await askClientIfDue(tx, fresh, actorId);
@@ -320,9 +325,21 @@ export const changeRequestService = {
     const r = await tx.changeRequest.findUnique({ where: { id: changeRequestId }, include });
     if (!r) throw new NotFoundError('Change request', changeRequestId);
     if (r.status !== 'AWAITING_APPROVALS') throw new ConflictError('This change is no longer waiting for you');
+    await auditAs(tx, userId, 'change request decision by the couple in My Wedding');
+    const me = await tx.user.findUnique({ where: { id: userId }, select: { name: true } });
     await tx.changeRequestApproval.create({
-      data: { changeRequest: { connect: { id: changeRequestId } }, party: 'CLIENT', decision: decision === 'APPROVED' ? 'APPROVED' : 'REJECTED', channel: 'IN_APP', recordedById: userId, note: comment },
+      data: {
+        changeRequest: { connect: { id: changeRequestId } },
+        party: 'CLIENT',
+        decision: decision === 'APPROVED' ? 'APPROVED' : 'REJECTED',
+        channel: 'IN_APP',
+        recordedById: userId,
+        recordedByRole: 'COUPLE',
+        recordedByName: me?.name?.trim() || null,
+        note: comment,
+      },
     });
+    await log(tx, r.weddingId, `${r.number}: the couple ${decision === 'APPROVED' ? 'approved' : 'did not approve'} in My Wedding${comment ? ` — ${comment}` : ''}`, userId);
     const fresh = await tx.changeRequest.findUniqueOrThrow({ where: { id: changeRequestId }, include });
     return invoiceIfReady(tx, fresh, userId);
   },

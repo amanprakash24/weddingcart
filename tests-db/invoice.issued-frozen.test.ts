@@ -109,6 +109,11 @@ dbDescribe('Invoices are final; the old list is read-only (real database)', () =
     expect(payments).toBeGreaterThan(0);
     expect(await errorOf(app.prisma.$executeRawUnsafe(`DELETE FROM "invoices" WHERE "id" = '${advanceId}'`))).not.toBeNull();
     expect(await app.prisma.payment.count({ where: { invoiceId: advanceId } })).toBe(payments);
+    // nor by emptying the tables: TRUNCATE is refused on every money table (row rules do not fire on it)
+    for (const table of ['invoices', 'invoice_items', 'payments', 'payment_links', 'credit_notes', 'change_requests', 'change_request_approvals', 'invoice_cancellations']) {
+      expect((await errorOf(app.prisma.$executeRawUnsafe(`TRUNCATE "${table}" CASCADE`)))?.message).toContain('TRUNCATE refused');
+    }
+    expect(await app.prisma.payment.count({ where: { invoiceId: advanceId } })).toBe(payments);
   });
 
   test('an additional invoice is final from creation; corrections are a credit note; the agreement invoice never changes', async () => {

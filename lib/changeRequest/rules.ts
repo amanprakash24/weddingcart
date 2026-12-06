@@ -38,6 +38,13 @@ export interface RequiredParties {
   needsClient: true;
 }
 
+/** The role a staff member records a decision in, kept with it: FOUNDER, or their team role(s) (SALES, OPERATIONS…). Never COUPLE. */
+export function staffRole(roles: readonly string[] | null | undefined, founder: boolean): string {
+  if (founder) return 'FOUNDER';
+  const named = [...new Set((roles ?? []).filter((r) => r && r !== 'CUSTOMER' && r !== 'VENDOR'))].sort();
+  return named.length > 0 ? named.join('+') : 'STAFF';
+}
+
 export function requiredParties(input: { managedByShaadiShopping: boolean; affectsVenue: boolean }): RequiredParties {
   return { needsShaadiShopping: input.managedByShaadiShopping, needsVenue: input.affectsVenue, needsClient: true };
 }

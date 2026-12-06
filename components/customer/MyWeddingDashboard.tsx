@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import PaymentReceipt from '@/components/proposal/PaymentReceipt';
 import ClientDocumentPrint, { type PrintableDocument } from '@/components/customer/ClientDocumentPrint';
 import MyWeddingPayments from '@/components/customer/MyWeddingPayments';
@@ -95,6 +96,45 @@ function Approvals({ approvals, onDecision }: { approvals: ClientPortalEvent['ap
   );
 }
 
+// The couple's own extras and changes after booking (PR #288): what they or their expert asked for, and where each one stands.
+type CoupleChange = { id: string; number: string; title: string; status: 'REQUESTED' | 'AWAITING_APPROVALS' | 'INVOICED' | 'REJECTED' | 'WITHDRAWN'; total: number | null; invoiceNumber: string | null; invoiceCancelled: boolean; waitingForYou: boolean; closedReason: string | null };
+const CHANGE_STATUS: Record<CoupleChange['status'], string> = {
+  REQUESTED: 'With your expert to price',
+  AWAITING_APPROVALS: 'Being confirmed — it comes to you to approve',
+  INVOICED: 'Approved',
+  REJECTED: 'Not going ahead — nothing billed',
+  WITHDRAWN: 'Withdrawn — nothing billed',
+};
+function MyExtras({ weddingId }: { weddingId: string }) {
+  const [rows, setRows] = useState<CoupleChange[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    const t = setTimeout(async () => {
+      const res = await fetch(`/api/customer/weddings/${weddingId}/change-requests`).catch(() => null);
+      const body = await res?.json().catch(() => null);
+      if (live) setRows(res?.ok && body?.success ? (body.data as CoupleChange[]) : []);
+    }, 0);
+    return () => { live = false; clearTimeout(t); };
+  }, [weddingId]);
+  if (!rows || rows.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1.5 border-t border-[var(--color-border-default)] pt-3">
+      <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-secondary)]">Your extras &amp; changes</h3>
+      <ul className="flex flex-col gap-1.5">
+        {rows.map((r) => (
+          <li key={r.id} className="text-sm leading-snug">
+            <span className="font-semibold">{r.title}</span>
+            {r.total !== null && <span className="tabular-nums"> · {inr(r.total)}</span>}
+            <span className="block text-xs text-[var(--color-text-secondary)]">
+              {r.number} · {r.waitingForYou ? 'Waiting for you to approve (above)' : r.status === 'INVOICED' ? (r.invoiceCancelled ? 'Approved, then its invoice was cancelled — nothing to pay for it' : `Approved · invoice ${r.invoiceNumber}`) : CHANGE_STATUS[r.status]}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 // "Add something or change something" after booking (PR #288). No price from the couple: their expert prices it, everyone it affects
 // confirms, and it comes back under "Waiting for you" to approve before anything is billed.
 function ExtraRequest({ weddingId }: { weddingId: string }) {
@@ -178,6 +218,8 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
   }, [printing]);
   const [selectedId, setSelectedId] = useState(events[0]?.id ?? '');
   const [approvals, setApprovals] = useState<Record<string, ClientPortalEvent['approvals']>>(() => Object.fromEntries(events.map((e) => [e.id, e.approvals])));
+  const router = useRouter();
+  const [changesSeen, setChangesSeen] = useState(0); // bumped when the couple decide an extra, so "Your extras & changes" re-reads
   const event = events.find((e) => e.id === selectedId) ?? events[0];
 
   const header = (
@@ -223,6 +265,11 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
     const body = await res.json().catch(() => null);
     if (!res.ok || !body?.success) throw new Error(body?.error || 'Could not save. Please try again.');
     setApprovals((cur) => ({ ...cur, [event.id]: (cur[event.id] ?? []).map((a) => (a.id === approvalId ? { ...a, status: decision, clientComment: comment ?? null } : a)) }));
+    if ((approvals[event.id] ?? []).some((a) => a.id === approvalId && a.type === 'CHANGE_REQUEST')) {
+      // an approved extra is a new invoice: show it (and the extra's new status) now, not on the next visit
+      setChangesSeen((n) => n + 1);
+      router.refresh();
+    }
   };
 
   const names = event.couple && (event.couple.brideName || event.couple.groomName) ? [event.couple.brideName, event.couple.groomName].filter(Boolean).join(' & ') : event.clientName;
@@ -346,6 +393,7 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
             {access.canMoney && <section aria-labelledby="c-wait" className={`${card} flex flex-col gap-3`}>
               <h2 id="c-wait" className="flex items-center gap-2 text-[17px] font-bold"><CheckCircle2 className="h-5 w-5 text-[var(--color-primary-text)]" aria-hidden />Waiting for you</h2>
               <Approvals approvals={approvals[event.id] ?? []} onDecision={decide} />
+              <MyExtras key={changesSeen} weddingId={event.id} />
               <ExtraRequest weddingId={event.id} />
             </section>}
           </div>

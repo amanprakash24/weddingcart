@@ -389,7 +389,8 @@ export default function Finance({
       )}
     </div>
     {/* "+ Create Invoice" is gone (PR #288): an extra is billed only once everyone it affects has approved. */}
-    <ExtrasAndChanges weddingId={weddingId} functions={functions} onInvoiced={onMoneyChanged} />
+    {/* re-read when an invoice is cancelled, so an extra whose invoice was cancelled says so at once */}
+    <ExtrasAndChanges key={finance.invoices.filter((i) => i.cancellationNumber || i.voidedAt).length} weddingId={weddingId} functions={functions} onInvoiced={onMoneyChanged} />
     </div>
   );
 }

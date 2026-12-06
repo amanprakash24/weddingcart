@@ -7,6 +7,20 @@
 -- 4. Extras and changes after booking (change_requests): an ADDITIONAL invoice exists only when every required party approved.
 -- Additive: new types, tables, columns (nullable), triggers and stricter foreign keys. No existing row is changed.
 -- (Prisma's diff also shows older drift - PartnerTier / partner_agreements / vendor_bookings.vendorId - not part of this change.)
+-- All or nothing: Prisma does not wrap a migration in a transaction, so this one does. If any statement fails, nothing is left behind
+-- (no half-made tables or triggers) and the migration can simply be re-run after the cause is fixed. ADD VALUE inside a transaction
+-- needs PostgreSQL 12+; no statement below uses the new enum values while this transaction is open.
+
+BEGIN;
+
+-- Supersedes 20261206120000_issued_invoices_frozen (the first version of draft PR #288, never deployed). On a database that ran it,
+-- its triggers and helper functions are removed here so the two sets of rules never stand side by side; elsewhere this does nothing.
+DROP TRIGGER IF EXISTS invoice_issued_frozen ON "invoices";
+DROP TRIGGER IF EXISTS invoice_items_frozen ON "invoice_items";
+DROP FUNCTION IF EXISTS invoice_issued_frozen();
+DROP FUNCTION IF EXISTS invoice_items_frozen();
+DROP FUNCTION IF EXISTS invoice_is_final("invoices");
+DROP FUNCTION IF EXISTS invoice_is_generated("invoices");
 
 -- CreateEnum
 CREATE TYPE "ChangeRequestType" AS ENUM ('EXTRA_SERVICE', 'MORE_GUESTS', 'UPGRADE', 'OTHER');
@@ -93,6 +107,8 @@ CREATE TABLE "change_request_approvals" (
     "channel" "ChangeRequestChannel" NOT NULL,
     "givenBy" TEXT,
     "recordedById" TEXT,
+    "recordedByRole" TEXT NOT NULL,
+    "recordedByName" TEXT,
     "note" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -147,6 +163,13 @@ ALTER TABLE "change_requests" ADD CONSTRAINT "change_requests_weddingEventId_fke
 -- AddForeignKey
 ALTER TABLE "change_request_approvals" ADD CONSTRAINT "change_request_approvals_changeRequestId_fkey" FOREIGN KEY ("changeRequestId") REFERENCES "change_requests"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
+
+-- Row rules do not fire on TRUNCATE: every money table refuses it outright.
+CREATE FUNCTION money_table_no_truncate() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION '% holds financial records: TRUNCATE refused', TG_TABLE_NAME;
+END;
+$$;
 
 -- =============================================================================================================================
 -- 1. Invoices: final once issued; agreement / additional invoices fixed from the moment they are made; never deleted.
@@ -290,7 +313,7 @@ BEGIN
 END;
 $$;
 CREATE TRIGGER invoice_cancellation_rules BEFORE INSERT OR UPDATE OR DELETE ON "invoice_cancellations" FOR EACH ROW EXECUTE FUNCTION invoice_cancellation_rules();
-CREATE TRIGGER invoice_cancellation_no_truncate BEFORE TRUNCATE ON "invoice_cancellations" FOR EACH STATEMENT EXECUTE FUNCTION finance_events_append_only();
+CREATE TRIGGER invoice_cancellation_no_truncate BEFORE TRUNCATE ON "invoice_cancellations" FOR EACH STATEMENT EXECUTE FUNCTION money_table_no_truncate();
 
 -- Payments and credit notes: refused on a cancelled invoice, whichever way it was cancelled.
 CREATE OR REPLACE FUNCTION payment_not_on_void_invoice() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -380,13 +403,31 @@ BEGIN
   IF NEW."channel" <> 'IN_APP' AND (NEW."givenBy" IS NULL OR length(btrim(NEW."givenBy")) < 2) THEN
     RAISE EXCEPTION 'Say who gave this approval';
   END IF;
+  -- Who pressed the button, in what role, is always kept. The client's own approval in My Wedding (COUPLE, in the app) can never be
+  -- confused with one staff recorded for them (a staff role, with how and who).
+  IF NEW."recordedByRole" IS NULL OR btrim(NEW."recordedByRole") = '' THEN
+    RAISE EXCEPTION 'Say who recorded this decision, in what role';
+  END IF;
+  IF (NEW."recordedByRole" = 'COUPLE') IS DISTINCT FROM (NEW."party" = 'CLIENT' AND NEW."channel" = 'IN_APP') THEN
+    RAISE EXCEPTION 'Change request %: only the couple approve in the app; a decision staff record for the client says how it was given', cr."number";
+  END IF;
   RETURN NEW;
 END;
 $$;
 CREATE TRIGGER change_request_approval_rules BEFORE INSERT OR UPDATE OR DELETE ON "change_request_approvals" FOR EACH ROW EXECUTE FUNCTION change_request_approval_rules();
-CREATE TRIGGER change_request_approval_no_truncate BEFORE TRUNCATE ON "change_request_approvals" FOR EACH STATEMENT EXECUTE FUNCTION finance_events_append_only();
+CREATE TRIGGER change_request_approval_no_truncate BEFORE TRUNCATE ON "change_request_approvals" FOR EACH STATEMENT EXECUTE FUNCTION money_table_no_truncate();
+
+-- "TRUNCATE invoices CASCADE" would take payments and credit notes with it: refused on every money table, as on finance_events.
+CREATE TRIGGER invoices_no_truncate BEFORE TRUNCATE ON "invoices" FOR EACH STATEMENT EXECUTE FUNCTION money_table_no_truncate();
+CREATE TRIGGER invoice_items_no_truncate BEFORE TRUNCATE ON "invoice_items" FOR EACH STATEMENT EXECUTE FUNCTION money_table_no_truncate();
+CREATE TRIGGER payments_no_truncate BEFORE TRUNCATE ON "payments" FOR EACH STATEMENT EXECUTE FUNCTION money_table_no_truncate();
+CREATE TRIGGER payment_links_no_truncate BEFORE TRUNCATE ON "payment_links" FOR EACH STATEMENT EXECUTE FUNCTION money_table_no_truncate();
+CREATE TRIGGER credit_notes_no_truncate BEFORE TRUNCATE ON "credit_notes" FOR EACH STATEMENT EXECUTE FUNCTION money_table_no_truncate();
+CREATE TRIGGER change_requests_no_truncate BEFORE TRUNCATE ON "change_requests" FOR EACH STATEMENT EXECUTE FUNCTION money_table_no_truncate();
 
 -- Every change on the new tables lands in the finance audit log, like every other money table.
 CREATE TRIGGER finance_audit AFTER INSERT OR UPDATE OR DELETE ON "invoice_cancellations" FOR EACH ROW EXECUTE FUNCTION finance_audit();
 CREATE TRIGGER finance_audit AFTER INSERT OR UPDATE OR DELETE ON "change_requests" FOR EACH ROW EXECUTE FUNCTION finance_audit();
 CREATE TRIGGER finance_audit AFTER INSERT OR UPDATE OR DELETE ON "change_request_approvals" FOR EACH ROW EXECUTE FUNCTION finance_audit();
+
+COMMIT;

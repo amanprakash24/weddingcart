@@ -1,6 +1,6 @@
 /// <reference types="bun-types" />
 import { describe, expect, test } from 'bun:test';
-import { checkAsk, checkNotBilledTwice, checkRecord, outcomeOf, priceLines, requiredParties } from './rules';
+import { checkAsk, checkNotBilledTwice, checkRecord, outcomeOf, priceLines, requiredParties, staffRole } from './rules';
 
 const lines = ['Banquet hall', 'Veg buffet'];
 
@@ -74,5 +74,14 @@ describe('outcomeOf / checkRecord — the client approves last; nobody else is a
     expect(checkRecord(raw({ party: 'VENUE', channel: null }), { required: all, decisions: [] })).toMatchObject({ ok: false });
     expect(checkRecord(raw({ party: 'VENUE', givenBy: '' }), { required: all, decisions: [] })).toMatchObject({ ok: false });
     expect(checkRecord(raw({ party: 'VENUE', givenBy: 'Manager' }), { required: all, decisions: [] })).toMatchObject({ ok: true, value: { channel: 'PHONE', givenBy: 'Manager' } });
+  });
+});
+
+describe('staffRole — the role kept with a decision staff record', () => {
+  test('founder, else their team roles; never the couple', () => {
+    expect(staffRole(['SUPER_ADMIN'], true)).toBe('FOUNDER');
+    expect(staffRole(['SALES', 'OPERATIONS', 'SALES'], false)).toBe('OPERATIONS+SALES');
+    expect(staffRole(['CUSTOMER'], false)).toBe('STAFF');
+    expect(staffRole(undefined, false)).toBe('STAFF');
   });
 });

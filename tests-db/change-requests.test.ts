@@ -17,6 +17,7 @@ dbDescribe('Extras and changes: approval gates (real database)', () => {
   const ss = { party: 'SHAADI_SHOPPING', decision: 'APPROVED', channel: null, givenBy: null, note: null };
   const venue = { party: 'VENUE', decision: 'APPROVED', channel: 'PHONE', givenBy: 'DBTEST venue manager', note: null };
   const client = { party: 'CLIENT', decision: 'APPROVED', channel: 'WHATSAPP', givenBy: 'DBTEST bride', note: null };
+  const staff = { role: 'FOUNDER', name: 'DBTEST founder' };
   // Everything the accepted agreement owns: none of it may change because of an extra.
   const agreementState = async () => ({
     agreements: await app.prisma.commercialAgreement.findMany({ where: { quotationId }, orderBy: { id: 'asc' } }),
@@ -50,21 +51,21 @@ dbDescribe('Extras and changes: approval gates (real database)', () => {
     const priced = await price(r.id, 'DBTEST photo booth', 10000, false);
     expect(priced).toMatchObject({ status: 'AWAITING_APPROVALS', subtotal: 10000, gstAmount: 1800, total: 11800, waitingFor: ['SHAADI_SHOPPING'] });
     expect(priced.parties.map((p) => p.party)).toEqual(['SHAADI_SHOPPING', 'CLIENT']);
-    expect((await errorOf(cr.record(weddingId, r.id, venue, null)))?.message).toContain("does not need Venue's approval");
+    expect((await errorOf(cr.record(weddingId, r.id, venue, null, staff)))?.message).toContain("does not need Venue's approval");
     // and the database refuses a venue approval nobody needed
-    expect((await errorOf(app.prisma.changeRequestApproval.create({ data: { changeRequestId: r.id, party: 'VENUE', decision: 'APPROVED', channel: 'PHONE', givenBy: 'x y' } })))?.message).toContain('does not need');
+    expect((await errorOf(app.prisma.changeRequestApproval.create({ data: { changeRequestId: r.id, party: 'VENUE', decision: 'APPROVED', channel: 'PHONE', givenBy: 'x y', recordedByRole: 'FOUNDER' } })))?.message).toContain('does not need');
   });
 
   test('the client approves last — the app and the database refuse it before Shaadi Shopping', async () => {
     const r = (await cr.listForWedding(weddingId)).requests.find((x) => x.title === 'DBTEST photo booth')!;
-    expect((await errorOf(cr.record(weddingId, r.id, client, null)))?.message).toContain('must confirm first');
-    expect((await errorOf(app.prisma.changeRequestApproval.create({ data: { changeRequestId: r.id, party: 'CLIENT', decision: 'APPROVED', channel: 'PHONE', givenBy: 'x y' } })))?.message).toContain('before the client');
+    expect((await errorOf(cr.record(weddingId, r.id, client, null, staff)))?.message).toContain('must confirm first');
+    expect((await errorOf(app.prisma.changeRequestApproval.create({ data: { changeRequestId: r.id, party: 'CLIENT', decision: 'APPROVED', channel: 'PHONE', givenBy: 'x y', recordedByRole: 'FOUNDER' } })))?.message).toContain('before the client');
   });
 
   test('no invoice until every required approval is in; then one additional invoice, and the agreement never moves', async () => {
     const before = await agreementState();
     const r = (await cr.listForWedding(weddingId)).requests.find((x) => x.title === 'DBTEST photo booth')!;
-    const afterSs = await cr.record(weddingId, r.id, ss, null);
+    const afterSs = await cr.record(weddingId, r.id, ss, null, staff);
     expect(afterSs).toMatchObject({ status: 'AWAITING_APPROVALS', invoice: null, waitingFor: ['CLIENT'] });
     expect(await app.prisma.invoice.count({ where: { changeRequestId: r.id } })).toBe(0);
     // the couple now has it under "Waiting for you"
@@ -74,7 +75,7 @@ dbDescribe('Extras and changes: approval gates (real database)', () => {
       (await errorOf(app.prisma.invoice.create({ data: { invoiceNumber: 'INV-DBTEST-SNEAK', kind: 'ADDITIONAL', status: 'SENT', clientName: 'x', clientPhone: '9000000000', subtotal: 10000, total: 11800, gstAmount: 1800, weddingId, changeRequestId: r.id } })))?.message
     ).toContain('missing an approval');
 
-    const done = await cr.record(weddingId, r.id, client, null);
+    const done = await cr.record(weddingId, r.id, client, null, staff);
     expect(done.status).toBe('INVOICED');
     const invoice = await app.prisma.invoice.findUniqueOrThrow({ where: { id: done.invoice!.id }, include: { items: true } });
     expect(invoice).toMatchObject({ kind: 'ADDITIONAL', status: 'SENT', total: 11800, gstAmount: 1800, subtotal: 10000, weddingId, changeRequestId: r.id, quotationId: null });
@@ -82,7 +83,7 @@ dbDescribe('Extras and changes: approval gates (real database)', () => {
     expect(await app.prisma.approvalRequest.count({ where: { subjectType: 'CHANGE_REQUEST', subjectId: r.id, status: 'APPROVED' } })).toBe(1);
     expect(await agreementState()).toEqual(before);
     // a closed request takes no more decisions, and an approval is never changed or deleted
-    expect((await errorOf(cr.record(weddingId, r.id, client, null)))?.message).toContain('closed');
+    expect((await errorOf(cr.record(weddingId, r.id, client, null, staff)))?.message).toContain('closed');
     const a = await app.prisma.changeRequestApproval.findFirstOrThrow({ where: { changeRequestId: r.id } });
     expect((await errorOf(app.prisma.changeRequestApproval.update({ where: { id: a.id }, data: { note: 'changed' } })))?.message).toContain('permanent');
     expect((await errorOf(app.prisma.changeRequestApproval.delete({ where: { id: a.id } })))?.message).toContain('permanent');
@@ -92,11 +93,11 @@ dbDescribe('Extras and changes: approval gates (real database)', () => {
     const r = await ask('DBTEST 50 more plates', { type: 'MORE_GUESTS', agreementLine: 'Veg buffet' });
     const priced = await cr.price(weddingId, r.id, { lines: [{ description: 'DBTEST extra veg plates', quantity: 50, rate: 600 }], affectsVenue: true }, null);
     expect(priced.parties.map((p) => p.party)).toEqual(['SHAADI_SHOPPING', 'VENUE', 'CLIENT']);
-    await cr.record(weddingId, r.id, ss, null);
-    expect((await errorOf(cr.record(weddingId, r.id, { ...venue, givenBy: '' }, null)))?.message).toContain('Name the person at the venue');
-    expect((await errorOf(cr.record(weddingId, r.id, client, null)))?.message).toContain('Venue must confirm first');
+    await cr.record(weddingId, r.id, ss, null, staff);
+    expect((await errorOf(cr.record(weddingId, r.id, { ...venue, givenBy: '' }, null, staff)))?.message).toContain('Name the person at the venue');
+    expect((await errorOf(cr.record(weddingId, r.id, client, null, staff)))?.message).toContain('Venue must confirm first');
     expect(await app.prisma.approvalRequest.count({ where: { subjectType: 'CHANGE_REQUEST', subjectId: r.id } })).toBe(0); // the couple is not asked yet
-    const v = await cr.record(weddingId, r.id, venue, null);
+    const v = await cr.record(weddingId, r.id, venue, null, staff);
     expect(v.parties.find((p) => p.party === 'VENUE')).toMatchObject({ decision: 'APPROVED', channel: 'PHONE', givenBy: 'DBTEST venue manager' });
     expect(v.waitingFor).toEqual(['CLIENT']);
   });
@@ -108,11 +109,27 @@ dbDescribe('Extras and changes: approval gates (real database)', () => {
     await app.prisma.wedding.update({ where: { id: weddingId }, data: { customerId: user.id } });
     try {
       const pending = await app.prisma.approvalRequest.findFirstOrThrow({ where: { subjectType: 'CHANGE_REQUEST', subjectId: r.id, status: 'PENDING_CLIENT' } });
+      // the database keeps the two apart: staff cannot write an "in the app" client approval, and the couple's role is only theirs
+      expect((await errorOf(app.prisma.changeRequestApproval.create({ data: { changeRequestId: r.id, party: 'CLIENT', decision: 'APPROVED', channel: 'IN_APP', recordedByRole: 'FOUNDER' } })))?.message).toContain('only the couple approve in the app');
+      expect((await errorOf(app.prisma.changeRequestApproval.create({ data: { changeRequestId: r.id, party: 'CLIENT', decision: 'APPROVED', channel: 'PHONE', givenBy: 'x y', recordedByRole: 'COUPLE' } })))?.message).toContain('only the couple approve in the app');
+      expect((await errorOf(cr.record(weddingId, r.id, client, null, { role: 'COUPLE', name: null })))?.message).toContain('own staff role');
       await approvals.decideForClient(pending.id, user.id, 'APPROVED');
       const after = (await cr.listForWedding(weddingId)).requests.find((x) => x.id === r.id)!;
       expect(after.status).toBe('INVOICED');
       expect(after.parties.find((p) => p.party === 'CLIENT')).toMatchObject({ decision: 'APPROVED', channel: 'IN_APP' });
       expect(after.invoice?.total).toBe(30000);
+      // the audit trail: who, in what role, when, how, and what — for every decision on this request
+      const trail = await app.prisma.changeRequestApproval.findMany({ where: { changeRequestId: r.id }, orderBy: { createdAt: 'asc' } });
+      expect(trail.map((a) => [a.party, a.decision, a.channel, a.givenBy, a.recordedByRole, a.recordedById === user.id])).toEqual([
+        ['SHAADI_SHOPPING', 'APPROVED', 'IN_APP', null, 'FOUNDER', false],
+        ['VENUE', 'APPROVED', 'PHONE', 'DBTEST venue manager', 'FOUNDER', false],
+        ['CLIENT', 'APPROVED', 'IN_APP', null, 'COUPLE', true],
+      ]);
+      expect(trail.every((a) => a.createdAt instanceof Date)).toBe(true);
+      expect(trail[0].recordedByName).toBe('DBTEST founder');
+      // and the money audit log names the couple as the actor of their own decision
+      const logged = await app.prisma.financeEvent.findFirstOrThrow({ where: { tableName: 'change_request_approvals', rowId: trail[2].id } });
+      expect(logged.actorId).toBe(user.id);
     } finally {
       await app.prisma.wedding.update({ where: { id: weddingId }, data: { customerId: w.customerId } });
     }
@@ -130,8 +147,8 @@ dbDescribe('Extras and changes: approval gates (real database)', () => {
     const priced = await price(r.id, 'DBTEST fireworks', 20000, false);
     expect((await errorOf(app.prisma.changeRequest.update({ where: { id: r.id }, data: { total: 1 } })))?.message).toContain('terms cannot change');
     expect((await errorOf(cr.price(weddingId, r.id, { lines: [{ description: 'x x', rate: 1 }], affectsVenue: false }, null)))?.message).toContain('already with the parties');
-    expect((await errorOf(cr.record(weddingId, r.id, { ...ss, decision: 'REJECTED' }, null)))?.message).toContain('Say why');
-    const rejected = await cr.record(weddingId, r.id, { ...ss, decision: 'REJECTED', note: 'DBTEST not allowed at the venue' }, null);
+    expect((await errorOf(cr.record(weddingId, r.id, { ...ss, decision: 'REJECTED' }, null, staff)))?.message).toContain('Say why');
+    const rejected = await cr.record(weddingId, r.id, { ...ss, decision: 'REJECTED', note: 'DBTEST not allowed at the venue' }, null, staff);
     expect(rejected).toMatchObject({ status: 'REJECTED', invoice: null });
     expect(priced.total).toBe(23600);
     expect(await app.prisma.invoice.count({ where: { changeRequestId: r.id } })).toBe(0);
@@ -156,5 +173,14 @@ dbDescribe('Extras and changes: approval gates (real database)', () => {
     expect((await cr.listForWedding(weddingId)).requests.find((x) => x.id === booth.id)?.invoice?.cancelledBy).toMatch(/^CXL-/);
     const again = await ask('DBTEST photo booth again');
     expect((await price(again.id, 'DBTEST photo booth', 10000, false)).status).toBe('AWAITING_APPROVALS');
+  });
+
+  test('a client approval recorded by staff is told apart from the couple approving in My Wedding', async () => {
+    const booth = (await cr.listForWedding(weddingId)).requests.find((x) => x.title === 'DBTEST photo booth')!;
+    const c = booth.parties.find((p) => p.party === 'CLIENT')!;
+    expect(c).toMatchObject({ decision: 'APPROVED', channel: 'WHATSAPP', givenBy: 'DBTEST bride', recordedByRole: 'FOUNDER', recordedByName: 'DBTEST founder' });
+    expect(c.at).toBeTruthy();
+    const plates = (await cr.listForWedding(weddingId)).requests.find((x) => x.title === 'DBTEST 50 more plates')!;
+    expect(plates.parties.find((p) => p.party === 'CLIENT')).toMatchObject({ channel: 'IN_APP', givenBy: null, recordedByRole: 'COUPLE' });
   });
 });

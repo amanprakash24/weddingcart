@@ -32,6 +32,16 @@ async function call<T>(url: string, method: string, body?: unknown): Promise<T> 
   return json.data as T;
 }
 
+// How a decision was given and who recorded it, as kept with it: the couple's own in My Wedding, or recorded by a named staff member.
+function decidedHow(p: ChangeRequestView['parties'][number]): string {
+  const when = p.at ? ` ${new Date(p.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : '';
+  if (p.recordedByRole === 'COUPLE') return ` · by the couple in My Wedding${when}`;
+  const by = `${p.recordedByName ?? 'staff'}${p.recordedByRole ? ` (${p.recordedByRole.toLowerCase().replace('+', ', ')})` : ''}`;
+  if (p.channel === 'IN_APP') return ` · by ${by}${when}`;
+  const how = RECORDED_CHANNELS.find((c) => c.id === p.channel)?.label.toLowerCase() ?? p.channel?.toLowerCase();
+  return ` · ${how}${p.givenBy ? `, ${p.givenBy}` : ''} — recorded by ${by}${when}`;
+}
+
 export default function ExtrasAndChanges({ weddingId, functions, onInvoiced }: { weddingId: string; functions: { id: string; label: string }[]; onInvoiced?: () => unknown }) {
   const base = `/api/weddings/${weddingId}/change-requests`;
   const [data, setData] = useState<Data | null>(null);
@@ -202,8 +212,8 @@ function RequestCard({ base, r, agreementLines, onChanged }: { base: string; r: 
         <ul className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
           {r.parties.map((p) => (
             <li key={p.party} className={`rounded-full px-2 py-0.5 ${p.decision === 'APPROVED' ? 'bg-emerald-50 text-emerald-800' : p.decision === 'REJECTED' ? 'bg-red-50 text-red-800' : 'bg-gray-100 text-gray-600'}`} title={p.note ?? undefined}>
-              {PARTY_LABELS[p.party]}: {p.decision === 'APPROVED' ? 'approved' : p.decision === 'REJECTED' ? 'rejected' : 'waiting'}
-              {p.decision && (p.channel === 'IN_APP' ? (p.party === 'CLIENT' ? ' in My Wedding' : '') : ` · recorded (${RECORDED_CHANNELS.find((c) => c.id === p.channel)?.label.toLowerCase()}${p.givenBy ? `, ${p.givenBy}` : ''})`)}
+              {PARTY_LABELS[p.party]}: {p.decision === 'APPROVED' ? 'approved' : p.decision === 'REJECTED' ? 'rejected' : r.status === 'AWAITING_APPROVALS' ? 'waiting' : 'not asked'}
+              {p.decision && decidedHow(p)}
             </li>
           ))}
         </ul>
