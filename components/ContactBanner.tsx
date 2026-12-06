@@ -16,12 +16,40 @@ export default function ContactBanner() {
   const [visible, setVisible] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
+  const [ctaOnScreen, setCtaOnScreen] = useState(false);
+
   useEffect(() => {
     const t = setTimeout(() => setVisible(true), 13000);
     return () => clearTimeout(t);
   }, []);
 
-  if (pathname.startsWith('/admin') || isVendorOsPath(pathname) || isProposalPath(pathname) || pathname.startsWith('/growth-partner') || !visible) return null;
+  // A page's own "talk to our Wedding Expert" buttons (components/listing/ExpertHelpEmptyState.tsx) offer the same help; while they
+  // are on screen this pill steps aside so it never covers them on a phone.
+  useEffect(() => {
+    if (!visible || typeof IntersectionObserver === 'undefined') return;
+    const seen = new Set<Element>();
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting && e.target.isConnected) seen.add(e.target);
+        else seen.delete(e.target);
+      }
+      setCtaOnScreen(seen.size > 0);
+    });
+    const watched = new Set<Element>();
+    const scan = () => {
+      // drop ones that left the page (e.g. after a filter brings listings back), watch any new ones
+      for (const el of watched) if (!el.isConnected) { io.unobserve(el); watched.delete(el); seen.delete(el); }
+      document.querySelectorAll('[data-expert-cta]').forEach((el) => { if (!watched.has(el)) { watched.add(el); io.observe(el); } });
+      setCtaOnScreen(seen.size > 0);
+    };
+    scan();
+    // the category page shows it only after its listings load, so keep looking while the page changes
+    const mo = new MutationObserver(scan);
+    mo.observe(document.body, { childList: true, subtree: true });
+    return () => { mo.disconnect(); io.disconnect(); setCtaOnScreen(false); };
+  }, [pathname, visible]);
+
+  if (pathname.startsWith('/admin') || isVendorOsPath(pathname) || isProposalPath(pathname) || pathname.startsWith('/growth-partner') || !visible || ctaOnScreen) return null;
 
   return (
     <div className="fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-50 flex flex-col items-end gap-2.5">

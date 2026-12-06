@@ -19,7 +19,7 @@ const MEGA_MENU = [
       { label: 'Hotels & Resorts', href: '/categories/venue' },
       { label: 'Marriage Gardens', href: '/categories/venue' },
       { label: 'Kalyana Mandapams', href: '/categories/venue' },
-      { label: 'Venues in Patna', href: '/cities/patna', tag: 'Bihar' },
+      { label: 'Venues in Patna', href: '/cities/patna/venue', tag: 'Bihar' },
     ],
   },
   {
@@ -55,7 +55,7 @@ const MEGA_MENU = [
       { label: 'Multi-Cuisine Catering', href: '/categories/catering' },
       { label: 'Vegetarian Specialist', href: '/categories/catering' },
       { label: 'Wedding Cakes', href: '/categories/catering' },
-      { label: 'Accommodation', href: '/categories/venue' },
+      { label: 'Accommodation', href: '/categories/accommodation' },
     ],
   },
   {
@@ -69,7 +69,7 @@ const MEGA_MENU = [
       { label: 'Live Band & Music', href: '/categories/band' },
       { label: 'SFX Effects', href: '/categories/sfx' },
       { label: 'Fireworks', href: '/categories/sfx' },
-      { label: 'Choreographers', href: '/categories/band' },
+      { label: 'Choreographers', href: '/categories/planning' },
       { label: 'Tent House', href: '/categories/decorator' },
     ],
   },
@@ -83,8 +83,8 @@ const MEGA_MENU = [
       { label: 'Wedding Invitations', href: '/categories/invitations' },
       { label: 'Wedding Gifts', href: '/categories/gifts' },
       { label: 'Security Guards & Bouncers', href: '/categories/security' },
-      { label: 'Pandits & Astrologers', href: '/categories/planning' },
-      { label: 'Wedding Planning in Patna', href: '/cities/patna', tag: 'Bihar' },
+      { label: 'Pandits & Astrologers', href: '/categories/astro' },
+      { label: 'Wedding Planning in Patna', href: '/cities/patna/planning', tag: 'Bihar' },
     ],
   },
 ];

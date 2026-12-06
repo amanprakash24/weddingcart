@@ -9,6 +9,7 @@ import { Vendor, Category } from '@/types';
 import VendorCard from './VendorCard';
 import { workingImage } from '@/lib/images/workingImage';
 import SsPlanningFeature from '@/components/planning/SsPlanningFeature';
+import ExpertHelpEmptyState from '@/components/listing/ExpertHelpEmptyState';
 
 const CATEGORY_INFO: Record<string, { name: string; desc: string; image: string }> = {
   venue: { name: 'Wedding Venues', desc: 'Find the perfect venue for your dream wedding', image: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=1920&q=80' },
@@ -231,6 +232,8 @@ export default function CategoryPageClient({ slug, initialCoverImage, initialNam
           <div className={`grid gap-5 ${viewMode === 'grid' ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' : 'grid-cols-1'}`}>
             {Array.from({ length: 8 }).map((_, i) => <div key={i} className="skeleton h-80 rounded-2xl" />)}
           </div>
+        ) : vendors.length === 0 && !hasFilters && slug ? (
+          <ExpertHelpEmptyState service={initialName || category?.name || info.name} />
         ) : vendors.length === 0 ? (
           <div className="text-center py-20">
             <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
