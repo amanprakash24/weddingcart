@@ -315,14 +315,14 @@ export function createVenueQuotationService(deps: VenueQuotationDeps = defaultDe
       return { ...(await state(enquiryId)), linkPath: `/proposal/${token}` };
     },
 
-    // A fresh link for the sent quotation (the old one stops working) — for when the first was not shared or was lost.
+    // Another link for the sent quotation — for when the first was lost. The earlier one keeps working (6 Dec 2026).
     async newLink(enquiryId: string, actorId: string | null): Promise<LinkResult> {
       const q = await requireCurrent(enquiryId, 'share');
       const { token } = await deps.quotations.issueCustomerLink(q.id, actorId);
       return { ...(await state(enquiryId)), linkPath: `/proposal/${token}` };
     },
 
-    // A new draft from the sent / expired quotation — its link stops working until the new one is sent.
+    // A new draft from the sent / expired quotation — its link says "being updated" until the new one is sent, then shows it.
     async revise(enquiryId: string, actorId: string | null): Promise<VenueQuotationState> {
       const q = await requireCurrent(enquiryId, 'change');
       await deps.quotations.revise(q.id, actorId);

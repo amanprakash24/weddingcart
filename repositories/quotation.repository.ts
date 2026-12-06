@@ -21,9 +21,13 @@ export const quotationRepository = {
     return tx.quotation.findUnique({ where: { id }, include: withItems });
   },
 
-  // The proposal page's only lookup: by the SHA-256 of the link token (unique index), never by id or number.
+  // The proposal page's only lookup: by the SHA-256 of the link token (unique indexes), never by id or number — the quotation's
+  // newest link, or one the couple were given earlier and that was kept when another was made (a shared link never stops working).
   async findByCustomerTokenHash(hash: string, tx: Tx | typeof prisma = prisma): Promise<QuotationWithItems | null> {
-    return tx.quotation.findUnique({ where: { customerTokenHash: hash }, include: withItems });
+    return (
+      (await tx.quotation.findUnique({ where: { customerTokenHash: hash }, include: withItems })) ??
+      (await tx.quotation.findFirst({ where: { earlierLinks: { some: { tokenHash: hash } } }, include: withItems }))
+    );
   },
 
   async findMany(

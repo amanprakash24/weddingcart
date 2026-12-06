@@ -1250,8 +1250,10 @@ model Quotation {
   notes         String? // internal, never shown to the customer
   pdfUrl        String? // reserved; no PDF generation in V1
   // Proposal link (docs/wedding-os/08-quotation.md §15). Only the SHA-256 of the random token is stored; the raw
-  // link is shown to staff once. One link per revision; revising clears the original's hash so it can never revive.
+  // link is shown to staff once. Once the quotation is sent, its link keeps working for good: a new link moves the earlier one to
+  // earlierLinks (6 Dec 2026, DB rule quotation_shared_link_kept). The proposal page follows revisions forward from any of them.
   customerTokenHash      String?   @unique
+  earlierLinks           QuotationEarlierLink[]
   customerTokenCreatedAt DateTime?
   customerViewedAt       DateTime? // first time the couple opened the proposal
   changesRequestedAt     DateTime? // latest open "request changes" from the couple; never modifies the content
@@ -1298,6 +1300,20 @@ model Quotation {
 
   @@index([businessId])
   @@map("quotations")
+}
+
+// A link the couple were given for a sent quotation, kept when staff made another one ("Create a new link"): it still opens the
+// proposal. Never changed; removed only with an unsent quotation's links ("Not sent") or with the quotation (DB rules).
+model QuotationEarlierLink {
+  id          String    @id @default(uuid())
+  quotationId String
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  tokenHash   String    @unique
+  createdAt   DateTime? // when the link was made (the quotation's customerTokenCreatedAt at the time)
+  keptAt      DateTime  @default(now())
+
+  @@index([quotationId])
+  @@map("quotation_earlier_links")
 }
 
 model QuotationItem {

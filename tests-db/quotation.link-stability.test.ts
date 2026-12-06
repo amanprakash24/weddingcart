@@ -6,8 +6,8 @@ import { createFixtures, type Fixtures } from './helpers/fixtures';
 
 // D1 (6 Dec 2026, PR #288): a quotation link the couple already has never changes and never stops working because of normal work —
 // the couple asking for changes, staff editing and sending a revision, acceptance, booking, extras and their approvals, additional
-// invoices, cancellations and credit notes. Every earlier version stays on record. (Only staff's deliberate "Create a new link" /
-// "Turn off link" retire a link — tests-db/one.link.test.ts.)
+// invoices, cancellations and credit notes. Every earlier version stays on record. Nothing retires a shared link — not another
+// link, and there is no "turn off" (tests-db/quotation.link-kept.test.ts).
 dbDescribe('A shared quotation link stays the same through the whole lifecycle (real database)', () => {
   let app: App;
   let fx: Fixtures;

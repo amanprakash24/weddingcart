@@ -6,7 +6,8 @@ import { createFixtures, type Fixtures } from './helpers/fixtures';
 import { COUPLE_SIGN_IN_TASK } from '@/lib/customer/weddingLink';
 
 // One link per couple (22 Nov 2026), on a real database. The couple's ONE proposal link survives revisions (it shows the newest version
-// that has been sent; while one is being drafted it says the proposal is being updated), a new link retires every older one, and once
+// that has been sent; while one is being drafted it says the proposal is being updated), a new link leaves every older one working
+// (6 Dec 2026 — it used to retire them), and once
 // the booking becomes a wedding the same link leads into My Wedding — with a task for staff until the couple can sign in.
 dbDescribe('One link per couple (real database)', () => {
   let app: App;
@@ -88,13 +89,12 @@ dbDescribe('One link per couple (real database)', () => {
     expect((await viewOf(token))?.myWedding).toEqual({ hasCoupleLogin: true });
   });
 
-  test('a new link retires every older one; turning it off turns off the couple’s link wherever it lives', async () => {
+  test('a new link leaves the shared ones working; a shared link cannot be turned off', async () => {
     const fresh = (await app.quotationService.issueCustomerLink(v2, staffId)).token;
-    expect(await viewOf(token)).toBeNull(); // the first link (on v1) no longer works
-    expect(await onLink(token, () => proposal.beingUpdated(token))).toBe(false);
-    expect((await viewOf(fresh))?.state).toBe('ACCEPTED');
-    await app.quotationService.revokeCustomerLink(v2, staffId);
-    expect(await viewOf(fresh)).toBeNull();
-    expect(await app.prisma.quotation.count({ where: { consultationId, customerTokenHash: { not: null } } })).toBe(0);
+    const another = (await app.quotationService.issueCustomerLink(v2, staffId)).token;
+    for (const t of [token, fresh, another]) expect((await viewOf(t))?.state).toBe('ACCEPTED'); // the first (on v1) and both new ones
+    expect(await app.prisma.quotationEarlierLink.count({ where: { quotationId: v2 } })).toBe(1); // "fresh", kept when "another" was made
+    expect(await app.quotationService.revokeCustomerLink(v2).then(() => 'no error', (e: Error) => e.message)).toContain('keeps working');
+    for (const t of [token, fresh, another]) expect((await viewOf(t))?.state).toBe('ACCEPTED');
   });
 });

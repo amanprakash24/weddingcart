@@ -168,9 +168,9 @@ dbDescribe('a venue’s own quotations (real database)', () => {
     secondToken = firstToken;
   });
 
-  test('a fresh link replaces the one before it', async () => {
+  test('another link leaves the one before it working (6 Dec 2026)', async () => {
     const again = await inA(() => quotes.newLink(enquiryId, users[0]));
-    expect(await asCouple(secondToken, () => proposalService.view(secondToken))).toBeNull();
+    expect(await asCouple(secondToken, () => proposalService.view(secondToken))).toMatchObject({ total: 250000 });
     secondToken = tokenOf(again.linkPath);
     expect(await asCouple(secondToken, () => proposalService.view(secondToken))).toMatchObject({ total: 250000 });
   });

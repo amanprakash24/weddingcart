@@ -702,6 +702,21 @@ export default function ProposalClient({
           </div>
         )}
 
+        {/* The same link keeps its history: the earlier versions it showed (6 Dec 2026). */}
+        {p.history.length > 0 && (
+          <section aria-label="Earlier versions" className="rounded-2xl border border-[#E8DCC8] bg-white p-4 text-sm text-[#2A1F1B] print:hidden">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#8B6B3E]">Earlier versions</p>
+            <ul className="mt-2 space-y-1">
+              {p.history.map((h) => (
+                <li key={h.number} className="flex flex-wrap justify-between gap-x-3">
+                  <span>{h.number} · version {h.version}{h.issuedOn ? ` · sent ${formatDate(h.issuedOn)}` : ''}</span>
+                  <span className="text-[#6B5B4D]">₹{h.total.toLocaleString('en-IN')} · replaced by a newer version</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {/* One link per couple (22 Nov 2026): once the booking became a wedding, everything continues in My Wedding. */}
         {p.myWedding && (
           <section aria-label="My Wedding" className="rounded-2xl border border-[#C5A46D]/50 bg-gradient-to-br from-[#2A0614] to-[#4A0B25] p-5 text-white print:hidden sm:p-6">
