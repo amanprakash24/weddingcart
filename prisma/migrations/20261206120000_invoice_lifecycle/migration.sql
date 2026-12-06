@@ -38,10 +38,10 @@ CREATE TYPE "ChangeRequestDecision" AS ENUM ('APPROVED', 'REJECTED');
 CREATE TYPE "ChangeRequestChannel" AS ENUM ('IN_APP', 'PHONE', 'WHATSAPP', 'IN_PERSON', 'EMAIL');
 
 -- AlterEnum
-ALTER TYPE "ApprovalSubjectType" ADD VALUE 'CHANGE_REQUEST';
+ALTER TYPE "ApprovalSubjectType" ADD VALUE IF NOT EXISTS 'CHANGE_REQUEST';
 
 -- AlterEnum
-ALTER TYPE "InvoiceKind" ADD VALUE 'ADDITIONAL';
+ALTER TYPE "InvoiceKind" ADD VALUE IF NOT EXISTS 'ADDITIONAL';
 
 -- DropForeignKey
 ALTER TABLE "credit_notes" DROP CONSTRAINT "credit_notes_invoiceId_fkey";
