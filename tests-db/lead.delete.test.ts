@@ -151,14 +151,31 @@ dbDescribe('Archive lead (real database)', () => {
     });
   });
 
-  test('the older delete endpoints never remove a lead with a quotation, and the database refuses it too', async () => {
+  test('no code path deletes a lead: the services have no delete, the older lists hide archived leads, the database refuses one with a quotation', async () => {
     await asPlatform(async () => {
-      const c = await fx.consultation({ name: `DBTEST old delete ${fx.runId}` });
-      const quote = await fx.sentQuote(c.id);
+      const [vendor] = await fx.vendors(1);
+      const { leadService } = await import('@/services/lead.service');
+      const { enquiryService } = await import('@/services/enquiry.service');
       const { consultationService } = await import('@/services/consultation.service');
-      expect(await outcome(consultationService.delete(c.id))).not.toBeNull();
-      expect(await outcome(app.prisma.consultation.delete({ where: { id: c.id } }))).not.toBeNull(); // quotations → lead is RESTRICT
-      expect(await app.prisma.consultation.count({ where: { id: c.id } })).toBe(1);
+      for (const svc of [leadService, enquiryService, consultationService]) expect('delete' in svc).toBe(false);
+
+      // The older admin screen's lists leave archived leads out, like the CRM.
+      const lead = await app.prisma.lead.create({ data: { phone: '9000000004', source: 'dbtest' } });
+      const enquiry = await app.prisma.enquiry.create({ data: enquiryData(vendor, 'DBTEST old list', '9000000005') });
+      const c = await fx.consultation({ name: `DBTEST old list ${fx.runId}` });
+      made.leads.push(lead.id);
+      made.enquiries.push(enquiry.id);
+      for (const [type, id] of [['LEAD', lead.id], ['ENQUIRY', enquiry.id], ['CONSULTATION', c.id]] as const) await svc.remove(founderId, type, id);
+      expect((await leadService.list()).data.some((r) => r.id === lead.id)).toBe(false);
+      expect((await enquiryService.list({})).data.some((r) => r.id === enquiry.id)).toBe(false);
+      expect((await consultationService.list({})).data.some((r) => r.id === c.id)).toBe(false);
+      expect(await app.prisma.lead.count({ where: { id: lead.id } })).toBe(1); // archived, still there
+
+      // The final safeguard: the database refuses to delete a lead that has a quotation (quotations → lead is RESTRICT).
+      const quoted = await fx.consultation({ name: `DBTEST quoted ${fx.runId}` });
+      const quote = await fx.sentQuote(quoted.id);
+      expect(await outcome(app.prisma.consultation.delete({ where: { id: quoted.id } }))).not.toBeNull();
+      expect(await app.prisma.consultation.count({ where: { id: quoted.id } })).toBe(1);
       expect(await app.prisma.quotation.count({ where: { id: quote.id } })).toBe(1);
     });
   });
