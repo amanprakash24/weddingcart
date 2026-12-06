@@ -21,6 +21,7 @@ function filtersFromParams(params: URLSearchParams): LeadFiltersState {
     city: params.get('city') ?? '',
     assignedToId: params.get('assignedToId') ?? '',
     sourceType: (params.get('sourceType') as SourceType | '') ?? '',
+    archived: params.get('archived') === '1',
   };
 }
 
@@ -49,6 +50,7 @@ export default function CrmDashboardClient() {
     if (filters.city) params.set('city', filters.city);
     if (filters.assignedToId) params.set('assignedToId', filters.assignedToId);
     if (filters.sourceType) params.set('sourceType', filters.sourceType);
+    if (filters.archived) params.set('archived', '1');
     if (page > 1) params.set('page', String(page));
     const qs = params.toString();
     router.replace(qs ? `/admin/crm?${qs}` : '/admin/crm', { scroll: false });
@@ -78,6 +80,7 @@ export default function CrmDashboardClient() {
     if (filters.city) params.set('city', filters.city);
     if (filters.assignedToId) params.set('assignedToId', filters.assignedToId);
     if (filters.sourceType) params.set('sourceType', filters.sourceType);
+    if (filters.archived) params.set('archived', '1');
 
     fetch(`/api/crm/leads?${params}`)
       .then((r) => r.json())
@@ -117,13 +120,13 @@ export default function CrmDashboardClient() {
         <LeadFilters filters={filters} onChange={handleFiltersChange} salesReps={salesReps} />
       </div>
 
-      {deleted && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{deleted} was deleted.</p>}
+      {deleted && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{deleted} was archived. Its quotations, history and shared links are kept; find it under Archived.</p>}
 
       <LeadTable
         items={items}
         loading={tableLoading}
         onDeleted={
-          isFounder
+          isFounder && !filters.archived
             ? (name) => {
                 setDeleted(name);
                 fetchLeads();
