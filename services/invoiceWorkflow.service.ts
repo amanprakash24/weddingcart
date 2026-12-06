@@ -4,7 +4,8 @@ import { ActivityType } from '@/generated/prisma/enums';
 import { prisma } from '@/lib/prisma';
 import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
 import { balanceOf, checkBalanceInvoice, checkCreditNote, checkManualPayment, checkVoid, deriveInvoiceStatus, planBalanceInvoice, type ManualPaymentMethod } from '@/lib/invoice/lifecycle';
-import { generateCreditNoteNumber } from '@/services/documentNumber.service';
+import { generateCancellationNumber, generateCreditNoteNumber } from '@/services/documentNumber.service';
+import { CANCELLATION_SELECT, isCancelled } from '@/lib/invoice/cancellation';
 import { activityLogRepository } from '@/repositories/activityLog.repository';
 import { invoiceRepository } from '@/repositories/invoice.repository';
 import { generateInvoiceNumber } from '@/services/documentNumber.service';
@@ -15,7 +16,7 @@ const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 const METHOD_LABEL: Record<ManualPaymentMethod, string> = { CASH: 'cash', UPI: 'UPI', BANK_TRANSFER: 'bank transfer', CHEQUE: 'cheque' };
 
 async function loadWeddingInvoice(tx: Tx, weddingId: string, invoiceId: string) {
-  const invoice = await tx.invoice.findUnique({ where: { id: invoiceId }, include: { payments: true } });
+  const invoice = await tx.invoice.findUnique({ where: { id: invoiceId }, include: { payments: true, cancellation: CANCELLATION_SELECT } });
   if (!invoice || invoice.weddingId !== weddingId) throw new NotFoundError('Invoice', invoiceId);
   return invoice;
 }
@@ -51,10 +52,10 @@ export async function findAgreementForWedding(tx: Tx, wedding: Wedding) {
 // still in flight overwrote a payment recorded a moment earlier, leaving a part-paid invoice showing "Sent".
 export async function settleInvoiceStatus(tx: Tx, invoiceId: string, opts: { issue?: boolean } = {}) {
   await tx.$queryRaw`SELECT "id" FROM "invoices" WHERE "id" = ${invoiceId} FOR UPDATE`;
-  const invoice = await tx.invoice.findUnique({ where: { id: invoiceId }, include: { payments: true } });
+  const invoice = await tx.invoice.findUnique({ where: { id: invoiceId }, include: { payments: true, cancellation: CANCELLATION_SELECT } });
   if (!invoice) throw new NotFoundError('Invoice', invoiceId);
   const paid = paidOf(invoice);
-  if (invoice.voidedAt) return { status: invoice.status, paid, balance: 0, invoice }; // a cancelled invoice is frozen
+  if (isCancelled(invoice)) return { status: invoice.status, paid, balance: 0, invoice }; // a cancelled invoice is frozen
   const status = deriveInvoiceStatus({ current: invoice.status, total: invoice.total, paid, credited: invoice.creditedAmount, issued: Boolean(opts.issue) || invoice.issuedAt !== null });
   const issuedAt = invoice.issuedAt ?? (status !== 'DRAFT' ? new Date() : null);
   if (status !== invoice.status || issuedAt?.getTime() !== invoice.issuedAt?.getTime()) {
@@ -165,7 +166,7 @@ export const invoiceWorkflowService = {
         throw new ConflictError('This invoice belongs to the booking agreement — record the payment against the agreement');
       }
       const paid = paidOf(invoice);
-      const blocked = checkManualPayment({ amount: input.amount, total: invoice.total, paid, method: input.method, credited: invoice.creditedAmount, voided: invoice.voidedAt !== null });
+      const blocked = checkManualPayment({ amount: input.amount, total: invoice.total, paid, method: input.method, credited: invoice.creditedAmount, voided: isCancelled(invoice) });
       if (blocked) throw new ValidationError(blocked);
 
       const payment = await tx.payment.create({
@@ -193,7 +194,7 @@ export const invoiceWorkflowService = {
       await tx.$queryRaw`SELECT "id" FROM "invoices" WHERE "id" = ${invoiceId} FOR UPDATE`;
       const invoice = await loadWeddingInvoice(tx, weddingId, invoiceId);
       const paid = paidOf(invoice);
-      const c = checkCreditNote(input, { total: invoice.total, credited: invoice.creditedAmount, gstAmount: invoice.gstAmount, voided: invoice.voidedAt !== null, issued: invoice.status !== 'DRAFT' || invoice.issuedAt !== null, hasWedding: invoice.weddingId !== null });
+      const c = checkCreditNote(input, { total: invoice.total, credited: invoice.creditedAmount, gstAmount: invoice.gstAmount, voided: isCancelled(invoice), issued: invoice.status !== 'DRAFT' || invoice.issuedAt !== null, hasWedding: invoice.weddingId !== null });
       if (!c.ok) throw new ValidationError(c.error);
       await auditAs(tx, actorId, c.value.reason);
       const creditNote = await tx.creditNote.create({ data: { number: await generateCreditNoteNumber(tx), invoice: { connect: { id: invoiceId } }, amount: c.value.amount, gstAmount: c.value.gstAmount, reason: c.value.reason, issuedById: actorId } });
@@ -213,27 +214,30 @@ export const invoiceWorkflowService = {
     });
   },
 
-  // Money design v1, PR 7 — cancel (void) an invoice the couple never paid. It stays on record, frozen, and counts for nothing; its open
-  // payment links are closed. The agreement's advance and balance invoices are corrected with a credit note instead.
+  // Money design v1, PR 7 — cancel an invoice the couple never paid. It stays on record, unchanged, and counts for nothing; the
+  // cancellation is a separate CXL- document (PR #288); its open payment links are closed. The agreement's advance and balance invoices are corrected with a credit note instead.
   async voidInvoice(weddingId: string, invoiceId: string, input: { reason: unknown }, actorId: string | null) {
     return prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "invoices" WHERE "id" = ${invoiceId} FOR UPDATE`;
       const invoice = await loadWeddingInvoice(tx, weddingId, invoiceId);
-      const c = checkVoid(input, { kind: invoice.kind, paid: paidOf(invoice) + (invoice.weddingId ? 0 : invoice.amountPaid), credited: invoice.creditedAmount, voided: invoice.voidedAt !== null, hasWedding: invoice.weddingId !== null });
+      const c = checkVoid(input, { kind: invoice.kind, paid: paidOf(invoice) + (invoice.weddingId ? 0 : invoice.amountPaid), credited: invoice.creditedAmount, voided: isCancelled(invoice), hasWedding: invoice.weddingId !== null });
       if (!c.ok) throw new ValidationError(c.error);
       await auditAs(tx, actorId, `invoice cancelled: ${c.value.reason}`);
       await tx.paymentLink.updateMany({ where: { invoiceId, status: 'CREATED' }, data: { status: 'CANCELLED' } });
-      const updated = await tx.invoice.update({ where: { id: invoiceId }, data: { voidedAt: new Date(), voidedById: actorId, voidReason: c.value.reason } });
+      // The invoice row is never written: the cancellation is its own document (PR #288). The database checks the rules again.
+      const cancellation = await tx.invoiceCancellation.create({
+        data: { number: await generateCancellationNumber(tx), invoice: { connect: { id: invoiceId } }, reason: c.value.reason, cancelledById: actorId },
+      });
       await activityLogRepository.create(
         {
           type: ActivityType.STATUS_CHANGED,
-          summary: `Invoice ${invoice.invoiceNumber} (${rupees(invoice.total)}) cancelled: ${c.value.reason}`,
+          summary: `Invoice ${invoice.invoiceNumber} (${rupees(invoice.total)}) cancelled by ${cancellation.number}: ${c.value.reason}`,
           wedding: { connect: { id: weddingId } },
           performedBy: actorId ? { connect: { id: actorId } } : undefined,
         },
         tx
       );
-      return { invoice: updated };
+      return { invoice, cancellation };
     });
   },
 };

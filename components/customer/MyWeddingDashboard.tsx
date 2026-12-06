@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import PaymentReceipt from '@/components/proposal/PaymentReceipt';
 import ClientDocumentPrint, { type PrintableDocument } from '@/components/customer/ClientDocumentPrint';
 import MyWeddingPayments from '@/components/customer/MyWeddingPayments';
@@ -49,7 +50,7 @@ function receiptsUpTo(receipts: CustomerReceipt[], upTo: CustomerReceipt): Custo
   return i === -1 ? [upTo] : receipts.slice(0, i + 1);
 }
 
-const INVOICE_SUBJECT = { ADVANCE: 'Booking amount', BALANCE: 'Balance', OTHER: 'Wedding services' } as const;
+const INVOICE_SUBJECT = { ADVANCE: 'Booking amount', BALANCE: 'Balance', OTHER: 'Wedding services', ADDITIONAL: 'Extra you approved' } as const;
 
 function Approvals({ approvals, onDecision }: { approvals: ClientPortalEvent['approvals']; onDecision: (id: string, decision: 'APPROVED' | 'CHANGES_REQUESTED', comment?: string) => Promise<void> }) {
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -78,17 +79,105 @@ function Approvals({ approvals, onDecision }: { approvals: ClientPortalEvent['ap
             {[a.functionName, a.amount !== null ? inr(a.amount) : null, a.deadline ? `by ${dayWords(a.deadline)}` : null].filter(Boolean).join(' · ')}
           </p>
           <label className="mt-3 block text-xs font-semibold text-[var(--color-text-secondary)]">
-            Note (needed if you want changes)
+            {a.type === 'CHANGE_REQUEST' ? 'Note (needed if you do not approve)' : 'Note (needed if you want changes)'}
             <textarea value={notes[a.id] ?? ''} onChange={(e) => setNotes({ ...notes, [a.id]: e.target.value })} rows={2} className="mt-1 w-full rounded-xl border border-[var(--color-border-default)] bg-white px-3 py-2 text-sm font-normal" />
           </label>
+          {a.type === 'CHANGE_REQUEST' && (
+            <p className="mt-2 text-xs text-[var(--color-text-secondary)]">An extra or change after booking. Approving adds it as a separate invoice for {a.amount !== null ? inr(a.amount) : 'this amount'}; your booking and what you have paid stay as they are.</p>
+          )}
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" disabled={saving === a.id} onClick={() => decide(a.id, 'APPROVED')} className="min-h-11 rounded-xl bg-[var(--primary)] px-4 text-sm font-bold text-white disabled:opacity-50">Approve</button>
-            <button type="button" disabled={saving === a.id || !notes[a.id]?.trim()} onClick={() => decide(a.id, 'CHANGES_REQUESTED')} className="os-glass-btn min-h-11 rounded-xl border border-[var(--color-border-default)] bg-white/70 px-4 text-sm font-semibold text-[var(--color-text-primary)] disabled:opacity-40">Ask for changes</button>
+            <button type="button" disabled={saving === a.id || !notes[a.id]?.trim()} onClick={() => decide(a.id, 'CHANGES_REQUESTED')} className="os-glass-btn min-h-11 rounded-xl border border-[var(--color-border-default)] bg-white/70 px-4 text-sm font-semibold text-[var(--color-text-primary)] disabled:opacity-40">{a.type === 'CHANGE_REQUEST' ? 'Do not approve' : 'Ask for changes'}</button>
           </div>
         </li>
       ))}
       {error && <li role="alert" className="text-sm text-[#B42318]">{error}</li>}
     </ul>
+  );
+}
+
+// The couple's own extras and changes after booking (PR #288): what they or their expert asked for, and where each one stands.
+type CoupleChange = { id: string; number: string; title: string; status: 'REQUESTED' | 'AWAITING_APPROVALS' | 'INVOICED' | 'REJECTED' | 'WITHDRAWN'; total: number | null; invoiceNumber: string | null; invoiceCancelled: boolean; waitingForYou: boolean; closedReason: string | null };
+const CHANGE_STATUS: Record<CoupleChange['status'], string> = {
+  REQUESTED: 'With your expert to price',
+  AWAITING_APPROVALS: 'Being confirmed — it comes to you to approve',
+  INVOICED: 'Approved',
+  REJECTED: 'Not going ahead — nothing billed',
+  WITHDRAWN: 'Withdrawn — nothing billed',
+};
+function MyExtras({ weddingId }: { weddingId: string }) {
+  const [rows, setRows] = useState<CoupleChange[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    const t = setTimeout(async () => {
+      const res = await fetch(`/api/customer/weddings/${weddingId}/change-requests`).catch(() => null);
+      const body = await res?.json().catch(() => null);
+      if (live) setRows(res?.ok && body?.success ? (body.data as CoupleChange[]) : []);
+    }, 0);
+    return () => { live = false; clearTimeout(t); };
+  }, [weddingId]);
+  if (!rows || rows.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1.5 border-t border-[var(--color-border-default)] pt-3">
+      <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-secondary)]">Your extras &amp; changes</h3>
+      <ul className="flex flex-col gap-1.5">
+        {rows.map((r) => (
+          <li key={r.id} className="text-sm leading-snug">
+            <span className="font-semibold">{r.title}</span>
+            {r.total !== null && <span className="tabular-nums"> · {inr(r.total)}</span>}
+            <span className="block text-xs text-[var(--color-text-secondary)]">
+              {r.number} · {r.waitingForYou ? 'Waiting for you to approve (above)' : r.status === 'INVOICED' ? (r.invoiceCancelled ? 'Approved, then its invoice was cancelled — nothing to pay for it' : `Approved · invoice ${r.invoiceNumber}`) : CHANGE_STATUS[r.status]}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// "Add something or change something" after booking (PR #288). No price from the couple: their expert prices it, everyone it affects
+// confirms, and it comes back under "Waiting for you" to approve before anything is billed.
+function ExtraRequest({ weddingId }: { weddingId: string }) {
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [details, setDetails] = useState('');
+  const [state, setState] = useState<'idle' | 'saving' | 'sent'>('idle');
+  const [error, setError] = useState<string | null>(null);
+  if (state === 'sent') return <p role="status" className="text-sm text-[var(--color-text-secondary)]">Sent. Your expert will price it and ask you to approve it here before anything is billed.</p>;
+  if (!open) {
+    return <button type="button" onClick={() => setOpen(true)} className="mt-auto inline-flex min-h-11 items-center self-start text-sm font-bold text-[var(--color-primary-text)]">Add or change something →</button>;
+  }
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setState('saving');
+        setError(null);
+        const res = await fetch(`/api/customer/weddings/${weddingId}/change-requests`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, description: details }) }).catch(() => null);
+        const body = await res?.json().catch(() => null);
+        if (!res?.ok || !body?.success) {
+          setError(body?.error || 'Could not send. Please try again.');
+          setState('idle');
+          return;
+        }
+        setState('sent');
+      }}
+    >
+      <label className="text-xs font-semibold text-[var(--color-text-secondary)]">
+        What would you like to add or change?
+        <input required minLength={3} maxLength={140} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. 50 more guests at the reception" className="mt-1 min-h-11 w-full rounded-xl border border-[var(--color-border-default)] bg-white px-3 text-sm font-normal" />
+      </label>
+      <label className="text-xs font-semibold text-[var(--color-text-secondary)]">
+        Anything else (optional)
+        <textarea value={details} maxLength={2000} onChange={(e) => setDetails(e.target.value)} rows={2} className="mt-1 w-full rounded-xl border border-[var(--color-border-default)] bg-white px-3 py-2 text-sm font-normal" />
+      </label>
+      {error && <p role="alert" className="text-sm text-[#B42318]">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={state === 'saving'} className="min-h-11 rounded-xl bg-[var(--primary)] px-4 text-sm font-bold text-white disabled:opacity-50">{state === 'saving' ? 'Sending…' : 'Send to my expert'}</button>
+        <button type="button" onClick={() => setOpen(false)} className="min-h-11 px-3 text-sm text-[var(--color-text-secondary)]">Cancel</button>
+      </div>
+    </form>
   );
 }
 
@@ -129,6 +218,8 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
   }, [printing]);
   const [selectedId, setSelectedId] = useState(events[0]?.id ?? '');
   const [approvals, setApprovals] = useState<Record<string, ClientPortalEvent['approvals']>>(() => Object.fromEntries(events.map((e) => [e.id, e.approvals])));
+  const router = useRouter();
+  const [changesSeen, setChangesSeen] = useState(0); // bumped when the couple decide an extra, so "Your extras & changes" re-reads
   const event = events.find((e) => e.id === selectedId) ?? events[0];
 
   const header = (
@@ -174,6 +265,11 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
     const body = await res.json().catch(() => null);
     if (!res.ok || !body?.success) throw new Error(body?.error || 'Could not save. Please try again.');
     setApprovals((cur) => ({ ...cur, [event.id]: (cur[event.id] ?? []).map((a) => (a.id === approvalId ? { ...a, status: decision, clientComment: comment ?? null } : a)) }));
+    if ((approvals[event.id] ?? []).some((a) => a.id === approvalId && a.type === 'CHANGE_REQUEST')) {
+      // an approved extra is a new invoice: show it (and the extra's new status) now, not on the next visit
+      setChangesSeen((n) => n + 1);
+      router.refresh();
+    }
   };
 
   const names = event.couple && (event.couple.brideName || event.couple.groomName) ? [event.couple.brideName, event.couple.groomName].filter(Boolean).join(' & ') : event.clientName;
@@ -297,6 +393,8 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
             {access.canMoney && <section aria-labelledby="c-wait" className={`${card} flex flex-col gap-3`}>
               <h2 id="c-wait" className="flex items-center gap-2 text-[17px] font-bold"><CheckCircle2 className="h-5 w-5 text-[var(--color-primary-text)]" aria-hidden />Waiting for you</h2>
               <Approvals approvals={approvals[event.id] ?? []} onDecision={decide} />
+              <MyExtras key={changesSeen} weddingId={event.id} />
+              <ExtraRequest weddingId={event.id} />
             </section>}
           </div>
 

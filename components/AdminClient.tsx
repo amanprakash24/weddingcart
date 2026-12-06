@@ -7,8 +7,8 @@ import VendorLoginCode from '@/components/admin/VendorLoginCode';
 import ProfileMediaReview from '@/components/admin/ProfileMediaReview';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { SS_PLANNING } from '@/lib/planning/ssPlanning';
-import { adminSend, failureMessage } from '@/lib/adminSend';
-import { Briefcase, MessageSquare, Phone, Plus, Trash2, Edit, RefreshCw, CheckCircle, Star, ChevronRight, Database, Tag, BookOpen, Upload, X, Eye, Search, Sparkles, Users, AtSign, Globe, Link2, Receipt, Printer, Mail, TrendingUp, AlertTriangle, Send } from 'lucide-react';
+import { adminSend } from '@/lib/adminSend';
+import { Briefcase, MessageSquare, Phone, Plus, Trash2, Edit, RefreshCw, CheckCircle, Star, ChevronRight, Database, Tag, BookOpen, Upload, X, Eye, Search, Sparkles, Users, AtSign, Globe, Link2, Receipt, Printer, Mail, TrendingUp, AlertTriangle, Send, Lock } from 'lucide-react';
 
 // ── Cloudinary image uploader ─────────────────────────────────────────────────
 function ImageUploadField({
@@ -123,22 +123,6 @@ export function dashboardStatValue(statsState: StatsState, field: keyof Stats): 
   const value = statsState.status === 'success' ? statsState.data[field] : statsState.lastGood ? statsState.lastGood[field] : null;
   return value === null ? { kind: 'unavailable' } : { kind: 'value', value };
 }
-interface InvoiceItemForm {
-  description: string;
-  customDescription: string;
-  vendorName: string;
-  amount: string;
-  quantity: string;
-  isFood: boolean;
-  foodType: 'veg' | 'non-veg' | 'both';
-  vegGuests: string;
-  vegPrice: string;
-  nonVegGuests: string;
-  nonVegPrice: string;
-}
-const SERVICE_OPTIONS = ['Venue', 'Food / Catering', 'Photography', 'Videography', 'Decoration', 'Mehendi', 'Makeup', 'Band / Music', 'DJ', 'Transport', 'Invitation Cards', 'Pandit Ji', 'Custom'];
-const EMPTY_INVOICE_ITEM: InvoiceItemForm = { description: '', customDescription: '', vendorName: '', amount: '', quantity: '1', isFood: false, foodType: 'veg', vegGuests: '', vegPrice: '', nonVegGuests: '', nonVegPrice: '' };
-const EMPTY_INVOICE_FORM = { clientName: '', clientPhone: '', clientEmail: '', clientCity: '', eventDate: '', eventType: '', notes: '', gstEnabled: true, discountEnabled: false, discount: '', amountPaid: '' };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyRecord = Record<string, any>;
 
@@ -407,7 +391,7 @@ export default function AdminClient() {
   const [enquiryFilter, setEnquiryFilter] = useState<'all' | 'new' | 'contacted' | 'closed'>('all');
   const [consultationFilter, setConsultationFilter] = useState<'all' | 'new' | 'contacted' | 'closed'>('all');
   const [bookingFilter, setBookingFilter] = useState<'all' | 'new' | 'contacted' | 'confirmed' | 'closed'>('all');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true); // fetchAll runs on mount
   const [seeding, setSeeding] = useState(false);
   const [seedMsg, setSeedMsg] = useState('');
   const [role, setRole] = useState<'admin' | 'super_admin' | null>(null);
@@ -415,11 +399,8 @@ export default function AdminClient() {
 
   // Invoice state
   const [invoices, setInvoices] = useState<AnyRecord[]>([]);
-  const [showInvoiceForm, setShowInvoiceForm] = useState(false);
-  const [editingInvoice, setEditingInvoice] = useState<AnyRecord | null>(null);
+  // Recording money received on an issued (locked) invoice — the only thing that may still change on it.
   const [previewInvoice, setPreviewInvoice] = useState<AnyRecord | null>(null);
-  const [invoiceForm, setInvoiceForm] = useState(EMPTY_INVOICE_FORM);
-  const [invoiceItems, setInvoiceItems] = useState<InvoiceItemForm[]>([{ ...EMPTY_INVOICE_ITEM }]);
 
   // "Create Booking" (from an Enquiry) state — reuses the existing public
   // POST /api/bookings, bookingCreateSchema, and bookingService.create()
@@ -822,26 +803,6 @@ export default function AdminClient() {
     fetchAll();
   };
 
-  // Invoice computations (computed from state, used in invoice form JSX)
-  const calcItemAmount = (item: InvoiceItemForm): number => {
-    if (item.isFood) {
-      const vg = parseInt(item.vegGuests) || 0;
-      const vp = parseFloat(item.vegPrice) || 0;
-      const ng = parseInt(item.nonVegGuests) || 0;
-      const np = parseFloat(item.nonVegPrice) || 0;
-      if (item.foodType === 'veg') return vg * vp;
-      if (item.foodType === 'non-veg') return ng * np;
-      return vg * vp + ng * np;
-    }
-    return (parseFloat(item.amount) || 0) * (parseInt(item.quantity) || 1);
-  };
-  const invoiceSubtotal = invoiceItems.reduce((sum, item) => sum + calcItemAmount(item), 0);
-  const invoiceDiscountAmt = invoiceForm.discountEnabled ? (parseFloat(invoiceForm.discount) || 0) : 0;
-  const invoiceGstAmt = invoiceForm.gstEnabled ? Math.round((invoiceSubtotal - invoiceDiscountAmt) * 0.18) : 0;
-  const invoiceTotal = invoiceSubtotal - invoiceDiscountAmt + invoiceGstAmt;
-  const invoiceAmountPaid = parseFloat(invoiceForm.amountPaid) || 0;
-  const invoiceBalanceDue = invoiceTotal - invoiceAmountPaid;
-
   // Preview invoice computed strings (safe — only used when previewInvoice is non-null)
   const prevInv = previewInvoice;
   const prevDocLabel = Number(prevInv?.amountPaid) > 0 ? 'INVOICE' : 'QUOTATION';
@@ -933,60 +894,6 @@ export default function AdminClient() {
 
     window.addEventListener('afterprint', restore);
     window.print();
-  };
-
-  const handleInvoiceSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const items = invoiceItems
-      .filter((i) => {
-        const desc = i.description === 'Custom' ? i.customDescription : i.description;
-        if (i.isFood) return desc && calcItemAmount(i) > 0;
-        return desc && i.amount;
-      })
-      .map((i) => {
-        const desc = i.description === 'Custom' ? i.customDescription : i.description;
-        if (i.isFood) {
-          const parts: string[] = [];
-          if (i.foodType === 'veg' || i.foodType === 'both') parts.push(`${i.vegGuests} Veg × ₹${i.vegPrice}/plate`);
-          if (i.foodType === 'non-veg' || i.foodType === 'both') parts.push(`${i.nonVegGuests} Non-Veg × ₹${i.nonVegPrice}/plate`);
-          return { description: `${desc}${parts.length ? ' (' + parts.join(' + ') + ')' : ''}`, vendorName: i.vendorName || undefined, amount: calcItemAmount(i), quantity: 1 };
-        }
-        return { description: desc, vendorName: i.vendorName || undefined, amount: parseFloat(i.amount), quantity: parseInt(i.quantity) || 1 };
-      });
-    const payload = { ...invoiceForm, items, subtotal: invoiceSubtotal, discount: invoiceDiscountAmt, gstAmount: invoiceGstAmt, total: invoiceTotal, amountPaid: invoiceAmountPaid };
-    if (editingInvoice) {
-      if (!(await send(`/api/invoices/${editingInvoice._id}`, 'PUT', payload))) return;
-    } else {
-      setActionError('');
-      let res: Response;
-      let data: AnyRecord | null;
-      try {
-        res = await fetch('/api/invoices', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-        data = await res.json().catch(() => null);
-      } catch {
-        setActionError(failureMessage(0, null));
-        return;
-      }
-      // This customer already has a wedding: its invoices are managed inside the wedding (Money), not here. Creating a separate
-      // standalone invoice is still possible, but only on purpose.
-      if (res.status === 409 && data?.code === 'HAS_WEDDING') {
-        if (!window.confirm(`${data?.error}
-
-Create a separate standalone invoice anyway?`)) return;
-        const retry = await send('/api/invoices', 'POST', { ...payload, confirmStandalone: true });
-        if (!retry) return;
-        data = retry.data as AnyRecord;
-      } else if (!res.ok || !data?.success) {
-        setActionError(failureMessage(res.status, data));
-        return;
-      }
-      if (data?.success) setPreviewInvoice(data.data);
-    }
-    setShowInvoiceForm(false);
-    setEditingInvoice(null);
-    setInvoiceForm(EMPTY_INVOICE_FORM);
-    setInvoiceItems([{ ...EMPTY_INVOICE_ITEM }]);
-    fetchAll();
   };
 
   // Opens the "Create Booking" form from an Enquiry card, pre-filled from
@@ -2248,10 +2155,7 @@ Create a separate standalone invoice anyway?`)) return;
                               className="flex items-center gap-1 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg hover:bg-blue-100 transition-colors">
                               📞 Call
                             </a>
-                            <button onClick={() => { setInvoiceForm({ ...EMPTY_INVOICE_FORM, clientName: e.name, clientPhone: e.phone, clientEmail: e.email || '', clientCity: e.city || '', eventDate: e.eventDate || '', eventType: e.eventType || '' }); setInvoiceItems([{ ...EMPTY_INVOICE_ITEM }]); setEditingInvoice(null); setShowInvoiceForm(true); setTab('invoices'); }}
-                              className="flex items-center gap-1 text-xs font-semibold text-orange-700 bg-orange-50 border border-orange-200 px-2.5 py-1 rounded-lg hover:bg-orange-100 transition-colors">
-                              <Receipt className="w-3 h-3" /> Create Invoice
-                            </button>
+
                             {vendorData?.slug && (
                               <button onClick={() => openBookingCreateForm(e, vendorData)}
                                 className="flex items-center gap-1 text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-1 rounded-lg hover:bg-teal-100 transition-colors">
@@ -2896,351 +2800,57 @@ Create a separate standalone invoice anyway?`)) return;
             </div>
           )}
 
-          {/* INVOICES */}
+          {/* INVOICES — read-only since PR #288 (6 Dec 2026) */}
           {tab === 'invoices' && (
             <div>
-              <div className="flex items-center justify-between mb-5">
-                <p className="text-gray-500 text-sm">{invoices.length} invoice{invoices.length !== 1 ? 's' : ''} total</p>
-                <button
-                  onClick={() => { setEditingInvoice(null); setInvoiceForm(EMPTY_INVOICE_FORM); setInvoiceItems([{ ...EMPTY_INVOICE_ITEM }]); setShowInvoiceForm(true); }}
-                  className="flex items-center gap-2 bg-gradient-to-r from-amber-500 to-rose-500 text-white px-4 py-2 rounded-xl text-sm font-semibold hover:opacity-90 transition-all"
-                >
-                  <Plus className="w-4 h-4" /> New Invoice
-                </button>
+              <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                <p className="font-semibold flex items-center gap-1.5"><Lock className="w-4 h-4" /> Read-only list{loading && invoices.length === 0 ? '' : ` · ${invoices.length} invoice${invoices.length !== 1 ? 's' : ''} not on a wedding`}</p>
+                <p className="mt-1 text-amber-800">Invoices are no longer typed here. A booking&rsquo;s advance and balance come from its accepted quotation (lead page, then the wedding under Money); extras and changes are billed from the wedding under Money &rarr; Extras &amp; changes once everyone has approved. Nothing here can be edited or deleted.</p>
               </div>
 
-              {/* Invoice form */}
-              {showInvoiceForm && (
-                  <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 mb-5 animate-fade-in">
-                    <h3 className="font-bold text-gray-900 mb-5 text-lg flex items-center gap-2">
-                      <Receipt className="w-5 h-5 text-amber-500" />
-                      {editingInvoice ? 'Edit Invoice' : 'Create Invoice'}
-                    </h3>
-                    <form onSubmit={handleInvoiceSubmit} className="space-y-5">
-                      {/* Client details */}
-                      <div>
-                        <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">Client Details</p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div>
-                            <label className="block text-xs font-semibold text-gray-500 mb-1">Client Name *</label>
-                            <input required value={invoiceForm.clientName} onChange={e => setInvoiceForm({ ...invoiceForm, clientName: e.target.value })} className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm" placeholder="Rahul Sharma" />
-                          </div>
-                          <div>
-                            <label className="block text-xs font-semibold text-gray-500 mb-1">Phone *</label>
-                            <input required type="tel" value={invoiceForm.clientPhone} onChange={e => setInvoiceForm({ ...invoiceForm, clientPhone: e.target.value })} className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm" placeholder="+91 98765 43210" />
-                          </div>
-                          <div>
-                            <label className="block text-xs font-semibold text-gray-500 mb-1">Email <span className="text-gray-400 font-normal">(optional)</span></label>
-                            <input type="email" value={invoiceForm.clientEmail} onChange={e => setInvoiceForm({ ...invoiceForm, clientEmail: e.target.value })} className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm" placeholder="rahul@example.com" />
-                          </div>
-                          <div>
-                            <label className="block text-xs font-semibold text-gray-500 mb-1">City <span className="text-gray-400 font-normal">(optional)</span></label>
-                            <input value={invoiceForm.clientCity} onChange={e => setInvoiceForm({ ...invoiceForm, clientCity: e.target.value })} className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm" placeholder="Patna" />
-                          </div>
-                          <div>
-                            <label className="block text-xs font-semibold text-gray-500 mb-1">Event Date <span className="text-gray-400 font-normal">(optional)</span></label>
-                            <input type="date" value={invoiceForm.eventDate} onChange={e => setInvoiceForm({ ...invoiceForm, eventDate: e.target.value })} className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm" />
-                          </div>
-                          <div>
-                            <label className="block text-xs font-semibold text-gray-500 mb-1">Event Type <span className="text-gray-400 font-normal">(optional)</span></label>
-                            <input value={invoiceForm.eventType} onChange={e => setInvoiceForm({ ...invoiceForm, eventType: e.target.value })} className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm" placeholder="Wedding, Engagement, Reception..." />
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Line items */}
-                      <div>
-                        <div className="flex items-center justify-between mb-3">
-                          <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Services / Items</p>
-                          <button type="button" onClick={() => setInvoiceItems(prev => [...prev, { ...EMPTY_INVOICE_ITEM }])}
-                            className="flex items-center gap-1.5 text-xs font-semibold text-amber-600 border border-amber-300 px-3 py-1.5 rounded-lg hover:bg-amber-50 transition-all">
-                            <Plus className="w-3.5 h-3.5" /> Add Item
-                          </button>
-                        </div>
-                        <div className="space-y-3">
-                          {invoiceItems.map((item, i) => {
-                            const updateItem = (patch: Partial<InvoiceItemForm>) =>
-                              setInvoiceItems(prev => prev.map((it, idx) => idx === i ? { ...it, ...patch } : it));
-                            const foodTotal = calcItemAmount(item);
-                            return (
-                              <div key={i} className="bg-gray-50 border border-gray-200 rounded-xl p-4 space-y-3">
-                                {/* Row 1: Service dropdown + Vendor + Remove */}
-                                <div className="grid grid-cols-12 gap-2 items-start">
-                                  <div className="col-span-12 sm:col-span-5">
-                                    <label className="block text-[10px] font-semibold text-gray-400 mb-1">Service *</label>
-                                    <select
-                                      value={item.description}
-                                      onChange={e => {
-                                        const val = e.target.value;
-                                        updateItem({ description: val, isFood: val === 'Food / Catering', ...(val !== 'Food / Catering' && { foodType: 'veg', vegGuests: '', vegPrice: '', nonVegGuests: '', nonVegPrice: '' }) });
-                                      }}
-                                      className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white"
-                                    >
-                                      <option value="">Select service...</option>
-                                      {SERVICE_OPTIONS.map(opt => <option key={opt} value={opt}>{opt === 'Food / Catering' ? '🍽️ ' + opt : opt}</option>)}
-                                    </select>
-                                    {item.description === 'Custom' && (
-                                      <input
-                                        required
-                                        value={item.customDescription}
-                                        onChange={e => updateItem({ customDescription: e.target.value })}
-                                        className="mt-2 w-full border border-amber-200 rounded-lg px-3 py-2 text-sm bg-white"
-                                        placeholder="Describe the service..."
-                                      />
-                                    )}
-                                  </div>
-                                  <div className="col-span-10 sm:col-span-6">
-                                    <label className="block text-[10px] font-semibold text-gray-400 mb-1">Vendor <span className="font-normal">(optional)</span></label>
-                                    <input value={item.vendorName} onChange={e => updateItem({ vendorName: e.target.value })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white" placeholder="Vendor name" />
-                                  </div>
-                                  <div className="col-span-2 sm:col-span-1 flex items-end justify-end pb-1">
-                                    {invoiceItems.length > 1 && (
-                                      <button type="button" onClick={() => setInvoiceItems(prev => prev.filter((_, idx) => idx !== i))} className="text-rose-400 hover:text-rose-600 mt-5">
-                                        <Trash2 className="w-4 h-4" />
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
-
-                                {/* Row 2: Amount + Qty for non-food items */}
-                                {!item.isFood && item.description && (
-                                  <div className="grid grid-cols-12 gap-2 items-end">
-                                    <div className="col-span-6 sm:col-span-3">
-                                      <label className="block text-[10px] font-semibold text-gray-400 mb-1">Amount (₹) *</label>
-                                      <input required={!item.isFood} type="number" min="0" value={item.amount} onChange={e => updateItem({ amount: e.target.value })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white" placeholder="50000" />
-                                    </div>
-                                    <div className="col-span-4 sm:col-span-2">
-                                      <label className="block text-[10px] font-semibold text-gray-400 mb-1">Qty</label>
-                                      <input type="number" min="1" value={item.quantity} onChange={e => updateItem({ quantity: e.target.value })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white" />
-                                    </div>
-                                    {(parseFloat(item.amount) || 0) > 0 && (
-                                      <div className="col-span-12 sm:col-span-4 pb-2">
-                                        <p className="text-xs text-gray-500">= <span className="font-semibold text-gray-800">₹{((parseFloat(item.amount) || 0) * (parseInt(item.quantity) || 1)).toLocaleString('en-IN')}</span></p>
-                                      </div>
-                                    )}
-                                  </div>
-                                )}
-
-                                {/* Food sub-form */}
-                                {item.isFood && (
-                                  <div className="bg-green-50 border border-green-200 rounded-xl p-4 space-y-4">
-                                    {/* Food type selector */}
-                                    <div>
-                                      <p className="text-[10px] font-bold text-green-700 uppercase tracking-wider mb-2">Food Type</p>
-                                      <div className="flex gap-2">
-                                        {(['veg', 'non-veg', 'both'] as const).map(ft => (
-                                          <button
-                                            key={ft}
-                                            type="button"
-                                            onClick={() => updateItem({ foodType: ft })}
-                                            className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold border transition-all ${item.foodType === ft ? (ft === 'veg' ? 'bg-green-500 text-white border-green-500' : ft === 'non-veg' ? 'bg-rose-500 text-white border-rose-500' : 'bg-amber-500 text-white border-amber-500') : 'border-gray-200 text-gray-600 hover:border-gray-300 bg-white'}`}
-                                          >
-                                            {ft === 'veg' ? '🥗 Veg' : ft === 'non-veg' ? '🍖 Non-Veg' : '🍽️ Both'}
-                                          </button>
-                                        ))}
-                                      </div>
-                                    </div>
-
-                                    {/* Veg fields */}
-                                    {(item.foodType === 'veg' || item.foodType === 'both') && (
-                                      <div>
-                                        <p className="text-[10px] font-bold text-green-600 uppercase tracking-wider mb-2">🥗 Veg</p>
-                                        <div className="grid grid-cols-3 gap-3 items-end">
-                                          <div>
-                                            <label className="block text-[10px] font-semibold text-gray-500 mb-1">No. of Guests</label>
-                                            <input type="number" min="0" value={item.vegGuests} onChange={e => updateItem({ vegGuests: e.target.value })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white" placeholder="100" />
-                                          </div>
-                                          <div>
-                                            <label className="block text-[10px] font-semibold text-gray-500 mb-1">Per Plate (₹)</label>
-                                            <input type="number" min="0" value={item.vegPrice} onChange={e => updateItem({ vegPrice: e.target.value })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white" placeholder="500" />
-                                          </div>
-                                          <div className="pb-2">
-                                            <p className="text-xs text-gray-500">= <span className="font-semibold text-green-700">₹{((parseInt(item.vegGuests) || 0) * (parseFloat(item.vegPrice) || 0)).toLocaleString('en-IN')}</span></p>
-                                          </div>
-                                        </div>
-                                      </div>
-                                    )}
-
-                                    {/* Non-veg fields */}
-                                    {(item.foodType === 'non-veg' || item.foodType === 'both') && (
-                                      <div>
-                                        <p className="text-[10px] font-bold text-rose-600 uppercase tracking-wider mb-2">🍖 Non-Veg</p>
-                                        <div className="grid grid-cols-3 gap-3 items-end">
-                                          <div>
-                                            <label className="block text-[10px] font-semibold text-gray-500 mb-1">No. of Guests</label>
-                                            <input type="number" min="0" value={item.nonVegGuests} onChange={e => updateItem({ nonVegGuests: e.target.value })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white" placeholder="50" />
-                                          </div>
-                                          <div>
-                                            <label className="block text-[10px] font-semibold text-gray-500 mb-1">Per Plate (₹)</label>
-                                            <input type="number" min="0" value={item.nonVegPrice} onChange={e => updateItem({ nonVegPrice: e.target.value })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white" placeholder="700" />
-                                          </div>
-                                          <div className="pb-2">
-                                            <p className="text-xs text-gray-500">= <span className="font-semibold text-rose-600">₹{((parseInt(item.nonVegGuests) || 0) * (parseFloat(item.nonVegPrice) || 0)).toLocaleString('en-IN')}</span></p>
-                                          </div>
-                                        </div>
-                                      </div>
-                                    )}
-
-                                    {/* Food total */}
-                                    {foodTotal > 0 && (
-                                      <div className="flex items-center justify-between pt-2 border-t border-green-200">
-                                        <span className="text-xs font-bold text-green-800 uppercase tracking-wider">Food Total</span>
-                                        <span className="font-bold text-green-700 text-base">₹{foodTotal.toLocaleString('en-IN')}</span>
-                                      </div>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      {/* Totals preview */}
-                      <div className="bg-amber-50 border border-amber-100 rounded-xl p-4 space-y-2">
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-gray-600">Subtotal</span>
-                          <span className="font-semibold">₹{invoiceSubtotal.toLocaleString('en-IN')}</span>
-                        </div>
-                        {/* Discount row */}
-                        <div className="flex items-center justify-between gap-3">
-                          <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer shrink-0">
-                            <input type="checkbox" checked={invoiceForm.discountEnabled} onChange={e => setInvoiceForm({ ...invoiceForm, discountEnabled: e.target.checked, discount: e.target.checked ? invoiceForm.discount : '' })} className="w-4 h-4 accent-green-500" />
-                            Discount (₹)
-                          </label>
-                          {invoiceForm.discountEnabled && (
-                            <input
-                              type="number"
-                              min="0"
-                              max={invoiceSubtotal}
-                              value={invoiceForm.discount}
-                              onChange={e => setInvoiceForm({ ...invoiceForm, discount: e.target.value })}
-                              className="w-28 border border-gray-200 rounded-lg px-2 py-1 text-sm bg-white text-right"
-                              placeholder="0"
-                            />
-                          )}
-                          {invoiceDiscountAmt > 0 && (
-                            <span className="text-sm font-semibold text-green-600 ml-auto">-₹{invoiceDiscountAmt.toLocaleString('en-IN')}</span>
-                          )}
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
-                            <input type="checkbox" checked={invoiceForm.gstEnabled} onChange={e => setInvoiceForm({ ...invoiceForm, gstEnabled: e.target.checked })} className="w-4 h-4 accent-amber-500" />
-                            GST (18%)
-                          </label>
-                          <span className="text-sm font-semibold">₹{invoiceGstAmt.toLocaleString('en-IN')}</span>
-                        </div>
-                        <div className="flex items-center justify-between pt-2 border-t border-amber-200">
-                          <span className="font-bold text-gray-900">Total</span>
-                          <span className="font-bold text-amber-600 text-lg">₹{invoiceTotal.toLocaleString('en-IN')}</span>
-                        </div>
-                        {/* Amount Paid + Balance Due */}
-                        <div className="mt-3 pt-3 border-t border-dashed border-amber-300 space-y-2">
-                          <div className="flex items-center justify-between gap-3">
-                            <label className="text-sm font-semibold text-gray-700 shrink-0">Amount Paid (₹)</label>
-                            <input
-                              type="number"
-                              min="0"
-                              max={invoiceTotal}
-                              value={invoiceForm.amountPaid}
-                              onChange={e => setInvoiceForm({ ...invoiceForm, amountPaid: e.target.value })}
-                              className="w-32 border border-gray-200 rounded-lg px-2 py-1 text-sm bg-white text-right"
-                              placeholder="0"
-                            />
-                          </div>
-                          <div className="flex items-center justify-between pt-1">
-                            <span className="font-bold text-gray-900">Balance Due</span>
-                            <span className={`font-bold text-lg ${invoiceBalanceDue <= 0 ? 'text-green-600' : 'text-rose-600'}`}>
-                              ₹{Math.max(0, invoiceBalanceDue).toLocaleString('en-IN')}
-                            </span>
-                          </div>
-                          {invoiceBalanceDue <= 0 && invoiceAmountPaid > 0 && (
-                            <p className="text-xs text-green-600 font-semibold text-right">✓ Fully Paid</p>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Notes */}
-                      <div>
-                        <label className="block text-xs font-semibold text-gray-500 mb-1">Notes <span className="text-gray-400 font-normal">(optional — shown on invoice)</span></label>
-                        <textarea rows={2} value={invoiceForm.notes} onChange={e => setInvoiceForm({ ...invoiceForm, notes: e.target.value })} className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm resize-none" placeholder="Payment terms, thank you note, etc." />
-                      </div>
-
-                      <div className="flex gap-3">
-                        <button type="submit" className="bg-gradient-to-r from-amber-500 to-rose-500 text-white px-6 py-2.5 rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity">
-                          {editingInvoice ? 'Update Invoice' : 'Create & Preview'}
-                        </button>
-                        <button type="button" onClick={() => { setShowInvoiceForm(false); setEditingInvoice(null); }} className="bg-gray-100 text-gray-700 px-6 py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-200">
-                          Cancel
-                        </button>
-                      </div>
-                    </form>
-                  </div>
-              )}
-
               {/* Invoice list */}
-              {invoices.length === 0 && !showInvoiceForm ? (
-                <div className="text-center py-16 text-gray-400">
+              {invoices.length === 0 ? (
+                <div className="text-center py-16 text-gray-400" role="status">
                   <Receipt className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                  <p className="text-sm">No invoices yet. Click &ldquo;New Invoice&rdquo; to create your first one.</p>
+                  <p className="text-sm">{loading ? 'Loading invoices…' : 'No invoices outside a wedding.'}</p>
                 </div>
               ) : (
                 <div className="space-y-3">
                   {invoices.map((inv) => {
+                    const source = (inv.source ?? { kind: 'LEGACY', label: 'Legacy invoice', detail: '' }) as { kind: 'LEGACY' | 'AGREEMENT' | 'CHANGE'; label: string; detail: string };
                     const statusColors: Record<string, string> = {
                       draft: 'bg-gray-100 text-gray-600',
                       sent: 'bg-blue-100 text-blue-700',
+                      partially_paid: 'bg-amber-100 text-amber-700',
                       paid: 'bg-emerald-100 text-emerald-700',
                     };
+                    const sourceColors = { LEGACY: 'bg-gray-100 text-gray-700', AGREEMENT: 'bg-violet-100 text-violet-700', CHANGE: 'bg-sky-100 text-sky-700' } as const;
+                    const typedPaid = source.kind === 'LEGACY' ? Number(inv.amountPaid ?? 0) : 0;
                     return (
                       <div key={inv._id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
                         <div className="flex items-start justify-between gap-3 flex-wrap">
-                          <div>
+                          <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap mb-1">
                               <span className="font-mono text-xs font-bold text-gray-500 bg-gray-100 px-2 py-0.5 rounded">{inv.invoiceNumber}</span>
-                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${Number(inv.amountPaid) > 0 ? 'bg-amber-100 text-amber-700' : 'bg-violet-100 text-violet-700'}`}>{Number(inv.amountPaid) > 0 ? 'Invoice' : 'Quotation'}</span>
-                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full capitalize ${statusColors[inv.status] || 'bg-gray-100 text-gray-500'}`}>{inv.status}</span>
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${sourceColors[source.kind]}`}>{source.label}</span>
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full capitalize ${statusColors[inv.status] || 'bg-gray-100 text-gray-500'}`}>{String(inv.status).replace('_', ' ')}</span>
+                              {inv.cancellation && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">Cancelled · {inv.cancellation.number}</span>}
                               <span className="text-xs text-gray-400">{new Date(inv.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
                             </div>
                             <p className="font-semibold text-gray-900 text-sm">{inv.clientName}</p>
                             <p className="text-xs text-gray-500 mt-0.5">📞 {inv.clientPhone}{inv.clientCity ? ` · 📍 ${inv.clientCity}` : ''}</p>
                             {inv.eventDate && <p className="text-xs text-gray-500 mt-0.5">📅 {new Date(inv.eventDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}{inv.eventType ? ` — ${inv.eventType}` : ''}</p>}
-                            <p className="text-xs text-gray-400 mt-1">{inv.items?.length} item{inv.items?.length !== 1 ? 's' : ''}</p>
+                            <p className="text-xs text-gray-500 mt-1">{source.detail}</p>
                           </div>
-                          <div className="flex flex-col items-end gap-2">
+                          <div className="flex flex-col items-start sm:items-end gap-2">
                             <p className="text-amber-600 font-bold text-lg">₹{inv.total?.toLocaleString('en-IN')}</p>
-                            {(inv.amountPaid ?? 0) > 0 && (
-                              <div className="text-right">
-                                <p className="text-xs text-green-600 font-semibold">Paid: ₹{inv.amountPaid?.toLocaleString('en-IN')}</p>
-                                {(inv.total - inv.amountPaid) > 0
-                                  ? <p className="text-xs text-rose-600 font-bold">Due: ₹{(inv.total - inv.amountPaid).toLocaleString('en-IN')}</p>
-                                  : <p className="text-xs text-green-600 font-bold">✓ Fully Paid</p>
-                                }
-                              </div>
+                            {typedPaid > 0 && (
+                              <p className="text-xs text-gray-600" title="Typed by hand on the old screen — not a payment record">Paid (typed): ₹{typedPaid.toLocaleString('en-IN')}</p>
                             )}
-                            <div className="flex items-center gap-2">
-                              <button onClick={() => setPreviewInvoice(inv)}
-                                className="flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg hover:bg-amber-100 transition-colors">
-                                <Eye className="w-3 h-3" /> Preview
-                              </button>
-                              <button onClick={() => { setEditingInvoice(inv); setInvoiceForm({ clientName: inv.clientName, clientPhone: inv.clientPhone, clientEmail: inv.clientEmail || '', clientCity: inv.clientCity || '', eventDate: inv.eventDate || '', eventType: inv.eventType || '', notes: inv.notes || '', gstEnabled: inv.gstEnabled, discountEnabled: !!(inv.discount), discount: inv.discount ? String(inv.discount) : '', amountPaid: inv.amountPaid ? String(inv.amountPaid) : '' }); setInvoiceItems(inv.items?.map((it: AnyRecord) => ({ description: it.description, customDescription: '', vendorName: it.vendorName || '', amount: String(it.amount), quantity: String(it.quantity), isFood: false, foodType: 'veg' as const, vegGuests: '', vegPrice: '', nonVegGuests: '', nonVegPrice: '' })) || [{ ...EMPTY_INVOICE_ITEM }]); setShowInvoiceForm(true); }}
-                                className="p-1.5 text-blue-500 hover:bg-blue-50 rounded-lg transition-colors">
-                                <Edit className="w-4 h-4" />
-                              </button>
-                              <button onClick={async () => { if (!confirm('Delete this invoice?')) return; await send(`/api/invoices/${inv._id}`, 'DELETE'); fetchAll(); }}
-                                className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors">
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                            {/* Status update */}
-                            <div className="flex gap-1.5">
-                              {(['draft', 'sent', 'paid'] as const).map(s => (
-                                <button key={s} onClick={async () => { await send(`/api/invoices/${inv._id}`, 'PUT', { status: s }); fetchAll(); }}
-                                  className={`text-xs px-2.5 py-1 rounded-full font-medium border transition-all capitalize ${inv.status === s ? 'border-amber-400 bg-amber-50 text-amber-700' : 'border-gray-200 text-gray-500 hover:border-amber-300'}`}>
-                                  {s}
-                                </button>
-                              ))}
-                            </div>
+                            <button onClick={() => setPreviewInvoice(inv)}
+                              className="flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg hover:bg-amber-100 transition-colors">
+                              <Eye className="w-3 h-3" /> View
+                            </button>
                           </div>
                         </div>
                       </div>

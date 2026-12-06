@@ -19,7 +19,7 @@ export const reconciliationService = {
   async report(now: Date = new Date()): Promise<ReconciliationReport> {
     const since = new Date(now.getTime() - AUDIT_DAYS * 86_400_000);
     const [invoices, agreements, assignments, unattributed, auditEvents] = await Promise.all([
-      prisma.invoice.findMany({ select: { invoiceNumber: true, status: true, total: true, amountPaid: true, weddingId: true, creditedAmount: true, voidedAt: true, creditNotes: { select: { amount: true } }, payments: { where: { status: 'SUCCESS' }, select: { amount: true } } } }),
+      prisma.invoice.findMany({ select: { invoiceNumber: true, status: true, total: true, amountPaid: true, weddingId: true, creditedAmount: true, voidedAt: true, cancellation: { select: { id: true } }, creditNotes: { select: { amount: true } }, payments: { where: { status: 'SUCCESS' }, select: { amount: true } } } }),
       prisma.commercialAgreement.findMany({
         select: {
           agreementTotal: true,
@@ -38,7 +38,7 @@ export const reconciliationService = {
     ]);
     const sum = (ps: { amount: number }[]) => ps.reduce((s, p) => s + p.amount, 0);
     const checks: Check[] = [
-      ...invoiceChecks(invoices.map((i) => ({ number: i.invoiceNumber, status: i.status, total: i.total, storedAmountPaid: i.amountPaid, successfulPayments: sum(i.payments), isWeddingInvoice: i.weddingId !== null, credited: i.creditedAmount, creditNotesTotal: sum(i.creditNotes), voided: i.voidedAt !== null }))),
+      ...invoiceChecks(invoices.map((i) => ({ number: i.invoiceNumber, status: i.status, total: i.total, storedAmountPaid: i.amountPaid, successfulPayments: sum(i.payments), isWeddingInvoice: i.weddingId !== null, credited: i.creditedAmount, creditNotesTotal: sum(i.creditNotes), voided: i.voidedAt !== null || i.cancellation !== null }))),
       ...agreementChecks(agreements.map((a) => {
         // each agreement against its own invoices: a confirmation's (PR 8), or the whole quotation's (no confirmation)
         const own = a.quotation.invoices.filter((i) => i.confirmationId === a.confirmationId);

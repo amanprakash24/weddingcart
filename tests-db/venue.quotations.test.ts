@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { runAsSystem, runInScope, type Scope } from '@/lib/ownership/scope';
 import { dbDescribe, loadApp, type App } from './helpers/app';
+import { deleteTestInvoices } from './helpers/invoices';
 import { createFixtures, type Fixtures } from './helpers/fixtures';
 
 // Phase C: a venue's OWN quotation, on a real database, through the real services and two real vendor logins — the whole path a
@@ -74,7 +75,7 @@ dbDescribe('a venue’s own quotations (real database)', () => {
     await runAsSystem('test clean-up', async () => {
       // Same order as fixtures.purge(): agreements, invoices (payments cascade), bookings, quotations, then the couple.
       await app.prisma.commercialAgreement.deleteMany({ where: { businessId: { in: ids } } });
-      await app.prisma.invoice.deleteMany({ where: { businessId: { in: ids } } });
+      await deleteTestInvoices(app.prisma, { businessId: { in: ids } });
       await app.prisma.booking.deleteMany({ where: { businessId: { in: ids } } });
       await app.prisma.quotation.deleteMany({ where: { businessId: { in: ids } } });
       await app.prisma.activityLog.deleteMany({ where: { consultation: { businessId: { in: ids } } } });
@@ -167,9 +168,9 @@ dbDescribe('a venue’s own quotations (real database)', () => {
     secondToken = firstToken;
   });
 
-  test('a fresh link replaces the one before it', async () => {
+  test('another link leaves the one before it working (6 Dec 2026)', async () => {
     const again = await inA(() => quotes.newLink(enquiryId, users[0]));
-    expect(await asCouple(secondToken, () => proposalService.view(secondToken))).toBeNull();
+    expect(await asCouple(secondToken, () => proposalService.view(secondToken))).toMatchObject({ total: 250000 });
     secondToken = tokenOf(again.linkPath);
     expect(await asCouple(secondToken, () => proposalService.view(secondToken))).toMatchObject({ total: 250000 });
   });

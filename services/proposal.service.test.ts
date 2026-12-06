@@ -138,9 +138,14 @@ describe('view', () => {
     expect(await proposalService.view(newCustomerToken())).toBeNull();
   });
 
-  test.each(['DRAFT', 'SUPERSEDED', 'REJECTED'])('%s → generic "not valid"', async (status) => {
+  test.each(['DRAFT', 'SUPERSEDED'])('%s → generic "not valid"', async (status) => {
     row.status = status;
     expect(await proposalService.view(TOKEN)).toBeNull();
+  });
+
+  test('REJECTED → the link still opens, read-only, and says it is closed (6 Dec 2026)', async () => {
+    row.status = 'REJECTED';
+    expect((await proposalService.view(TOKEN))?.state).toBe('CLOSED');
   });
 
   test('a live proposal renders, and the FIRST view is tracked exactly once', async () => {

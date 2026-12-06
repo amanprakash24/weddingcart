@@ -89,6 +89,7 @@ enum InvoiceKind {
   ADVANCE
   BALANCE
   OTHER
+  ADDITIONAL // an approved extra or change after booking (change request, 6 Dec 2026) — billed separately, never in the agreement
 }
 
 enum BlogStatus {
@@ -960,6 +961,11 @@ model Invoice {
   confirmationId String?
   confirmation   Confirmation? @relation(fields: [confirmationId], references: [id], onDelete: Restrict)
   creditNotes    CreditNote[]
+  // 6 Dec 2026: an ADDITIONAL invoice comes from exactly one approved change request; a cancellation is its own record.
+  changeRequestId String?              @unique
+  changeRequest   ChangeRequest?       @relation(fields: [changeRequestId], references: [id], onDelete: Restrict)
+  cancellation    InvoiceCancellation?
+  // Old cancellation columns (PR 7). Never written since 6 Dec 2026 — the database refuses it; a cancellation is an InvoiceCancellation.
   voidedAt       DateTime?
   voidedById     String?
   voidReason     String?
@@ -1244,8 +1250,10 @@ model Quotation {
   notes         String? // internal, never shown to the customer
   pdfUrl        String? // reserved; no PDF generation in V1
   // Proposal link (docs/wedding-os/08-quotation.md §15). Only the SHA-256 of the random token is stored; the raw
-  // link is shown to staff once. One link per revision; revising clears the original's hash so it can never revive.
+  // link is shown to staff once. Once the quotation is sent, its link keeps working for good: a new link moves the earlier one to
+  // earlierLinks (6 Dec 2026, DB rule quotation_shared_link_kept). The proposal page follows revisions forward from any of them.
   customerTokenHash      String?   @unique
+  earlierLinks           QuotationEarlierLink[]
   customerTokenCreatedAt DateTime?
   customerViewedAt       DateTime? // first time the couple opened the proposal
   changesRequestedAt     DateTime? // latest open "request changes" from the couple; never modifies the content
@@ -1268,6 +1276,7 @@ model Quotation {
   booking          Booking? // one Booking per quotation (Booking.quotationId is unique)
   // the frozen commercial terms: one for a whole-quotation booking (no confirmation), one per confirmation otherwise (PR 8)
   agreements       CommercialAgreement[]
+  changeRequests   ChangeRequest[] // extras and changes billed on top of this agreement (6 Dec 2026)
 
   items       QuotationItem[]
   createdById String?
@@ -1291,6 +1300,20 @@ model Quotation {
 
   @@index([businessId])
   @@map("quotations")
+}
+
+// A link the couple were given for a sent quotation, kept when staff made another one ("Create a new link"): it still opens the
+// proposal. Never changed; removed only with an unsent quotation's links ("Not sent") or with the quotation (DB rules).
+model QuotationEarlierLink {
+  id          String    @id @default(uuid())
+  quotationId String
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  tokenHash   String    @unique
+  createdAt   DateTime? // when the link was made (the quotation's customerTokenCreatedAt at the time)
+  keptAt      DateTime  @default(now())
+
+  @@index([quotationId])
+  @@map("quotation_earlier_links")
 }
 
 model QuotationItem {
@@ -1440,6 +1463,7 @@ model Wedding {
   expenses           CoupleExpense[] // the couple's own expenses (25 Nov 2026)
   coupleBudget       Int? // the couple's own total budget (25 Nov 2026) — not totalBudget, which is the team's planning figure
   quoteRequests      VendorQuoteRequest[] // "Ask for a quote" from My Wedding (22 Nov 2026)
+  changeRequests     ChangeRequest[] // extras and changes after booking (6 Dec 2026)
 
   @@index([customerPhone])
   // Record ownership (docs/wedding-os/15-record-ownership.md). Phase A: every row belongs to Shaadi Shopping by default; Phase B
@@ -1528,6 +1552,7 @@ model WeddingEvent {
   quoteRequests  VendorQuoteRequest[]
   quoteFunctions VendorQuoteFunction[]
   checklistItems CoupleChecklistItem[]
+  changeRequests ChangeRequest[]
 
   // Production-hardening audit (2026-09-17) — every Wedding Workspace page
   // load queries this by weddingId, ordered by date; Postgres doesn't
@@ -2016,6 +2041,7 @@ model ActivityLog {
 }
 
 enum ApprovalSubjectType {
+  CHANGE_REQUEST // the client's approval of an extra or change (subjectId = ChangeRequest.id, 6 Dec 2026)
   SERVICE_SELECTION
   DECORATION
   MENU
@@ -2089,7 +2115,7 @@ enum PaymentStatus {
 model Payment {
   id                String        @id @default(uuid())
   invoiceId         String
-  invoice           Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoice           Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Restrict) // a payment is never deleted with its invoice (6 Dec 2026)
   amount            Int
   // Razorpay's method string (upi/card/netbanking/wallet/...) — kept as plain
   // text rather than a rigid enum since Razorpay's own method list can change
@@ -2247,7 +2273,7 @@ model PaymentInstalment {
 model PaymentLink {
   id                    String            @id @default(uuid())
   invoiceId             String
-  invoice               Invoice           @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoice               Invoice           @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
   razorpayPaymentLinkId String            @unique
   shortUrl              String
   amount                Int
@@ -3108,7 +3134,7 @@ model CreditNote {
   id          String   @id @default(uuid())
   number      String   @unique
   invoiceId   String
-  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
   amount      Int
   gstAmount   Int      @default(0)
   reason      String
@@ -3181,4 +3207,114 @@ model ConfirmationLine {
 
   @@index([confirmationId])
   @@map("confirmation_lines")
+}
+
+// ── Invoice lifecycle (6 Dec 2026, PR #288) ────────────────────────────────────────────────────────────────────────────────────
+// A cancelled invoice keeps every word and every payment record: the cancellation is this separate, append-only document.
+model InvoiceCancellation {
+  id            String   @id @default(uuid())
+  number        String   @unique // CXL-YYYYMM-NNNN
+  invoiceId     String   @unique
+  invoice       Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  reason        String
+  cancelledById String?
+  cancelledAt   DateTime @default(now())
+
+  @@map("invoice_cancellations")
+}
+
+enum ChangeRequestType {
+  EXTRA_SERVICE // something not in the accepted agreement
+  MORE_GUESTS // more guests / PAX on a service that is in the agreement
+  UPGRADE // a better version of a service that is in the agreement
+  OTHER
+}
+
+enum ChangeRequestStatus {
+  REQUESTED // asked (by the couple or staff), not priced yet
+  AWAITING_APPROVALS // priced; the required parties are frozen and asked
+  INVOICED // every required party approved — the additional invoice exists
+  REJECTED // a party said no; nothing is billed
+  WITHDRAWN // staff closed it before it was approved
+}
+
+enum ChangeRequestParty {
+  SHAADI_SHOPPING
+  VENUE
+  CLIENT
+}
+
+enum ChangeRequestDecision {
+  APPROVED
+  REJECTED
+}
+
+// How an approval was given. IN_APP = the party pressed the button themselves (staff in the Money tab, the couple in My Wedding);
+// the others were given outside the app and recorded by staff, who are named on the record.
+enum ChangeRequestChannel {
+  IN_APP
+  PHONE
+  WHATSAPP
+  IN_PERSON
+  EMAIL
+}
+
+// An extra or change after booking (Master instruction §13). Priced lines are frozen once approvals start; an additional invoice is
+// created only when every required party has approved (database rule).
+model ChangeRequest {
+  id                  String              @id @default(uuid())
+  number              String              @unique // CHG-YYYYMM-NNNN
+  weddingId           String
+  wedding             Wedding             @relation(fields: [weddingId], references: [id], onDelete: Restrict)
+  quotationId         String // the accepted agreement it is billed on top of
+  quotation           Quotation           @relation(fields: [quotationId], references: [id], onDelete: Restrict)
+  weddingEventId      String?
+  weddingEvent        WeddingEvent?       @relation(fields: [weddingEventId], references: [id], onDelete: SetNull)
+  type                ChangeRequestType
+  title               String
+  description         String?
+  agreementLine       String? // MORE_GUESTS / UPGRADE: the accepted line it changes, as worded in the agreement
+  requestedByClient   Boolean             @default(false)
+  requestedById       String?
+  status              ChangeRequestStatus @default(REQUESTED)
+  // Priced (frozen from AWAITING_APPROVALS on): [{ description, quantity, rate, gstPercent, amount, gstAmount }]
+  lines               Json?
+  subtotal            Int?
+  gstAmount           Int?
+  total               Int?
+  affectsVenue        Boolean? // staff's answer: does it touch the venue's spaces, rooms, food, facilities or commitments?
+  needsShaadiShopping Boolean             @default(false)
+  needsVenue          Boolean             @default(false)
+  needsClient         Boolean             @default(true)
+  pricedById          String?
+  pricedAt            DateTime?
+  closedReason        String?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  approvals ChangeRequestApproval[]
+  invoice   Invoice?
+
+  @@index([weddingId])
+  @@index([quotationId])
+  @@map("change_requests")
+}
+
+// One decision per required party, append-only. Never written for a party the request does not need.
+model ChangeRequestApproval {
+  id              String                @id @default(uuid())
+  changeRequestId String
+  changeRequest   ChangeRequest         @relation(fields: [changeRequestId], references: [id], onDelete: Restrict)
+  party           ChangeRequestParty
+  decision        ChangeRequestDecision
+  channel         ChangeRequestChannel
+  givenBy         String? // who at the venue / which family member, when recorded by staff
+  recordedById    String? // the signed-in person who pressed the button
+  recordedByRole  String // their role at that moment: COUPLE (approved in My Wedding) or the staff role (FOUNDER, SALES, OPERATIONS…)
+  recordedByName  String? // their name at that moment
+  note            String?
+  createdAt       DateTime              @default(now())
+
+  @@unique([changeRequestId, party])
+  @@map("change_request_approvals")
 }

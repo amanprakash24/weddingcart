@@ -1,6 +1,7 @@
 /// <reference types="bun-types" />
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { dbDescribe, inDays, loadApp, tally, type App } from './helpers/app';
+import { deleteTestInvoices } from './helpers/invoices';
 import { createFixtures, PLANTED_INVOICE_CLIENT, type Fixtures } from './helpers/fixtures';
 
 // Races that only a real database can prove (docs/VIVAH_OS_TECH_COMPLETION.md §12 edge cases): "two users doing the same
@@ -141,7 +142,7 @@ dbDescribe('quotation & conversion concurrency (real database)', () => {
     expect(await app.prisma.commercialAgreement.count({ where: { quotationId: quotation.id } })).toBe(0); // no agreement without its invoice
     expect((await app.quotationService.getById(quotation.id)).advanceInvoiceId).toBeNull(); // nothing half-linked
 
-    await app.prisma.invoice.deleteMany({ where: { id: { in: planted.map((p) => p.id) } } });
+    await deleteTestInvoices(app.prisma, { id: { in: planted.map((p) => p.id) } });
     const booking = await app.quotationService.createBooking(quotation.id, {}, null); // retry-safe: no manual repair needed
     expect(await app.prisma.invoice.count({ where: { quotationId: quotation.id } })).toBe(1);
     await fx.payConfirmation(quotation.id);

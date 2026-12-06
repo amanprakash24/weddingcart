@@ -6,7 +6,8 @@ import { errorMessage } from './useQuotations';
 import type { WorkspaceQuotation } from './types';
 
 // The proposal link for the current quotation (docs/wedding-os/08-quotation.md §15). Only a hash is stored, so the link
-// is shown exactly once, right after it is created — to share it again, create a new one (the old one stops working).
+// is shown exactly once, right after it is created — to share it again, create another one. A link the couple were given never
+// stops working (6 Dec 2026): there is no "turn off", and a new link leaves the earlier one working too.
 // Nothing is sent from here: staff copy the link into their own WhatsApp message.
 
 export default function CustomerLinkBox({ quotation, customerName, eventDate, onChanged }: { quotation: WorkspaceQuotation; customerName: string; eventDate: string | null; onChanged: () => void }) {
@@ -22,18 +23,16 @@ export default function CustomerLinkBox({ quotation, customerName, eventDate, on
   const open = sentAndValid || quotation.status === 'ACCEPTED';
   if (!open && !quotation.hasCustomerLink && !quotation.customerViewedAt) return null;
 
-  const call = async (method: 'POST' | 'DELETE') => {
+  const call = async () => {
     if (busy) return;
-    if (method === 'POST' && quotation.hasCustomerLink && !window.confirm('Create a new link? The link you shared earlier will stop working.')) return;
-    if (method === 'DELETE' && !window.confirm('Turn off the link? The couple will no longer be able to open it.')) return;
     setBusy(true);
     setError(null);
     setCopied(null);
     try {
-      const res = await fetch(`/api/quotations/${quotation.id}/customer-link`, { method });
+      const res = await fetch(`/api/quotations/${quotation.id}/customer-link`, { method: 'POST' });
       const payload = await res.json();
       if (!res.ok || !payload.success) throw new Error(errorMessage(payload));
-      setUrl(method === 'POST' ? payload.data.url : null);
+      setUrl(payload.data.url);
       onChanged();
     } catch (e) {
       setError((e as Error).message);
@@ -84,14 +83,10 @@ export default function CustomerLinkBox({ quotation, customerName, eventDate, on
 
       {open && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={busy} onClick={() => call('POST')} className={buttonClass}>
-            {quotation.hasCustomerLink ? 'Create a new link' : 'Create proposal link'}
+          <button type="button" disabled={busy} onClick={call} className={buttonClass}>
+            {quotation.hasCustomerLink ? 'Create another link' : 'Create proposal link'}
           </button>
-          {quotation.hasCustomerLink && (
-            <button type="button" disabled={busy} onClick={() => call('DELETE')} className="min-h-[40px] rounded-xl px-3 text-sm font-medium text-red-700 underline underline-offset-4 disabled:opacity-40">
-              Turn off link
-            </button>
-          )}
+          {quotation.hasCustomerLink && <span className="self-center text-xs text-gray-500">The link the couple already have keeps working.</span>}
         </div>
       )}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}

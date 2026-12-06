@@ -258,6 +258,13 @@ export function createProposalService(deps: ProposalDeps = defaultDeps()) {
       }
     }
     view.halls = await hallsRead;
+    // The link's history: the earlier versions that were sent, oldest first — what this same link showed before (6 Dec 2026).
+    for (let id = q.supersedesId, n = 0; id && n < 50; n++) {
+      const prev = await deps.findById(id);
+      if (!prev) break;
+      if (prev.sentAt) view.history.unshift({ number: prev.quotationNumber, version: prev.revision, issuedOn: prev.sentAt.toISOString(), total: prev.total });
+      id = prev.supersedesId;
+    }
     // The way into My Wedding once the booking became a wedding (never hides the proposal if it fails).
     if (q.status === 'ACCEPTED' && q.booking?.id && deps.weddingAccess) {
       try {
@@ -300,7 +307,7 @@ export function createProposalService(deps: ProposalDeps = defaultDeps()) {
     const q = await resolve(token);
     if (!q) throw new ProposalNotFoundError();
     const state = proposalState(q, new Date());
-    if (state !== 'OPEN') throw state === 'INVALID' ? new ProposalNotFoundError() : new ConflictError(state === 'ACCEPTED' ? 'This proposal has already been accepted' : 'This proposal has expired');
+    if (state !== 'OPEN') throw state === 'INVALID' ? new ProposalNotFoundError() : new ConflictError(state === 'ACCEPTED' ? 'This proposal has already been accepted' : state === 'CLOSED' ? 'This proposal is closed' : 'This proposal has expired');
     return q;
   }
 
@@ -356,7 +363,7 @@ export function createProposalService(deps: ProposalDeps = defaultDeps()) {
     if (!q) throw new ProposalNotFoundError();
     const state = proposalState(q, new Date());
     if (state === 'ACCEPTED') return { state: 'ACCEPTED', bookingCreated: false, alreadyAccepted: true };
-    if (state !== 'OPEN') throw state === 'EXPIRED' ? new ConflictError('This proposal has expired') : new ProposalNotFoundError();
+    if (state !== 'OPEN') throw state === 'EXPIRED' ? new ConflictError('This proposal has expired') : state === 'CLOSED' ? new ConflictError('This proposal is closed') : new ProposalNotFoundError();
 
     try {
       await deps.accept(q.id, { channel: ONLINE_CHANNEL, note: `Accepted online by the couple through the proposal link (revision ${q.revision})` }, null);

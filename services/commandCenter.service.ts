@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import type { PipelineStage } from '@/generated/prisma/client';
+import { NOT_CANCELLED } from '@/lib/invoice/cancellation';
 
 const OPEN_TASK_STATUSES = ['PENDING', 'IN_PROGRESS'] as const;
 
@@ -159,7 +160,7 @@ export const commandCenterService = {
       }),
       includeFinancials
         ? prisma.invoice.findMany({
-            where: { status: { not: 'DRAFT' }, voidedAt: null },
+            where: { status: { not: 'DRAFT' }, ...NOT_CANCELLED },
             select: {
               total: true,
               amountPaid: true,
@@ -170,7 +171,7 @@ export const commandCenterService = {
           })
         : Promise.resolve([]),
       prisma.invoice.findMany({
-        where: { status: { notIn: ['DRAFT', 'PAID'] }, voidedAt: null },
+        where: { status: { notIn: ['DRAFT', 'PAID'] }, ...NOT_CANCELLED },
         orderBy: { createdAt: 'asc' },
         select: {
           id: true,

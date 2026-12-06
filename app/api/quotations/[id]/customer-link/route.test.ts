@@ -49,10 +49,10 @@ describe('POST /api/quotations/[id]/customer-link', () => {
 });
 
 describe('DELETE /api/quotations/[id]/customer-link', () => {
-  test('revokes', async () => {
+  test('a shared link is never turned off: always 409 (6 Dec 2026)', async () => {
     const res = await DELETE(req('DELETE'), ctx);
-    expect(res.status).toBe(200);
-    expect(revokeCustomerLink).toHaveBeenCalledWith('q1', 'staff-1');
+    expect(res.status).toBe(409);
+    expect(revokeCustomerLink).toHaveBeenCalledWith('q1');
   });
 
   test('not staff → 401', async () => {

@@ -78,7 +78,7 @@ export interface VenueBookingMoney {
   holdOver: boolean; // a part payment held the date and the hold period has passed
   payments: { id: string; amount: number; method: string; reference: string | null; paidAt: string }[];
   // The invoices of this booking, each with its own tax line: taxable + gst = total. gst is 0 (and gstin null) with no GST charged.
-  invoices: { number: string; kind: 'ADVANCE' | 'BALANCE' | 'OTHER'; taxable: number; gst: number; total: number; paid: number; gstin: string | null }[];
+  invoices: { number: string; kind: 'ADVANCE' | 'BALANCE' | 'OTHER' | 'ADDITIONAL'; taxable: number; gst: number; total: number; paid: number; gstin: string | null }[];
   // "I have paid" from the couple's link — claims, never money, until the business finds the money and says so. Those still to
   // check and those it could not find (one it found is a payment above).
   claims: VenueClaim[];
@@ -315,14 +315,14 @@ export function createVenueQuotationService(deps: VenueQuotationDeps = defaultDe
       return { ...(await state(enquiryId)), linkPath: `/proposal/${token}` };
     },
 
-    // A fresh link for the sent quotation (the old one stops working) — for when the first was not shared or was lost.
+    // Another link for the sent quotation — for when the first was lost. The earlier one keeps working (6 Dec 2026).
     async newLink(enquiryId: string, actorId: string | null): Promise<LinkResult> {
       const q = await requireCurrent(enquiryId, 'share');
       const { token } = await deps.quotations.issueCustomerLink(q.id, actorId);
       return { ...(await state(enquiryId)), linkPath: `/proposal/${token}` };
     },
 
-    // A new draft from the sent / expired quotation — its link stops working until the new one is sent.
+    // A new draft from the sent / expired quotation — its link says "being updated" until the new one is sent, then shows it.
     async revise(enquiryId: string, actorId: string | null): Promise<VenueQuotationState> {
       const q = await requireCurrent(enquiryId, 'change');
       await deps.quotations.revise(q.id, actorId);

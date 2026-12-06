@@ -4,7 +4,7 @@ import { handleApiError } from '@/lib/errors';
 import { venueQuotationService } from '@/services/venueQuotation.service';
 import { venueScoped } from '@/lib/ownership/venueEntry';
 
-// POST /api/vendor-os/enquiries/[id]/quotation/link — a fresh couple's link for the sent quotation; the previous one stops working.
+// POST /api/vendor-os/enquiries/[id]/quotation/link — another couple's link for the sent quotation; the one sent before keeps working.
 // Answers with linkPath, shown this once. Venue-scoped.
 async function handlePOST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {

@@ -9,6 +9,8 @@ describe('proposalStatus', () => {
     expect(proposalStatus({ state: 'OPEN', changesRequested: false, booked: false }).label).toBe('Awaiting your response');
     expect(proposalStatus({ state: 'OPEN', changesRequested: true, booked: false }).label).toBe('Changes requested');
     expect(proposalStatus({ state: 'ACCEPTED', changesRequested: false, booked: false }).label).toBe('Accepted');
+    expect(proposalStatus({ state: 'CLOSED', changesRequested: false, booked: false }).label).toBe('Closed');
+    expect(nextStep({ state: 'CLOSED', changesRequested: false, booked: false, advanceAmount: 0 })).toContain('closed');
     expect(proposalStatus({ state: 'ACCEPTED', changesRequested: false, booked: true }).label).toBe('Booked');
     expect(proposalStatus({ state: 'EXPIRED', changesRequested: false, booked: false }).label).toBe('Expired');
   });
