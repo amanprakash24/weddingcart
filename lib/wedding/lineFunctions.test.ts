@@ -68,6 +68,44 @@ describe('planLineFunctions', () => {
       existing
     );
     expect(targets.get('a')).toEqual({ existingId: 'ev-haldi' });
-    expect(created).toEqual([{ type: 'HALDI', date: d('2026-12-11') }]);
+    expect(created).toEqual([{ type: 'HALDI', label: null, date: d('2026-12-11') }]);
+  });
+
+  test('D6: a line marked as a custom-named function becomes an "Other" function with that name; same name and day share it', () => {
+    const { created, targets } = planLineFunctions(
+      [
+        { key: 'a', functionLabel: '  Mayra ', eventDate: d('2026-12-08'), customFunction: true },
+        { key: 'b', functionLabel: 'mayra', eventDate: d('2026-12-08'), customFunction: true },
+        { key: 'c', functionLabel: 'Bhaat', eventDate: d('2026-12-08'), customFunction: true },
+        { key: 'd', functionLabel: 'Haldi', eventDate: d('2026-12-08'), customFunction: true }, // a standard name stays standard
+      ],
+      weddingDay
+    );
+    expect(created).toEqual([
+      { type: 'OTHER', label: 'Mayra', date: d('2026-12-08') },
+      { type: 'OTHER', label: 'Bhaat', date: d('2026-12-08') },
+      { type: 'HALDI', label: null, date: d('2026-12-08') },
+    ]);
+    expect([...targets.values()]).toEqual([{ newIndex: 0 }, { newIndex: 0 }, { newIndex: 1 }, { newIndex: 2 }]);
+  });
+
+  test('D6: a name is never guessed to be a function — unmarked, "Accommodation" or "Mayra" stays a service', () => {
+    const { created, targets } = planLineFunctions(
+      [
+        { key: 'a', functionLabel: 'Accommodation', eventDate: d('2026-12-08') },
+        { key: 'b', functionLabel: 'Mayra', eventDate: d('2026-12-08'), customFunction: false },
+        { key: 'c', functionLabel: '  ', eventDate: d('2026-12-08'), customFunction: true },
+      ],
+      weddingDay
+    );
+    expect(created).toEqual([]);
+    expect([...targets.values()]).toEqual([null, null, null]);
+  });
+
+  test('D6: an existing "Other" function of the same name and day is reused', () => {
+    const existing = [{ id: 'ev-mayra', type: 'OTHER', label: 'Mayra', date: d('2026-12-08') }, { id: 'ev-x', type: 'OTHER', label: 'Bhaat', date: d('2026-12-08') }];
+    const { created, targets } = planLineFunctions([{ key: 'a', functionLabel: 'MAYRA', eventDate: d('2026-12-08'), customFunction: true }], weddingDay, existing);
+    expect(created).toEqual([]);
+    expect(targets.get('a')).toEqual({ existingId: 'ev-mayra' });
   });
 });

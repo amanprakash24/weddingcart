@@ -74,7 +74,7 @@ dbDescribe('payments on a venue’s own booking (real database)', () => {
 
     // Venue A's own couple: enquiry → quotation of ₹2,00,000 → sent → the couple accepts on their link → the booking is made.
     enquiryId = ((await inA(() => enquiries.create({ name: 'Rahul Kumar', phone: '98765 43210', weddingDate: later(60), guestCount: '300', channel: 'PHONE' }, users[0]))) as { id: string }).id;
-    await inA(() => quotes.save(enquiryId, { items: [{ description: 'Hall hire', quantity: '1', unitPrice: '150000', function: 'WEDDING' }, { description: 'Haldi decoration', quantity: '2', unitPrice: '25000', function: 'HALDI' }], validUntil: later(7) }, users[0]));
+    await inA(() => quotes.save(enquiryId, { items: [{ description: 'Hall hire', quantity: '1', unitPrice: '150000', function: 'WEDDING' }, { description: 'Haldi decoration', quantity: '2', unitPrice: '25000', function: 'HALDI' }, { description: 'Mayra welcome', quantity: '1', unitPrice: '0', function: 'OTHER', functionName: 'Mayra', date: later(57) }], validUntil: later(7) }, users[0]));
     const sent = await inA(() => quotes.send(enquiryId, users[0]));
     quotationId = sent.quotation!.id;
     const token = sent.linkPath!.slice('/proposal/'.length);
@@ -169,13 +169,15 @@ dbDescribe('payments on a venue’s own booking (real database)', () => {
 
   test('the wedding: the functions the quotation names, what was agreed, the money — and nothing about finding a vendor', async () => {
     const [item] = await inA(() => weddings.list());
-    expect(item).toMatchObject({ customerName: 'Rahul Kumar', date: later(60), guestCount: 300, stage: 'PLANNING', stageLabel: 'Planning', functions: ['Haldi', 'Wedding'] });
+    expect(item).toMatchObject({ customerName: 'Rahul Kumar', date: later(60), guestCount: 300, stage: 'PLANNING', stageLabel: 'Planning', functions: ['Mayra', 'Haldi', 'Wedding'] });
     const w = await inA(() => weddings.get(item.id));
     expect(w).toMatchObject({ enquiryId, city: 'Patna', moneyHidden: false, money: { total: 200000, received: 60000, outstanding: 140000 } });
-    expect(w.functionList.map((f) => [f.type, f.date])).toEqual([['HALDI', later(60)], ['WEDDING', later(60)]]);
+    // D6: a line's own day, and a function with its own name ("Other" — Mayra); a line without a day is on the wedding date
+    expect(w.functionList.map((f) => [f.type, f.name, f.date])).toEqual([['OTHER', 'Mayra', later(57)], ['HALDI', 'Haldi', later(60)], ['WEDDING', 'Wedding', later(60)]]);
     expect(w.agreed).toEqual([
       { description: 'Hall hire', quantity: 1, unitPrice: 150000, lineTotal: 150000, function: 'Wedding' },
       { description: 'Haldi decoration', quantity: 2, unitPrice: 25000, lineTotal: 50000, function: 'Haldi' },
+      { description: 'Mayra welcome', quantity: 1, unitPrice: 0, lineTotal: 0, function: 'Mayra' },
     ]);
     expect(w.agreedTotals).toEqual({ discount: 0, gst: 0, total: 200000 });
     // The business provides its own lines: no vendor booking, no "assign a vendor" task. The one to-do is giving the couple their
@@ -201,7 +203,7 @@ dbDescribe('payments on a venue’s own booking (real database)', () => {
     await inA(() => quotes.createWedding(enquiryId));
     await inA(() => quotes.createWedding(enquiryId));
     expect(await runAsSystem('test check', () => app.prisma.wedding.count({ where: { businessId: scopeA.businessId } }))).toBe(1);
-    expect(await runAsSystem('test check', () => app.prisma.weddingEvent.count({ where: { wedding: { businessId: scopeA.businessId } } }))).toBe(2);
+    expect(await runAsSystem('test check', () => app.prisma.weddingEvent.count({ where: { wedding: { businessId: scopeA.businessId } } }))).toBe(3);
   });
 
   test('another venue and Shaadi Shopping never see the wedding', async () => {
@@ -236,7 +238,7 @@ dbDescribe('payments on a venue’s own booking (real database)', () => {
     // individual payments — they are in My Wedding, signed in. The booking's standing stays.
     expect(couple?.yourBooking?.payments).toEqual([]);
     expect(couple?.myWedding).toEqual({ hasCoupleLogin: expect.any(Boolean) });
-    expect(couple?.yourBooking?.wedding).toMatchObject({ date: later(60), state: 'UPCOMING', daysToGo: 60, functions: ['Haldi', 'Wedding'] });
+    expect(couple?.yourBooking?.wedding).toMatchObject({ date: later(60), state: 'UPCOMING', daysToGo: 60, functions: ['Mayra', 'Haldi', 'Wedding'] });
     expect(couple?.yourBooking?.wedding?.number).toMatch(new RegExp(`^${prefix}-WED-\\d{4}-0001$`));
     const text = JSON.stringify(couple);
     for (const hidden of ['UTR-DBTEST-1', 'NEFT-DBTEST-2', '000123', scopeA.businessId]) expect(text).not.toContain(hidden);
@@ -269,16 +271,16 @@ dbDescribe('payments on a venue’s own booking (real database)', () => {
     expect(moved.functionList.find((f) => f.id === haldi.id)).toMatchObject({ name: 'Haldi', date: later(59), startTime: '10:30', place: 'Main lawn' });
     expect(moved.date).toBe(later(60)); // the wedding's own date follows its "Wedding" function, not the Haldi
     const added = (await inA(() => weddings.addFunction(rahul.id, { type: 'OTHER', label: 'Tilak', date: later(58) }, users[0]))) as typeof before;
-    expect(added.functionList.map((f) => [f.name, f.date])).toEqual([['Tilak', later(58)], ['Haldi', later(59)], ['Wedding', later(60)]]);
-    expect(await runAsSystem('test check', () => app.prisma.weddingEvent.count({ where: { weddingId: rahul.id, wedding: { businessId: scopeA.businessId } } }))).toBe(3);
+    expect(added.functionList.map((f) => [f.name, f.date])).toEqual([['Mayra', later(57)], ['Tilak', later(58)], ['Haldi', later(59)], ['Wedding', later(60)]]);
+    expect(await runAsSystem('test check', () => app.prisma.weddingEvent.count({ where: { weddingId: rahul.id, wedding: { businessId: scopeA.businessId } } }))).toBe(4);
     // The couple sees the days on their link; the quotation and the money are untouched.
     const couple = await coupleView();
-    expect(couple?.yourBooking?.wedding).toMatchObject({ planned: true, schedule: [{ name: 'Tilak', date: later(58), time: null, place: null }, { name: 'Haldi', date: later(59), time: '10:30', place: 'Main lawn' }, { name: 'Wedding', date: later(60), time: null, place: null }] });
+    expect(couple?.yourBooking?.wedding).toMatchObject({ planned: true, schedule: [{ name: 'Mayra', date: later(57), time: null, place: null }, { name: 'Tilak', date: later(58), time: null, place: null }, { name: 'Haldi', date: later(59), time: '10:30', place: 'Main lawn' }, { name: 'Wedding', date: later(60), time: null, place: null }] });
     expect(couple?.yourBooking).toMatchObject({ total: 200000, received: 200000 });
     expect(await paymentCount()).toBe(4);
     // Removing: an empty function goes; the last one never does.
     const tilak = added.functionList.find((f) => f.name === 'Tilak')!;
-    expect((await inA(() => weddings.removeFunction(rahul.id, tilak.id, users[0]))).functionList).toHaveLength(2);
+    expect((await inA(() => weddings.removeFunction(rahul.id, tilak.id, users[0]))).functionList).toHaveLength(3);
     const [priya] = (await inA(() => weddings.list())).filter((w) => w.customerName === 'Priya Singh');
     const only = (await inA(() => weddings.get(priya.id))).functionList[0];
     expect((await outcome(inA(() => weddings.removeFunction(priya.id, only.id, users[0]))))?.message).toContain('at least one function');

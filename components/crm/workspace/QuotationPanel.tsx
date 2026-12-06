@@ -26,7 +26,7 @@ const CHANNEL_LABEL: Record<string, string> = { WHATSAPP: 'WhatsApp', PHONE: 'ph
 import type { QuotationPrefillLine } from './quotationPrefill';
 import ConfirmationsBox from './ConfirmationsBox';
 import { SS_PLANNING, isShaadiShoppingBusiness, planningScope } from '@/lib/planning/ssPlanning';
-import { LINE_FUNCTIONS, functionOf } from '@/lib/wedding/lineFunctions';
+import { CUSTOM_FUNCTION_MAX, LINE_FUNCTIONS, functionOf } from '@/lib/wedding/lineFunctions';
 import { FUNCTION_TYPE_LABELS } from '@/lib/wedding/functions';
 export type { QuotationPrefillLine } from './quotationPrefill';
 
@@ -34,6 +34,7 @@ interface DraftLine {
   description: string;
   category: string;
   functionLabel: string;
+  customFunction: boolean; // D6: functionLabel is a function name typed by staff ("Mayra"), not one of the list
   eventDate: string; // YYYY-MM-DD — the day of this service (PR A)
   arrangedBySs: boolean; // Shaadi Shopping arranges it itself — no vendor (PR A correction)
   vendor: VendorHit | null; // who provides this line — shown to the couple on the proposal (08-quotation.md §16)
@@ -57,11 +58,13 @@ interface Draft {
   notes: string;
 }
 
-const emptyLine = (eventDate = ''): DraftLine => ({ description: '', category: '', functionLabel: '', eventDate, arrangedBySs: false, vendor: null, unitPrice: '', quantity: '1' });
+const emptyLine = (eventDate = ''): DraftLine => ({ description: '', category: '', functionLabel: '', customFunction: false, eventDate, arrangedBySs: false, vendor: null, unitPrice: '', quantity: '1' });
 // The lead's date as a default for new lines — only when it is a real YYYY-MM-DD.
 const defaultDay = (d: string | null) => (d && /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : '');
-// A line's function is an occasion picked from this list, or none: a service (Accommodation, Catering …) is never a function.
+// A line's function is an occasion picked from this list, a function staff name themselves ("Other function", D6), or none: a
+// service (Accommodation, Catering …) is never a function.
 const FUNCTION_CHOICES = LINE_FUNCTIONS.map((t) => FUNCTION_TYPE_LABELS[t]);
+const CUSTOM = '__custom';
 
 const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 const toNumber = (value: string) => Math.max(0, Math.floor(Number(value) || 0));
@@ -94,8 +97,9 @@ function draftFromQuotation(q: WorkspaceQuotation): Draft {
     items: q.items.map((i) => ({
       description: i.description,
       category: i.category ?? '',
-      // an older line's free text that is not an occasion ("Accommodation") reads as no function
-      functionLabel: functionOf(i.functionLabel) ? FUNCTION_TYPE_LABELS[functionOf(i.functionLabel)!] : '',
+      // a custom-named function keeps its name; an older line's free text that is not an occasion ("Accommodation") reads as none
+      functionLabel: functionOf(i.functionLabel) ? FUNCTION_TYPE_LABELS[functionOf(i.functionLabel)!] : i.customFunction ? (i.functionLabel ?? '') : '',
+      customFunction: !functionOf(i.functionLabel) && !!i.customFunction,
       eventDate: i.eventDate ? i.eventDate.slice(0, 10) : '',
       arrangedBySs: i.arrangedBySs ?? false,
       vendor: i.vendor ? { id: i.vendor.id, name: i.vendor.name, city: i.vendor.city, category: i.vendor.category } : null,
@@ -184,13 +188,19 @@ const QuotationPanel = forwardRef<
       setFormError(`Line ${missing + 1}: add its date.`);
       return;
     }
+    const unnamed = d.items.findIndex((i) => i.customFunction && !i.functionLabel.trim());
+    if (unnamed !== -1) {
+      setFormError(`Line ${unnamed + 1}: type the function's name, or choose "No function".`);
+      return;
+    }
     setSaving(true);
     setFormError(null);
     const body = {
       items: d.items.map((i) => ({
         description: i.description,
         category: i.category || null,
-        functionLabel: i.functionLabel || null,
+        functionLabel: i.functionLabel.trim() || null,
+        customFunction: i.customFunction,
         eventDate: i.eventDate || null,
         arrangedBySs: !i.vendor && i.arrangedBySs,
         vendorId: i.vendor?.id ?? null,
@@ -436,12 +446,23 @@ const QuotationPanel = forwardRef<
                 <select
                   className={`${inputClass} col-span-12 sm:col-span-4`}
                   aria-label="Function"
-                  value={line.functionLabel}
-                  onChange={(e) => setLine(index, { functionLabel: e.target.value })}
+                  value={line.customFunction ? CUSTOM : line.functionLabel}
+                  onChange={(e) => setLine(index, e.target.value === CUSTOM ? { functionLabel: '', customFunction: true } : { functionLabel: e.target.value, customFunction: false })}
                 >
                   <option value="">No function</option>
                   {FUNCTION_CHOICES.map((f) => <option key={f} value={f}>{f}</option>)}
+                  <option value={CUSTOM}>Other function (type its name)</option>
                 </select>
+                {line.customFunction && (
+                  <input
+                    className={`${inputClass} col-span-12`}
+                    placeholder="Function name (e.g. Mayra)"
+                    aria-label="Function name"
+                    maxLength={CUSTOM_FUNCTION_MAX}
+                    value={line.functionLabel}
+                    onChange={(e) => setLine(index, { functionLabel: e.target.value })}
+                  />
+                )}
                 <input
                   className={`${inputClass} col-span-6 sm:col-span-4`}
                   type="date"
