@@ -37,7 +37,7 @@ export default function VendorQuoteClient({ token, initial }: { token: string; i
     return next;
   });
 
-  const waiting = view.lines.filter((l) => l.status === 'WAITING');
+  const waiting = view.closed ? [] : view.lines.filter((l) => l.status === 'WAITING');
   const ready = Object.entries(choices).filter(([, c]) => c.action !== 'PROPOSE' || /^\d[\d,]*$/.test(c.rate.trim()));
 
   async function submit() {
@@ -87,6 +87,14 @@ export default function VendorQuoteClient({ token, initial }: { token: string; i
           {f.city && <div><dt className="sr-only">City</dt><dd>{f.city}</dd></div>}
           {f.guestCount != null && <div><dt className="sr-only">Guests</dt><dd>{f.guestCount} guests</dd></div>}
         </dl>
+        {view.closed && (
+          <p role="status" className="mt-4 rounded-xl border border-[#C5A46D]/40 bg-[#FFF6E8] p-3 text-sm text-[#2A1F1B]">
+            <b>This request is no longer needed.</b> There is nothing more to answer. What was asked is below, for your records.
+          </p>
+        )}
+        {!view.closed && view.lines.length === 0 && (
+          <p role="status" className="mt-4 rounded-xl border border-[#C5A46D]/40 bg-white p-3 text-sm text-[#2A1F1B]">We are updating this request. Please open this link again a little later, or call us.</p>
+        )}
         {view.note && <p className="mt-4 rounded-xl border border-[#C5A46D]/30 bg-white p-3 text-sm text-[#2A1F1B]">{view.note}</p>}
         {waiting.length > 0 && (
           <p className="mt-4 text-sm text-[#6B5B4D] print:hidden">
@@ -102,7 +110,11 @@ export default function VendorQuoteClient({ token, initial }: { token: string; i
                   <p className="font-semibold text-[#2A1F1B]">{l.description}</p>
                   <p className="text-xs text-[#6B5B4D]">{[l.functionLabel, l.category, day(l.eventDate), l.quantity > 1 ? `× ${l.quantity}` : null].filter(Boolean).join(' · ')}</p>
                 </div>
-                <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${TONE[l.status]}`}>{l.statusLabel}</span>
+                {view.closed && l.status === 'WAITING' ? (
+                  <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-medium text-gray-600">No longer needed</span>
+                ) : (
+                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${TONE[l.status]}`}>{l.statusLabel}</span>
+                )}
               </div>
               <dl className="mt-2 grid w-fit grid-cols-[auto_auto] gap-x-5 text-sm tabular-nums">
                 {l.status === 'AGREED' ? (
@@ -128,7 +140,7 @@ export default function VendorQuoteClient({ token, initial }: { token: string; i
                 )}
               </dl>
               {l.note && <p className="mt-1 text-xs text-[#6B5B4D]">Your note: {l.note}</p>}
-              {l.status === 'WAITING' && <LineAnswer line={l} choice={choices[l.id] ?? null} onChange={(c) => set(l.id, c)} />}
+              {!view.closed && l.status === 'WAITING' && <LineAnswer line={l} choice={choices[l.id] ?? null} onChange={(c) => set(l.id, c)} />}
             </li>
           ))}
         </ol>

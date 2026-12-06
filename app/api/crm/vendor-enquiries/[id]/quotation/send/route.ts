@@ -8,7 +8,7 @@ import { vendorQuoteMoneyDenied } from '@/lib/vendorQuote/access';
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
-// POST — a new private link for the vendor (the previous one stops working). The link is in this answer only.
+// POST — a new private link for the vendor (a link sent earlier keeps working). The link is in this answer only.
 async function handlePOST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await requireRole(ADMIN_ROLES);
   if (!session) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });

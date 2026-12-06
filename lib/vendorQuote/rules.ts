@@ -200,6 +200,7 @@ export function linesFromQuotation(vendorId: string, items: CoupleLine[], previo
 
 export interface VendorQuoteView {
   vendorName: string;
+  closed: boolean; // no longer needed: shown read-only, nothing to answer
   facts: { eventDate: string | null; city: string | null; guestCount: number | null; eventType: string | null };
   note: string | null;
   advance: number | null;
@@ -230,11 +231,13 @@ export function toVendorQuoteView(e: {
   quoteNote: string | null;
   vendorAdvance: number | null;
   quoteSentAt: Date | null;
+  closed?: boolean;
   lines: (QuoteLine & { functionLabel: string | null; eventDate: Date | null; category: string | null; description: string; vendorNote: string | null; position: number })[];
 }): VendorQuoteView {
   const lines = [...e.lines].sort((a, b) => a.position - b.position);
   return {
     vendorName: e.vendorName,
+    closed: !!e.closed,
     facts: { eventDate: e.eventDate, city: e.city, guestCount: e.guestCount, eventType: e.eventType },
     note: e.quoteNote,
     advance: e.vendorAdvance,

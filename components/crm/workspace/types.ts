@@ -49,6 +49,7 @@ export interface LeadWorkspace {
     lostReasonDetail: string | null;
     holdReason: string | null;
     createdAt: string;
+    archivedAt: string | null;
     wedding: { id: string; weddingNumber: string } | null;
     hasAcceptedQuotation: boolean;
   };
