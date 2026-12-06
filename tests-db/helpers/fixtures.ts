@@ -3,6 +3,7 @@
 // Every row a test creates hangs off a Consultation carrying MARKER in its message, so purge() can find and remove
 // EVERYTHING a run made — including leftovers from a run that crashed halfway. Tests never borrow or change the
 // existing staging data (apart from reading a few vendors), so they are repeatable and leave the database as found.
+import { deleteTestInvoices } from './invoices';
 import { randomUUID } from 'node:crypto';
 import { inDays, type App } from './app';
 
@@ -112,8 +113,8 @@ export function createFixtures(app: App) {
     // Invoices first (Invoice.wedding is SetNull — deleting a wedding first would orphan them). Payments and payment
     // links cascade with their invoice.
     await prisma.commercialAgreement.deleteMany({ where: { quotation: { consultationId: { in: ids } } } });
-    await prisma.invoice.deleteMany({
-      where: { OR: [{ clientName: PLANTED_INVOICE_CLIENT }, { weddingId: { in: weddingIds } }, { id: { in: advanceIds } }, { quotationId: { in: quotationIds } }] },
+    await deleteTestInvoices(prisma, {
+      OR: [{ clientName: PLANTED_INVOICE_CLIENT }, { weddingId: { in: weddingIds } }, { id: { in: advanceIds } }, { quotationId: { in: quotationIds } }],
     });
     // Vendor payments block deleting their service (RESTRICT) — test rows only, so they go first (a failed run never leaves the database stuck).
     await prisma.vendorPayment.deleteMany({ where: { vendorBooking: { weddingId: { in: weddingIds } } } });

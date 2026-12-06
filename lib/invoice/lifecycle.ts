@@ -147,3 +147,25 @@ export function checkVoid(
   if (reason.length > 300) return { ok: false, error: 'Keep the reason under 300 characters' };
   return { ok: true, value: { reason } };
 }
+
+// Master instruction §12 (6 Dec 2026): an issued invoice is final — what it says never changes and it is never deleted, by anyone.
+// An invoice made from an accepted quotation or a confirmation is computed from frozen terms, so it is fixed from the moment it is
+// made. The database enforces the same rule (migration 20261206120000); this is the app's copy, for clear messages and the screens.
+export function isInvoiceFinal(i: { status: InvoiceStatus | string; issuedAt?: Date | string | null }): boolean {
+  return String(i.status).toUpperCase() !== 'DRAFT' || Boolean(i.issuedAt);
+}
+export function isInvoiceLocked(i: { status: InvoiceStatus | string; issuedAt?: Date | string | null; quotationId?: string | null; confirmationId?: string | null }): boolean {
+  return isInvoiceFinal(i) || Boolean(i.quotationId) || Boolean(i.confirmationId);
+}
+// On a final invoice only its payment state can still move: amount received, and status forward (never back to draft).
+const PAYMENT_ONLY_FIELDS = new Set(['status', 'amountPaid']);
+export function checkInvoiceEdit(i: { invoiceNumber: string; status: InvoiceStatus | string; issuedAt?: Date | string | null; quotationId?: string | null; confirmationId?: string | null }, change: { fields: string[]; status?: string; replacesItems: boolean }): string | null {
+  if (!isInvoiceLocked(i)) return null;
+  const why = `Invoice ${i.invoiceNumber} is issued: what it says can never be changed. Issue a credit note or a separate invoice instead.`;
+  if (change.replacesItems || change.fields.some((f) => !PAYMENT_ONLY_FIELDS.has(f))) return why;
+  if (change.status === 'DRAFT' && isInvoiceFinal(i)) return `Invoice ${i.invoiceNumber} is issued: it cannot go back to draft.`;
+  return null;
+}
+export function checkInvoiceDelete(i: { invoiceNumber: string; status: InvoiceStatus | string; issuedAt?: Date | string | null; quotationId?: string | null; confirmationId?: string | null }): string | null {
+  return isInvoiceLocked(i) ? `Invoice ${i.invoiceNumber} is issued: it can never be deleted. Issue a credit note instead.` : null;
+}

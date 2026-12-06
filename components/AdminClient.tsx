@@ -8,7 +8,8 @@ import ProfileMediaReview from '@/components/admin/ProfileMediaReview';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { SS_PLANNING } from '@/lib/planning/ssPlanning';
 import { adminSend, failureMessage } from '@/lib/adminSend';
-import { Briefcase, MessageSquare, Phone, Plus, Trash2, Edit, RefreshCw, CheckCircle, Star, ChevronRight, Database, Tag, BookOpen, Upload, X, Eye, Search, Sparkles, Users, AtSign, Globe, Link2, Receipt, Printer, Mail, TrendingUp, AlertTriangle, Send } from 'lucide-react';
+import { isInvoiceLocked } from '@/lib/invoice/lifecycle';
+import { Briefcase, MessageSquare, Phone, Plus, Trash2, Edit, RefreshCw, CheckCircle, Star, ChevronRight, Database, Tag, BookOpen, Upload, X, Eye, Search, Sparkles, Users, AtSign, Globe, Link2, Receipt, Printer, Mail, TrendingUp, AlertTriangle, Send, Lock } from 'lucide-react';
 
 // ── Cloudinary image uploader ─────────────────────────────────────────────────
 function ImageUploadField({
@@ -417,6 +418,8 @@ export default function AdminClient() {
   const [invoices, setInvoices] = useState<AnyRecord[]>([]);
   const [showInvoiceForm, setShowInvoiceForm] = useState(false);
   const [editingInvoice, setEditingInvoice] = useState<AnyRecord | null>(null);
+  // Recording money received on an issued (locked) invoice — the only thing that may still change on it.
+  const [paidEdit, setPaidEdit] = useState<{ id: string; value: string } | null>(null);
   const [previewInvoice, setPreviewInvoice] = useState<AnyRecord | null>(null);
   const [invoiceForm, setInvoiceForm] = useState(EMPTY_INVOICE_FORM);
   const [invoiceItems, setInvoiceItems] = useState<InvoiceItemForm[]>([{ ...EMPTY_INVOICE_ITEM }]);
@@ -3187,6 +3190,8 @@ Create a separate standalone invoice anyway?`)) return;
               ) : (
                 <div className="space-y-3">
                   {invoices.map((inv) => {
+                    // Issued (or made from a quotation): final for ever — no edit, no delete, never back to draft (§12).
+                    const locked = isInvoiceLocked({ status: String(inv.status), issuedAt: inv.issuedAt ?? null, quotationId: inv.quotationId ?? null, confirmationId: inv.confirmationId ?? null });
                     const statusColors: Record<string, string> = {
                       draft: 'bg-gray-100 text-gray-600',
                       sent: 'bg-blue-100 text-blue-700',
@@ -3223,24 +3228,55 @@ Create a separate standalone invoice anyway?`)) return;
                                 className="flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg hover:bg-amber-100 transition-colors">
                                 <Eye className="w-3 h-3" /> Preview
                               </button>
-                              <button onClick={() => { setEditingInvoice(inv); setInvoiceForm({ clientName: inv.clientName, clientPhone: inv.clientPhone, clientEmail: inv.clientEmail || '', clientCity: inv.clientCity || '', eventDate: inv.eventDate || '', eventType: inv.eventType || '', notes: inv.notes || '', gstEnabled: inv.gstEnabled, discountEnabled: !!(inv.discount), discount: inv.discount ? String(inv.discount) : '', amountPaid: inv.amountPaid ? String(inv.amountPaid) : '' }); setInvoiceItems(inv.items?.map((it: AnyRecord) => ({ description: it.description, customDescription: '', vendorName: it.vendorName || '', amount: String(it.amount), quantity: String(it.quantity), isFood: false, foodType: 'veg' as const, vegGuests: '', vegPrice: '', nonVegGuests: '', nonVegPrice: '' })) || [{ ...EMPTY_INVOICE_ITEM }]); setShowInvoiceForm(true); }}
-                                className="p-1.5 text-blue-500 hover:bg-blue-50 rounded-lg transition-colors">
-                                <Edit className="w-4 h-4" />
-                              </button>
-                              <button onClick={async () => { if (!confirm('Delete this invoice?')) return; await send(`/api/invoices/${inv._id}`, 'DELETE'); fetchAll(); }}
-                                className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors">
-                                <Trash2 className="w-4 h-4" />
-                              </button>
+                              {locked ? (
+                                <span title="Issued invoices can never be changed or deleted. Use a credit note or a separate invoice." className="flex items-center gap-1 text-xs font-semibold text-gray-500 bg-gray-50 border border-gray-200 px-2.5 py-1 rounded-lg">
+                                  <Lock className="w-3 h-3" /> Issued · locked
+                                </span>
+                              ) : (
+                                <>
+                                <button onClick={() => { setEditingInvoice(inv); setInvoiceForm({ clientName: inv.clientName, clientPhone: inv.clientPhone, clientEmail: inv.clientEmail || '', clientCity: inv.clientCity || '', eventDate: inv.eventDate || '', eventType: inv.eventType || '', notes: inv.notes || '', gstEnabled: inv.gstEnabled, discountEnabled: !!(inv.discount), discount: inv.discount ? String(inv.discount) : '', amountPaid: inv.amountPaid ? String(inv.amountPaid) : '' }); setInvoiceItems(inv.items?.map((it: AnyRecord) => ({ description: it.description, customDescription: '', vendorName: it.vendorName || '', amount: String(it.amount), quantity: String(it.quantity), isFood: false, foodType: 'veg' as const, vegGuests: '', vegPrice: '', nonVegGuests: '', nonVegPrice: '' })) || [{ ...EMPTY_INVOICE_ITEM }]); setShowInvoiceForm(true); }}
+                                  className="p-1.5 text-blue-500 hover:bg-blue-50 rounded-lg transition-colors">
+                                  <Edit className="w-4 h-4" />
+                                </button>
+                                <button onClick={async () => { if (!confirm('Delete this invoice?')) return; await send(`/api/invoices/${inv._id}`, 'DELETE'); fetchAll(); }}
+                                  className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors">
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                                </>
+                              )}
                             </div>
                             {/* Status update */}
                             <div className="flex gap-1.5">
-                              {(['draft', 'sent', 'paid'] as const).map(s => (
-                                <button key={s} onClick={async () => { await send(`/api/invoices/${inv._id}`, 'PUT', { status: s }); fetchAll(); }}
+                              {(['draft', 'sent', 'paid'] as const).filter(s => !(s === 'draft' && locked && inv.status !== 'draft')).map(s => (
+                                <button key={s} onClick={async () => {
+                                    if (s !== 'draft' && inv.status === 'draft' && !confirm(`Issue ${inv.invoiceNumber}? Once issued it is locked for ever: nobody can change or delete it.`)) return;
+                                    await send(`/api/invoices/${inv._id}`, 'PUT', { status: s }); fetchAll();
+                                  }}
                                   className={`text-xs px-2.5 py-1 rounded-full font-medium border transition-all capitalize ${inv.status === s ? 'border-amber-400 bg-amber-50 text-amber-700' : 'border-gray-200 text-gray-500 hover:border-amber-300'}`}>
                                   {s}
                                 </button>
                               ))}
                             </div>
+                            {locked && inv.status !== 'paid' && (
+                              paidEdit?.id === inv._id ? (
+                                <form className="flex items-center gap-1.5" onSubmit={async (ev) => {
+                                  ev.preventDefault();
+                                  if (!paidEdit) return;
+                                  const amountPaid = Number(paidEdit.value.replace(/[,\s₹]/g, ''));
+                                  if (!Number.isFinite(amountPaid)) return;
+                                  if (await send(`/api/invoices/${inv._id}`, 'PUT', { amountPaid })) { setPaidEdit(null); fetchAll(); }
+                                }}>
+                                  <label className="text-xs text-gray-500" htmlFor={`paid-${inv._id}`}>Received so far ₹</label>
+                                  <input id={`paid-${inv._id}`} inputMode="numeric" autoFocus value={paidEdit?.value ?? ''} onChange={(ev) => setPaidEdit({ id: inv._id, value: ev.target.value })}
+                                    className="w-24 text-sm border border-gray-200 rounded-lg px-2 py-1" />
+                                  <button type="submit" className="text-xs font-semibold text-white bg-amber-500 hover:bg-amber-600 px-2.5 py-1 rounded-lg">Save</button>
+                                  <button type="button" onClick={() => setPaidEdit(null)} className="text-xs text-gray-500 px-1.5 py-1">Cancel</button>
+                                </form>
+                              ) : (
+                                <button onClick={() => setPaidEdit({ id: inv._id, value: String(inv.amountPaid ?? 0) })}
+                                  className="text-xs font-semibold text-amber-700 hover:underline">Record payment</button>
+                              )
+                            )}
                           </div>
                         </div>
                       </div>

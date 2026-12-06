@@ -1,6 +1,6 @@
 /// <reference types="bun-types" />
 import { describe, test, expect } from 'bun:test';
-import { agreementFigures, balanceOf, checkBalanceInvoice, checkCreditNote, checkManualPayment, checkVoid, deriveInvoiceStatus, invoiceMoney, planBalanceInvoice } from './lifecycle';
+import { agreementFigures, balanceOf, checkBalanceInvoice, checkCreditNote, checkManualPayment, checkVoid, deriveInvoiceStatus, invoiceMoney, planBalanceInvoice, checkInvoiceDelete, checkInvoiceEdit, isInvoiceFinal, isInvoiceLocked } from './lifecycle';
 
 describe('deriveInvoiceStatus', () => {
   const base = { total: 50_000 };
@@ -108,5 +108,40 @@ describe('credit notes and void (PR 7)', () => {
     expect(checkVoid({ reason: 'Raised twice' }, { ...v, paid: 1 })).toMatchObject({ ok: false });
     expect(checkVoid({ reason: 'Raised twice' }, { ...v, credited: 1 })).toMatchObject({ ok: false });
     expect(checkVoid({ reason: '' }, v)).toMatchObject({ ok: false });
+  });
+});
+
+describe('issued invoices are final (§12, 6 Dec 2026)', () => {
+  const draft = { invoiceNumber: 'INV-T-1', status: 'DRAFT', issuedAt: null };
+  const sent = { invoiceNumber: 'INV-T-2', status: 'SENT', issuedAt: new Date() };
+  const fromQuote = { invoiceNumber: 'INV-T-3', status: 'DRAFT', issuedAt: null, quotationId: 'q1' };
+
+  test('a draft is open; an issued invoice, or one made from a quotation or confirmation, is locked', () => {
+    expect(isInvoiceLocked(draft)).toBe(false);
+    expect(isInvoiceLocked(sent)).toBe(true);
+    expect(isInvoiceLocked({ ...draft, status: 'sent' })).toBe(true); // the old admin screen sends lowercase
+    expect(isInvoiceLocked({ ...draft, issuedAt: '2026-12-06T00:00:00Z' })).toBe(true);
+    expect(isInvoiceLocked(fromQuote)).toBe(true);
+    expect(isInvoiceLocked({ ...draft, confirmationId: 'c1' })).toBe(true);
+    expect(isInvoiceFinal(fromQuote)).toBe(false); // locked, but not yet issued
+  });
+
+  test('a draft can be edited and deleted', () => {
+    expect(checkInvoiceEdit(draft, { fields: ['total', 'clientName'], replacesItems: true })).toBeNull();
+    expect(checkInvoiceDelete(draft)).toBeNull();
+  });
+
+  test('an issued invoice: no change to what it says, no new lines, never deleted', () => {
+    expect(checkInvoiceEdit(sent, { fields: ['total'], replacesItems: false })).toContain('can never be changed');
+    expect(checkInvoiceEdit(sent, { fields: ['notes'], replacesItems: false })).toContain('can never be changed');
+    expect(checkInvoiceEdit(sent, { fields: [], replacesItems: true })).toContain('can never be changed');
+    expect(checkInvoiceDelete(sent)).toContain('never be deleted');
+    expect(checkInvoiceDelete(fromQuote)).toContain('never be deleted');
+  });
+
+  test('an issued invoice: money received and status forward still move; never back to draft', () => {
+    expect(checkInvoiceEdit(sent, { fields: ['amountPaid'], replacesItems: false })).toBeNull();
+    expect(checkInvoiceEdit(sent, { fields: ['status', 'amountPaid'], status: 'PAID', replacesItems: false })).toBeNull();
+    expect(checkInvoiceEdit(sent, { fields: ['status'], status: 'DRAFT', replacesItems: false })).toContain('cannot go back to draft');
   });
 });

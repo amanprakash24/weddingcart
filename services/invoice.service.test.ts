@@ -1,6 +1,6 @@
 /// <reference types="bun-types" />
 import { describe, test, expect, mock } from 'bun:test';
-import { InvalidTransitionError } from '@/lib/errors';
+import { ConflictError, InvalidTransitionError } from '@/lib/errors';
 
 // Mocks `@/lib/prisma` wholesale (no DATABASE_URL/DB connection needed, same
 // technique used in weddingWorkspace.service.test.ts) — invoice.service.ts
@@ -104,8 +104,16 @@ describe('invoiceService.update — status:PAID requires amountPaid >= total', (
     expect(updateMock).toHaveBeenCalledTimes(1);
   });
 
-  test('status: PAID with both a new amountPaid and a new total is validated against the new total, not the existing one', async () => {
+  test('an issued invoice: its total can never change (§12) — refused before anything is written', async () => {
     const { prismaMock, updateMock } = makePrismaMock({ amountPaid: 500, total: 1000, status: 'SENT' });
+    const service = await loadServiceWith(prismaMock);
+    await expect(service.update('inv-1', { status: 'PAID', amountPaid: 1200, total: 1200 })).rejects.toThrow(ConflictError);
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  // Only a draft can still change its total (an issued invoice is final — test above).
+  test('status: PAID with both a new amountPaid and a new total is validated against the new total, not the existing one', async () => {
+    const { prismaMock, updateMock } = makePrismaMock({ amountPaid: 500, total: 1000, status: 'DRAFT' });
     const service = await loadServiceWith(prismaMock);
 
     // amountPaid (1000) would clear the *old* total (1000) but not the new one (1200).

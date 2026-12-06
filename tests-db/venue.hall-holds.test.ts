@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { runAsSystem, runInScope, type Scope } from '@/lib/ownership/scope';
 import { dbDescribe, loadApp, type App } from './helpers/app';
+import { deleteTestInvoices } from './helpers/invoices';
 import { createFixtures, type Fixtures } from './helpers/fixtures';
 
 // Option B (founder, 17 Nov 2026), on a real database through the real services: while a hall is held for one couple on a date and
@@ -69,7 +70,7 @@ dbDescribe('hall holds stop other couples accepting (real database)', () => {
     if (id) {
       await runAsSystem('test clean-up', async () => {
         await app.prisma.commercialAgreement.deleteMany({ where: { businessId: id } });
-        await app.prisma.invoice.deleteMany({ where: { businessId: id } });
+        await deleteTestInvoices(app.prisma, { businessId: id });
         await app.prisma.wedding.deleteMany({ where: { businessId: id } });
         await app.prisma.booking.deleteMany({ where: { businessId: id } });
         await app.prisma.quotation.deleteMany({ where: { businessId: id } });

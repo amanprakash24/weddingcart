@@ -1,7 +1,8 @@
 import { invoiceRepository } from '@/repositories/invoice.repository';
 import { generateInvoiceNumber } from '@/services/weddingWorkspace.service';
 import { prisma } from '@/lib/prisma';
-import { NotFoundError, InvalidTransitionError } from '@/lib/errors';
+import { NotFoundError, InvalidTransitionError, ConflictError } from '@/lib/errors';
+import { checkInvoiceDelete, checkInvoiceEdit } from '@/lib/invoice/lifecycle';
 import type { Prisma } from '@/generated/prisma/client';
 
 export interface InvoiceItemInput {
@@ -103,6 +104,14 @@ export const invoiceService = {
     const existing = await invoiceRepository.findById(id);
     if (!existing || existing.weddingId) return null;
 
+    // An issued invoice is final (§12): only its payment state may still move. The database refuses the rest too.
+    const editBlocked = checkInvoiceEdit(existing, {
+      fields: Object.keys(data).filter((k) => (data as Record<string, unknown>)[k] !== undefined),
+      status: typeof data.status === 'string' ? data.status : undefined,
+      replacesItems: items !== undefined,
+    });
+    if (editBlocked) throw new ConflictError(editBlocked);
+
     // Standalone invoices have no automated payment collection (no Razorpay
     // payment-link route exists for them), so amountPaid is a manually
     // entered field by design — but it was previously accepted with zero
@@ -157,6 +166,8 @@ export const invoiceService = {
   async delete(id: string) {
     const existing = await invoiceRepository.findById(id);
     if (!existing || existing.weddingId) throw new NotFoundError('Invoice', id);
+    const deleteBlocked = checkInvoiceDelete(existing);
+    if (deleteBlocked) throw new ConflictError(deleteBlocked);
     return invoiceRepository.delete(id);
   },
 };
