@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { QUICK_ADD_EVENT, type QuickAdd } from '@/lib/customer/whatsNext';
 
 // Guest management (Client OS phase 1, founder-approved design 19–20 Nov 2026). Used by the couple's My Wedding
 // (clientMode) and the staff wedding workspace. Each guest has a side, family group, relation, VIP flag, "comes with",
@@ -130,6 +131,15 @@ export default function GuestRsvp({ weddingId, events, initialGuests, clientMode
       : { name: g.name, phone: g.phone ?? '', accompanyingGuests: g.accompanyingGuests, side: (g.side as Side) ?? '', familyGroup: g.familyGroup ?? '', relation: g.relation ?? '', isVip: !!g.isVip, pairedGuestId: g.pairedGuestId ?? '', notes: g.notes ?? '', invited });
   };
   const close = () => { setEditing(null); setForm(null); setConfirmRemove(false); };
+  // "Invite a guest" from My Wedding's home screen (the couple's side only).
+  useEffect(() => {
+    if (!clientMode || readOnly) return;
+    const quick = (e: Event) => {
+      if ((e as CustomEvent<QuickAdd>).detail === 'guest') open('new');
+    };
+    window.addEventListener(QUICK_ADD_EVENT, quick);
+    return () => window.removeEventListener(QUICK_ADD_EVENT, quick);
+  });
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();

@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { QUICK_ADD_EVENT, type QuickAdd } from '@/lib/customer/whatsNext';
 import { useRouter } from 'next/navigation';
 import { CalendarPlus, Clock, MapPin, Pencil, Trash2 } from 'lucide-react';
 import type { ClientPortalEvent } from '@/services/clientPortal.service';
@@ -43,6 +44,16 @@ export default function CoupleFunctions({ event, plannerName }: { event: ClientP
   const open = event.access.canPlan && event.status !== 'COMPLETED' && event.status !== 'CANCELLED';
 
   const startAdd = () => { setNotice(null); setError(null); setEditing({ id: null, form: empty() }); };
+  // "Add a function" from the home screen's quick actions.
+  useEffect(() => {
+    const quick = (e: Event) => {
+      if ((e as CustomEvent<QuickAdd>).detail !== 'function' || !open) return;
+      startAdd();
+      document.getElementById('functions')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    window.addEventListener(QUICK_ADD_EVENT, quick);
+    return () => window.removeEventListener(QUICK_ADD_EVENT, quick);
+  });
   const startEdit = (f: Fn) => {
     setNotice(null);
     setError(null);

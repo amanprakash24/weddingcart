@@ -42,6 +42,8 @@ dbDescribe('Family access and permissions (real database)', () => {
     weddingId = (await app.prisma.wedding.findFirstOrThrow({ where: { sourceBookingId: booking.id } })).id;
     await app.prisma.wedding.update({ where: { id: weddingId }, data: { customerId: couple } });
     await app.prisma.guest.create({ data: { weddingId, name: 'Mausi ji', phone: '9811111111', email: 'mausi@example.com' } });
+    // one update of each kind the couple may see: a payment (money) and a document
+    await app.prisma.activityLog.createMany({ data: [{ weddingId, type: 'PAYMENT_RECEIVED', summary: 'Payment 21375 received' }, { weddingId, type: 'DOCUMENT_UPLOADED', summary: 'Menu uploaded' }] });
   });
   afterAll(async () => {
     if (fx) await fx.purge(); // the wedding goes, and its members with it (cascade)
@@ -120,6 +122,12 @@ dbDescribe('Family access and permissions (real database)', () => {
     expect(view.guests[0]).toMatchObject({ name: 'Mausi ji', phone: null, email: null, rsvpToken: '' });
     expect(JSON.stringify(view)).not.toContain('9811111111');
     expect(JSON.stringify(view)).not.toContain('21375');
+
+    // the home screen's updates: "Payment received" is money, so only those who see money get it (7 Dec 2026)
+    expect(own.activity.some((a) => a.type === 'PAYMENT_RECEIVED')).toBe(true);
+    expect(full.activity.some((a) => a.type === 'PAYMENT_RECEIVED')).toBe(true);
+    expect([...planning.activity, ...view.activity].some((a) => a.type === 'PAYMENT_RECEIVED')).toBe(false);
+    expect(planning.activity.map((a) => a.summary)).toEqual(['A document was added to your wedding']); // fixed customer words, never the staff summary
 
     // the guest list itself works for family (listForClient used to accept only the couple)
     expect((await guests.listForClient(weddingId, member.VIEW.userId)).length).toBe(1);

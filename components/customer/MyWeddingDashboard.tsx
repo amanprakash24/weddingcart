@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import PaymentReceipt from '@/components/proposal/PaymentReceipt';
 import ClientDocumentPrint, { type PrintableDocument } from '@/components/customer/ClientDocumentPrint';
 import MyWeddingPayments from '@/components/customer/MyWeddingPayments';
@@ -18,6 +18,8 @@ import GuestRsvp from '@/components/wedding/workspace/GuestRsvp';
 import VivahOsLogo from '@/components/vivah-os/VivahOsLogo';
 import ChangeLoginCode from '@/components/customer/ChangeLoginCode';
 import OsBackdrop from '@/components/os/OsBackdrop';
+import { QuickActions, RecentUpdates, TasksCard, WhatsNextCard, type Tasks } from '@/components/customer/WhatsNext';
+import { QUICK_ADD_EVENT, rsvpSummary, todayInIndia, type QuickAdd } from '@/lib/customer/whatsNext';
 import { osFontClasses } from '@/app/fonts/osFonts';
 import { contactPhone, dateRangeWords, daysToGo, daysToGoWords, rupeesShort, serviceStatus, weddingStatusWords, whatsappTo } from '@/lib/customer/myWedding';
 
@@ -130,6 +132,10 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
   const [selectedId, setSelectedId] = useState(events[0]?.id ?? '');
   const [approvals, setApprovals] = useState<Record<string, ClientPortalEvent['approvals']>>(() => Object.fromEntries(events.map((e) => [e.id, e.approvals])));
   const event = events.find((e) => e.id === selectedId) ?? events[0];
+  // The home screen's to-dos come from the checklist below, which loads them once (Client OS PR 1, 7 Dec 2026).
+  const [tasks, setTasks] = useState<Tasks>(null);
+  const onTasks = useCallback((items: Exclude<Tasks, null>) => setTasks(items), []);
+  const quickAdd = (what: QuickAdd) => window.dispatchEvent(new CustomEvent<QuickAdd>(QUICK_ADD_EVENT, { detail: what }));
 
   const header = (
     <header className="os-glass-bar sticky top-0 z-30 !rounded-none !border-x-0 !border-t-0">
@@ -183,10 +189,8 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
   const expert = event.business.isShaadiShopping ? event.coordinatorName || 'Shaadi Shopping' : event.business.name;
   const call = contactPhone(event.business);
   const guests = event.guests;
-  const coming = guests.filter((g) => g.rsvpStatus === 'ATTENDING').length;
-  const declined = guests.filter((g) => g.rsvpStatus === 'NOT_ATTENDING').length;
-  const waiting = guests.length - coming - declined;
-  const answeredPct = guests.length ? Math.round(((coming + declined) / guests.length) * 100) : 0;
+  const { coming, declined, waiting, answeredPct } = rsvpSummary(guests);
+  const today = todayInIndia();
   const open = (approvals[event.id] ?? []).filter((a) => a.status === 'PENDING_CLIENT' || a.status === 'CHANGES_REQUESTED');
   // Family access (23 Nov 2026): what this person may see. The server already removed what they may not; this only hides sections.
   const access = event.access;
@@ -223,14 +227,14 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
           {events.length > 1 && (
             <label className="flex flex-wrap items-center gap-2 text-sm font-semibold">
               Your weddings
-              <select value={event.id} onChange={(e) => setSelectedId(e.target.value)} className="min-h-11 rounded-xl border border-[var(--color-border-default)] bg-white px-3">
+              <select value={event.id} onChange={(e) => { setSelectedId(e.target.value); setTasks(null); }} className="min-h-11 rounded-xl border border-[var(--color-border-default)] bg-white px-3">
                 {events.map((e) => <option key={e.id} value={e.id}>{e.eventType} · {dayWords(e.primaryDate)} · {e.weddingNumber}</option>)}
               </select>
             </label>
           )}
 
           {/* Banner */}
-          <section aria-label="Your wedding" className="os-glass-dark relative isolate flex min-h-[260px] overflow-hidden rounded-[28px] border border-white/15 bg-[var(--color-bg-inverse)]">
+          <section aria-label="Your wedding" className="os-glass-dark relative isolate flex min-h-[190px] overflow-hidden sm:min-h-[260px] rounded-[28px] border border-white/15 bg-[var(--color-bg-inverse)]">
             {/* eslint-disable-next-line @next/next/no-img-element -- decorative brand mark behind the glass */}
             <img src="/images/vivah-os/mark-large.png" alt="" aria-hidden className="pointer-events-none absolute -right-6 top-4 -z-20 h-[62%] w-auto max-w-none opacity-50 sm:-right-4 sm:-top-20 sm:h-[160%] sm:opacity-60" />
             <div aria-hidden className="absolute -left-24 bottom-[-40%] -z-20 h-80 w-80 rounded-full bg-[var(--primary)] opacity-35 blur-3xl" />
@@ -250,6 +254,10 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
             </div>
           </section>
 
+          {/* What's next (Client OS PR 1, 7 Dec 2026): the next function, what needs them, and the things they do most */}
+          <WhatsNextCard event={event} today={today} approvalsOpen={open.length} tasks={tasks} onQuickAdd={quickAdd} />
+          <QuickActions event={event} onQuickAdd={quickAdd} helpPhone={call} />
+
           {/* Status strip */}
           <section aria-label="Where things stand" className="os-glass grid grid-cols-2 overflow-hidden rounded-[22px] border bg-white sm:grid-cols-4">
             <div className="border-b border-r border-white/70 p-4 sm:border-b-0"><p className="flex items-center gap-2 text-[15px] font-bold text-[#15803D]"><CheckCircle2 className="h-4 w-4" aria-hidden />{weddingStatusWords(event.status)}</p><p className="mt-0.5 text-xs text-[var(--color-text-muted)]">Wedding ID {event.weddingNumber}</p></div>
@@ -258,8 +266,9 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
             <div className="p-4"><p className="text-xs text-[var(--color-text-muted)]">{event.business.isShaadiShopping ? 'Your Wedding Expert' : 'Your venue'}</p><p className="text-lg font-bold">{expert}</p></div>
           </section>
 
-          {/* Three cards */}
-          <div className={`grid gap-4 ${access.canMoney ? 'md:grid-cols-3' : ''}`}>
+          {/* To-dos, guests, payments, approvals */}
+          <div className="grid gap-4 md:grid-cols-2">
+            <TasksCard tasks={tasks} today={today} />
             <section aria-labelledby="c-guests" className={`${card} flex flex-col gap-3`}>
               <h2 id="c-guests" className="flex items-center gap-2 text-[17px] font-bold"><Users className="h-5 w-5 text-[var(--color-primary-text)]" aria-hidden />Guests</h2>
               {guests.length === 0 ? (
@@ -294,11 +303,13 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
               <a href="#payments" className="mt-auto inline-flex min-h-11 items-center self-start text-sm font-bold text-[var(--color-primary-text)]">Payments &amp; receipts →</a>
             </section>}
 
-            {access.canMoney && <section aria-labelledby="c-wait" className={`${card} flex flex-col gap-3`}>
+            {access.canMoney && <section id="waiting" aria-labelledby="c-wait" className={`${card} flex scroll-mt-4 flex-col gap-3`}>
               <h2 id="c-wait" className="flex items-center gap-2 text-[17px] font-bold"><CheckCircle2 className="h-5 w-5 text-[var(--color-primary-text)]" aria-hidden />Waiting for you</h2>
               <Approvals approvals={approvals[event.id] ?? []} onDecision={decide} />
             </section>}
           </div>
+
+          <RecentUpdates activity={event.activity} />
 
           {/* Functions + contact */}
           <div className="flex flex-wrap gap-4">
@@ -319,7 +330,7 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
           </div>
 
           {/* Checklist (25 Nov 2026): a ready-made list the couple and planning family tick, edit and add to */}
-          <CoupleChecklist event={event} />
+          <CoupleChecklist key={event.id} event={event} onItems={onTasks} />
 
           {/* Payments: plan, every payment and its receipt, pay by UPI (22 Nov 2026) */}
           {access.canMoney && <MyWeddingPayments event={event} expert={expert} onReceipt={(r) => setPrinting({ kind: 'receipt', receipt: r })} />}
