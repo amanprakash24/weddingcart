@@ -10,7 +10,7 @@ const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 export interface AgreementMoneyInvoice {
   id: string;
   invoiceNumber: string;
-  kind: 'ADVANCE' | 'BALANCE' | 'OTHER';
+  kind: 'ADVANCE' | 'BALANCE' | 'OTHER' | 'ADDITIONAL';
   status: string;
   total: number;
   // The invoice's own tax line (lib/invoice/gstShare.ts). Absent on the callers that do not show it.
@@ -49,7 +49,7 @@ export interface AgreementMoneyView {
   readyToConfirm: boolean; // enough is received, the booking has not been confirmed yet
   message: string;
   stateLabel: string; // "Date held — 5 of 7 days left", "Booking confirmed", …
-  invoices: { id: string; invoiceNumber: string; kind: 'ADVANCE' | 'BALANCE' | 'OTHER'; status: string; total: number; paid: number; credited: number; outstanding: number; taxable: number; gst: number; sellerGstin: string | null }[]; // taxable + gst = total; gst is 0 and sellerGstin null on an invoice with no tax line
+  invoices: { id: string; invoiceNumber: string; kind: 'ADVANCE' | 'BALANCE' | 'OTHER' | 'ADDITIONAL'; status: string; total: number; paid: number; credited: number; outstanding: number; taxable: number; gst: number; sellerGstin: string | null }[]; // taxable + gst = total; gst is 0 and sellerGstin null on an invoice with no tax line
   payments: { id: string; invoiceNumber: string; kind: string; amount: number; method: string; reference: string | null; paidAt: string; recordedByName: string | null; receiptId: string | null }[];
   // 7 Dec 2026: payments recorded by mistake and reversed — shown struck through with the reason; they count for nothing.
   reversedPayments: { id: string; invoiceNumber: string; amount: number; method: string; reference: string | null; paidAt: string; recordedByName: string | null; reversedAt: string; reversalReason: string; reversedByName: string | null }[];

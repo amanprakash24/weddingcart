@@ -28,6 +28,7 @@ import type { PendingFunctionChange } from '@/lib/wedding/coupleFunctions';
 import { functionDeleteBlocker, functionProblem, normalizeFunction, primaryDateFor, FUNCTION_TYPE_LABELS, type FunctionFields, type FunctionType } from '@/lib/wedding/functions';
 import { ActivityType, type TaskStatus, type WeddingStatus, type VendorBookingStatus, type InvoiceStatus, type PaymentStatus, type PaymentLinkStatus, type PayoutStatus } from '@/generated/prisma/enums';
 import type { Wedding, Task, ActivityLog, Document, TimelineMilestone, Prisma } from '@/generated/prisma/client';
+import { cancellationOf } from '@/lib/invoice/cancellation';
 
 // Milestone 6 Phase 6.2 — one aggregate read model, same Workspace Loader
 // philosophy as services/leadWorkspace.service.ts's LeadWorkspace: every
@@ -113,11 +114,13 @@ export interface WeddingWorkspaceFinance {
     creditedAmount: number;
     refundOwed: number;
     creditNotes: { id: string; number: string; amount: number; gstAmount: number; reason: string; issuedAt: Date }[];
-    voidedAt: Date | null;
+    voidedAt: Date | null; // when it was cancelled (from its cancellation record)
     voidReason: string | null;
+    cancellationNumber: string | null; // CXL-… (null for one cancelled the old way)
     createdAt: Date;
     // What the invoice is for and which accepted agreement it belongs to (null for a manual invoice).
-    kind: 'ADVANCE' | 'BALANCE' | 'OTHER';
+    kind: 'ADVANCE' | 'BALANCE' | 'OTHER' | 'ADDITIONAL';
+    changeRequestId: string | null; // ADDITIONAL: the approved change request it bills
     quotationId: string | null;
     bookingId: string | null;
     issuedAt: Date | null;
@@ -573,13 +576,15 @@ export const weddingWorkspaceService = {
         gstAmount: inv.gstAmount,
         total: inv.total,
         amountPaid,
-        ...(({ outstanding, refundOwed }) => ({ outstanding, refundOwed }))(invoiceMoney({ total: inv.total, paid: amountPaid, credited: inv.creditedAmount, voided: inv.voidedAt !== null })),
+        ...(({ outstanding, refundOwed }) => ({ outstanding, refundOwed }))(invoiceMoney({ total: inv.total, paid: amountPaid, credited: inv.creditedAmount, voided: cancellationOf(inv) !== null })),
         creditedAmount: inv.creditedAmount,
         creditNotes: inv.creditNotes.map((c) => ({ id: c.id, number: c.number, amount: c.amount, gstAmount: c.gstAmount, reason: c.reason, issuedAt: c.issuedAt })),
-        voidedAt: inv.voidedAt,
-        voidReason: inv.voidReason,
+        voidedAt: cancellationOf(inv)?.at ?? null,
+        voidReason: cancellationOf(inv)?.reason ?? null,
+        cancellationNumber: cancellationOf(inv)?.number ?? null,
         createdAt: inv.createdAt,
         kind: inv.kind,
+        changeRequestId: inv.changeRequestId,
         quotationId: inv.quotationId,
         bookingId: inv.bookingId,
         issuedAt: inv.issuedAt,
@@ -1226,78 +1231,8 @@ export const weddingWorkspaceService = {
     return vendors.map((v) => ({ id: v.id, name: v.name, city: v.city, category: v.category.name }));
   },
 
-  // Sprint 7.1 — Invoice is safe to make creatable now (an internal admin
-  // record, same trust level as VendorBooking.agreedPrice: a coordinator
-  // typing in a real number). Payment is not — its schema is Razorpay-shaped
-  // (razorpayPaymentId/razorpayOrderId), so a fake "Create Payment" would
-  // either lie about money that didn't move or invent a manual-payment
-  // concept nothing has asked for. Payment creation waits for Sprint 7.2/7.5
-  // (Razorpay integration); this method deliberately never touches it.
-  async createInvoice(
-    weddingId: string,
-    input: {
-      clientName: string;
-      clientPhone: string;
-      clientEmail?: string;
-      clientCity?: string;
-      eventDate?: string;
-      eventType?: string;
-      gstEnabled: boolean;
-      gstAmount: number;
-      discount: number;
-      notes?: string;
-      items: { description: string; vendorName?: string; amount: number; quantity: number }[];
-    },
-    actorId: string | null
-  ) {
-    const wedding = await findWeddingOrThrow(weddingId);
-
-    // Server computes totals from line items — never trusts a client-sent
-    // subtotal/total. gstAmount/discount stay admin-typed inputs (no
-    // auto-calculated GST %), per docs/wedding-os/06-finance.md §5's flag
-    // that GST treatment is a real compliance question, not to be defaulted.
-    const subtotal = input.items.reduce((sum, i) => sum + i.amount * i.quantity, 0);
-    const total = subtotal - input.discount + input.gstAmount;
-
-    return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      await auditAs(tx, actorId); // finance audit: who is acting (lib/finance/audit.ts)
-      const invoiceNumber = await generateInvoiceNumber(tx);
-      const invoice = await invoiceRepository.create(
-        {
-          invoiceNumber,
-          clientName: input.clientName,
-          clientPhone: input.clientPhone,
-          clientEmail: input.clientEmail,
-          clientCity: input.clientCity,
-          eventDate: input.eventDate,
-          eventType: input.eventType,
-          subtotal,
-          discount: input.discount,
-          gstEnabled: input.gstEnabled,
-          gstAmount: input.gstAmount,
-          total,
-          notes: input.notes,
-          status: 'DRAFT',
-          customerId: wedding.customerId ?? undefined,
-          wedding: { connect: { id: weddingId } },
-          items: { create: input.items },
-        },
-        tx
-      );
-
-      await activityLogRepository.create(
-        {
-          type: ActivityType.STATUS_CHANGED,
-          summary: `Invoice ${invoiceNumber} created (₹${total.toLocaleString('en-IN')})`,
-          wedding: { connect: { id: weddingId } },
-          performedBy: actorId ? { connect: { id: actorId } } : undefined,
-        },
-        tx
-      );
-
-      return invoice;
-    });
-  },
+  // No manual invoice on a wedding (PR #288, 6 Dec 2026): a wedding's invoices come from its agreement (advance / balance) or from an
+  // approved change request (services/changeRequest.service.ts). The old "+ Create Invoice" (Sprint 7.1) is gone.
 
   async transitionStatus(weddingId: string, toStatus: WeddingStatus) {
     const wedding = await findWeddingOrThrow(weddingId);

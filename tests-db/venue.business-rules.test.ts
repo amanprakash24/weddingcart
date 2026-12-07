@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { PLATFORM_SCOPE, runAsSystem, runInScope, type Scope } from '@/lib/ownership/scope';
 import { dbDescribe, inDays, loadApp, type App } from './helpers/app';
+import { deleteTestInvoices } from './helpers/invoices';
 import { createFixtures, type Fixtures } from './helpers/fixtures';
 
 // Phase C 2b-1: what differs per business, on a real database, through the real services.
@@ -58,7 +59,7 @@ dbDescribe('per-business numbers, rules and proposal links (real database)', () 
     await runAsSystem('test clean-up', async () => {
       // Same order as fixtures.purge(): agreements, invoices (payments cascade), bookings, quotations, then the couple.
       await app.prisma.commercialAgreement.deleteMany({ where: { businessId: { in: ids } } });
-      await app.prisma.invoice.deleteMany({ where: { businessId: { in: ids } } });
+      await deleteTestInvoices(app.prisma, { businessId: { in: ids } });
       await app.prisma.booking.deleteMany({ where: { businessId: { in: ids } } });
       await app.prisma.quotation.deleteMany({ where: { businessId: { in: ids } } });
       await app.prisma.activityLog.deleteMany({ where: { consultation: { businessId: { in: ids } } } });

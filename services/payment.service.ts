@@ -10,6 +10,7 @@ import { createPaymentLink as createRazorpayPaymentLink } from '@/lib/razorpay';
 import { settleInvoiceStatus } from '@/services/invoiceWorkflow.service';
 import { startHoldIfNeeded } from '@/services/agreement.service';
 import { ConflictError, NotFoundError } from '@/lib/errors';
+import { isCancelled } from '@/lib/invoice/cancellation';
 
 type Tx = Prisma.TransactionClient;
 
@@ -77,7 +78,7 @@ export const paymentService = {
     // Server computes the amount to charge — never trusts a client value,
     // same rule createInvoice() follows for subtotal/total.
     // Money design v1, PR 7: credit notes lower what is owed; a cancelled invoice takes no payment; nothing due → no link.
-    if (invoice.voidedAt) throw new ConflictError('This invoice is cancelled — it cannot take a payment');
+    if (isCancelled(invoice)) throw new ConflictError('This invoice is cancelled — it cannot take a payment');
     const outstanding = invoice.total - invoiceAmountPaid(invoice) - invoice.creditedAmount;
     if (outstanding <= 0) throw new ConflictError('Nothing is due on this invoice');
 

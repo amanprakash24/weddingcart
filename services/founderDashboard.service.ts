@@ -3,6 +3,7 @@ import type { PipelineStage } from '@/generated/prisma/enums';
 import { commandCenterService, type CommandCenter } from '@/services/commandCenter.service';
 import { vendorPaymentService } from '@/services/vendorPayment.service';
 import { commissionRateRepository } from '@/repositories/commissionRate.repository';
+import { NOT_CANCELLED } from '@/lib/invoice/cancellation';
 
 // Sprint 5.4 — Founder Dashboard. Today's Work stays on the existing
 // leadInboxService.stats()/`/api/crm/stats` (Sprint 5.1, unchanged); this
@@ -103,7 +104,7 @@ export async function getRevenue(): Promise<RevenueSummary> {
   const now = new Date();
   const [invoices, monthAgg, paymentsTodayAgg] = await Promise.all([
     prisma.invoice.findMany({
-      where: { status: { not: 'DRAFT' }, voidedAt: null }, // a cancelled invoice counts for nothing (PR 7)
+      where: { status: { not: 'DRAFT' }, ...NOT_CANCELLED }, // a cancelled invoice counts for nothing (PR 7)
       select: {
         status: true,
         total: true,
@@ -114,7 +115,7 @@ export async function getRevenue(): Promise<RevenueSummary> {
       },
     }),
     prisma.invoice.aggregate({
-      where: { status: { not: 'DRAFT' }, voidedAt: null, createdAt: { gte: startOfMonth(now) } },
+      where: { status: { not: 'DRAFT' }, ...NOT_CANCELLED, createdAt: { gte: startOfMonth(now) } },
       _sum: { total: true, creditedAmount: true },
       _count: true,
     }),

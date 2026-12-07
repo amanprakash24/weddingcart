@@ -11,6 +11,7 @@ export const INVOICE_KIND_LABELS: Record<InvoiceKind, string> = {
   ADVANCE: 'Advance',
   BALANCE: 'Balance',
   OTHER: 'Invoice',
+  ADDITIONAL: 'Additional',
 };
 
 export const MANUAL_PAYMENT_LABELS: Record<ManualPaymentMethod, string> = {

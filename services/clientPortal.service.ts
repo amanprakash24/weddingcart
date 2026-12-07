@@ -79,7 +79,7 @@ export interface ClientPortalEvent {
       status: string;
       paymentUrl: string | null;
       // For the couple's printable invoice (22 Nov 2026)
-      kind: 'ADVANCE' | 'BALANCE' | 'OTHER';
+      kind: 'ADVANCE' | 'BALANCE' | 'OTHER' | 'ADDITIONAL';
       issuedAt: string;
       subtotal: number;
       discount: number;

@@ -1,6 +1,6 @@
 /// <reference types="bun-types" />
 import { describe, test, expect } from 'bun:test';
-import { agreementFigures, balanceOf, checkBalanceInvoice, checkCreditNote, checkManualPayment, checkVoid, deriveInvoiceStatus, invoiceMoney, planBalanceInvoice } from './lifecycle';
+import { agreementFigures, balanceOf, checkBalanceInvoice, checkCreditNote, checkManualPayment, checkVoid, deriveInvoiceStatus, invoiceMoney, planBalanceInvoice, isInvoiceFinal, isInvoiceLocked } from './lifecycle';
 
 describe('deriveInvoiceStatus', () => {
   const base = { total: 50_000 };
@@ -108,5 +108,25 @@ describe('credit notes and void (PR 7)', () => {
     expect(checkVoid({ reason: 'Raised twice' }, { ...v, paid: 1 })).toMatchObject({ ok: false });
     expect(checkVoid({ reason: 'Raised twice' }, { ...v, credited: 1 })).toMatchObject({ ok: false });
     expect(checkVoid({ reason: '' }, v)).toMatchObject({ ok: false });
+  });
+});
+
+describe('issued invoices are final (§12, 6 Dec 2026)', () => {
+  const draft = { invoiceNumber: 'INV-T-1', status: 'DRAFT', issuedAt: null };
+  const sent = { invoiceNumber: 'INV-T-2', status: 'SENT', issuedAt: new Date() };
+  const fromQuote = { invoiceNumber: 'INV-T-3', status: 'DRAFT', issuedAt: null, quotationId: 'q1' };
+
+  test('a draft is open; an issued invoice, or one made from a quotation or confirmation, is locked', () => {
+    expect(isInvoiceLocked(draft)).toBe(false);
+    expect(isInvoiceLocked(sent)).toBe(true);
+    expect(isInvoiceLocked({ ...draft, status: 'sent' })).toBe(true); // the old admin screen sends lowercase
+    expect(isInvoiceLocked({ ...draft, issuedAt: '2026-12-06T00:00:00Z' })).toBe(true);
+    expect(isInvoiceLocked(fromQuote)).toBe(true);
+    expect(isInvoiceLocked({ ...draft, confirmationId: 'c1' })).toBe(true);
+    expect(isInvoiceFinal(fromQuote)).toBe(false); // locked, but not yet issued
+  });
+
+  test('an additional invoice (from an approved change request) is locked from the start', () => {
+    expect(isInvoiceLocked({ ...draft, changeRequestId: 'cr1' })).toBe(true);
   });
 });

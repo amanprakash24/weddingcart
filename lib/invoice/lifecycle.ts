@@ -147,3 +147,13 @@ export function checkVoid(
   if (reason.length > 300) return { ok: false, error: 'Keep the reason under 300 characters' };
   return { ok: true, value: { reason } };
 }
+
+// Master instruction §12 (6 Dec 2026): an issued invoice is final — what it says never changes and it is never deleted, by anyone.
+// An invoice made from an accepted quotation or a confirmation is computed from frozen terms, so it is fixed from the moment it is
+// made. The database enforces the same rule (migration 20261206120000); this is the app's copy, for clear messages and the screens.
+export function isInvoiceFinal(i: { status: InvoiceStatus | string; issuedAt?: Date | string | null }): boolean {
+  return String(i.status).toUpperCase() !== 'DRAFT' || Boolean(i.issuedAt);
+}
+export function isInvoiceLocked(i: { status: InvoiceStatus | string; issuedAt?: Date | string | null; quotationId?: string | null; confirmationId?: string | null; changeRequestId?: string | null }): boolean {
+  return isInvoiceFinal(i) || Boolean(i.quotationId) || Boolean(i.confirmationId) || Boolean(i.changeRequestId);
+}
