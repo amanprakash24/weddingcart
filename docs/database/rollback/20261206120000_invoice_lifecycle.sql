@@ -3,6 +3,8 @@
 -- Refuses to run if anything was recorded with the new feature: it never deletes a financial record.
 -- NOT a Prisma migration: run by hand only if this migration must be undone (tested 6 Dec 2026 on a local copy of live data:
 -- schema and every row back to exactly as before, apart from the two enum values). Afterwards redeploy the previous app version.
+-- The file is UTF-8 (one function below has an em dash in its message): say so, or psql on Windows reads it as WIN1252.
+SET client_encoding = 'UTF8';
 BEGIN;
 DO $$
 BEGIN
