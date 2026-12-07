@@ -351,6 +351,9 @@ enum VendorStatus {
   DRAFT
   PENDING_VERIFICATION
   PUBLISHED
+  // Put away by the team (7 Dec 2026): never on the website, not offered in any vendor picker, hidden from the Vendors list
+  // unless its "Archived" filter is chosen. Restoring makes it a Draft again. Its records (bookings, login) are untouched.
+  ARCHIVED
 }
 
 enum VendorPriceUnit {

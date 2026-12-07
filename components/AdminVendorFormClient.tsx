@@ -29,6 +29,7 @@ const STATUSES: { value: string; label: string; hint: string }[] = [
   { value: 'DRAFT', label: 'Draft', hint: 'Not visible to the public — you’re still working on it.' },
   { value: 'PENDING_VERIFICATION', label: 'Pending Verification', hint: 'Not yet publicly visible — awaiting your team’s review.' },
   { value: 'PUBLISHED', label: 'Published', hint: 'Live on the site — appears in search, city/category pages, and the sitemap.' },
+  { value: 'ARCHIVED', label: 'Archived', hint: 'Put away — off the site and out of every vendor picker. Its bookings and login stay.' },
 ];
 
 interface Category { id: string; name: string; slug: string; }

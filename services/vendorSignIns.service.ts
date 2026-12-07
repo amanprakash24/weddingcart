@@ -18,6 +18,7 @@ type Db = Pick<typeof prisma, 'vendor' | 'loginCodeEvent' | 'loginAttempt'>;
 
 export async function listVendorSignIns(db: Db = prisma): Promise<VendorSignInRow[]> {
   const vendors = await db.vendor.findMany({
+    where: { status: { not: 'ARCHIVED' } }, // archived vendors are put away here too, as on the rest of the Vendors page
     select: {
       id: true,
       name: true,
