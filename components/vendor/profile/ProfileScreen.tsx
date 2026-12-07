@@ -210,11 +210,11 @@ export default function ProfileScreen() {
       <div className="bg-[#1E0510] px-5 pb-10 pt-9 sm:pb-12 sm:pt-12">
         <div className="mx-auto max-w-3xl">
           <p className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.3em] text-[#E8C98A]"><span className="h-px w-8 bg-[#E8C98A]/70" /> {complete ? 'Your business' : 'Welcome'}</p>
-          <h1 className="mt-3 font-playfair text-3xl leading-tight text-[#FFF7EA] sm:text-4xl">{complete ? 'Your business profile' : 'First, set up your business profile'}</h1>
+          <h1 className="mt-3 font-playfair text-3xl leading-tight text-[#FFF7EA] sm:text-4xl">{complete ? 'Your business profile' : 'Finish your business profile'}</h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#E9D9C3]/80">
             {complete
               ? 'This is what your customers see at the top of every quotation and invoice you send.'
-              : `Your name, logo and photos appear on every quotation and invoice you send. Add ${p.missing.map((m) => PROFILE_STEP_WORDS[m]).join(', ').replace(/, ([^,]*)$/, ' and $1')} to start using Vivah OS.`}
+              : `Your name, logo and photos appear on every quotation and invoice you send. Add ${p.missing.map((m) => PROFILE_STEP_WORDS[m]).join(', ').replace(/, ([^,]*)$/, ' and $1')} — your bookings and enquiries are open meanwhile.`}
           </p>
           <ol className="mt-6 flex flex-wrap gap-2">
             {steps.map((s) => (
