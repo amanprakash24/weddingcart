@@ -13,7 +13,8 @@ export const guestInputSchema = z.object({
   phone: optionalText,
   email: z.string().trim().email().nullish().or(z.literal('')),
   category: optionalText,
-  accompanyingGuests: z.coerce.number().int().min(0).max(20).default(0),
+  accompanyingGuests: z.coerce.number().int().min(0).max(20).default(0), // adults with them
+  childrenCount: z.coerce.number().int().min(0).max(20).default(0), // children with them (7 Dec 2026)
   rsvpStatus: z.nativeEnum(GuestRsvpStatus).default(GuestRsvpStatus.PENDING),
   notes: z.string().max(2000).nullish(), // "Special requirements"
   side: z.nativeEnum(GuestSide).nullish(),
