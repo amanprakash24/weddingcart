@@ -103,7 +103,7 @@ async function approveVendorApplication(app: VendorApplicationWithCategory, tx: 
 // manager somewhere, a member of Shaadi Shopping's own team — that person keeps their code and signs in with it; nothing is issued
 // and nothing is shown. (Otherwise a registration typed with someone else's number would, on approval, hand their login to
 // whoever approved it.) The same holds for any login on the internal team, code or not. Returns null in those cases.
-async function provisionVendorAccount(ownerPhone: string, vendorId: string, tx: Tx): Promise<string | null> {
+export async function provisionVendorAccount(ownerPhone: string, vendorId: string, tx: Tx): Promise<string | null> {
   const user = await tx.user.findUnique({
     where: { phone: ownerPhone },
     include: { vendorProfile: true, roles: true },

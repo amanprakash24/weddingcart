@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { Plus, Edit, Trash2, Eye, RefreshCw, Store, Search, Star } from 'lucide-react';
+import { Plus, Edit, Trash2, Eye, RefreshCw, Store, Search, Star, KeyRound } from 'lucide-react';
+import { useIsFounder } from '@/components/money/PaymentCorrection';
+import VendorSignInList from '@/components/admin/VendorSignInList';
 
 interface Category { id: string; name: string; slug: string; }
 interface VendorRow {
@@ -30,6 +32,9 @@ export default function AdminVendorListClient() {
   const [cityFilter, setCityFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  // Founder only: the vendor sign-in list (components/admin/VendorSignInList.tsx). The server refuses everyone else as well.
+  const isFounder = useIsFounder();
+  const [showSignIns, setShowSignIns] = useState(false);
 
   // Unfiltered — dashboard stats always reflect the whole vendor table, not
   // whatever the search/filter fields currently hold.
@@ -90,7 +95,17 @@ export default function AdminVendorListClient() {
             <h1 className="text-2xl font-bold text-gray-900 font-playfair">Vendors</h1>
             <p className="text-gray-500 text-sm mt-0.5">Manage your vendor listings</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {isFounder && (
+              <button
+                type="button"
+                onClick={() => setShowSignIns((s) => !s)}
+                aria-expanded={showSignIns}
+                className={`flex items-center gap-2 border px-3 py-2 rounded-xl text-sm transition-all ${showSignIns ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 text-gray-600 hover:text-gray-800 hover:bg-white'}`}
+              >
+                <KeyRound className="w-4 h-4" /> Sign-in codes
+              </button>
+            )}
             <button onClick={refresh} disabled={loading}
               className="flex items-center gap-2 text-gray-500 hover:text-gray-700 border border-gray-200 px-3 py-2 rounded-xl text-sm hover:bg-white transition-all">
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
@@ -101,6 +116,8 @@ export default function AdminVendorListClient() {
             </Link>
           </div>
         </div>
+
+        {isFounder && showSignIns && <VendorSignInList />}
 
         {/* Stats */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">

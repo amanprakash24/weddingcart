@@ -14,7 +14,7 @@ async function handlePOST(_req: NextRequest, { params }: { params: Promise<{ id:
   if (!session?.user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   if (!hasSuperAdmin(session.user.roles)) return NextResponse.json({ success: false, error: 'Only the founder can issue a new login code' }, { status: 403 });
   try {
-    const { code, mobile } = await vendorLoginCodeService.issue((await params).id);
+    const { code, mobile } = await vendorLoginCodeService.issue((await params).id, session.user.id);
     return NextResponse.json({ success: true, loginCode: code, mobile }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (err) {
     return handleApiError(err);

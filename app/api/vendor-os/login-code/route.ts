@@ -3,6 +3,7 @@ import { requireRole } from '@/lib/auth/session';
 import { Role } from '@/lib/auth/roles';
 import { handleApiError } from '@/lib/errors';
 import { vendorLoginCodeService } from '@/services/vendorLoginCode.service';
+import { VIA_VENDOR_SETTINGS } from '@/services/loginCodeEvent';
 import { MEMBER, venueScoped } from '@/lib/ownership/venueEntry';
 
 // GET  /api/vendor-os/login-code — does this login have a code, when was it set, and is it time for the monthly reminder.
@@ -27,7 +28,11 @@ async function handlePOST(req: NextRequest) {
   if (!session?.user?.id) return loggedOut();
   try {
     const body = await req.json().catch(() => ({}));
-    const result = await vendorLoginCodeService.change(session.user.id, { current: body?.current, next: body?.next, confirm: body?.confirm });
+    const result = await vendorLoginCodeService.change(session.user.id, { current: body?.current, next: body?.next, confirm: body?.confirm }, {
+      kind: 'CHANGED_BY_THEMSELVES',
+      byUserId: session.user.id,
+      via: VIA_VENDOR_SETTINGS,
+    });
     if ('errors' in result) return NextResponse.json({ success: false, error: 'Please check the highlighted fields', fieldErrors: result.errors }, { status: 400, ...noStore });
     return NextResponse.json({ success: true }, noStore);
   } catch (err) {

@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { ConflictError, NotFoundError } from '@/lib/errors';
 import { isRateLimited, recordLoginAttempt } from '@/lib/auth/rateLimit';
 import { ADMIN_ROLES, type Role } from '@/lib/auth/roles';
-import { codeEventWrite, type CodeEvent } from '@/services/loginCodeEvent';
+import { codeEventWrite, VIA_VENDOR_LIST, type CodeEvent } from '@/services/loginCodeEvent';
 import { codeNeedsReminder, generateLoginCode, isWellFormedCode, normalizeMobile, validateCodeChange, type NewCodeErrors } from '@/lib/auth/vendorCode';
 
 // The login code (built 6 Oct 2026 for vendor owners; since 7 Oct 2026 for EVERY person). A person signs in with their own mobile
@@ -89,8 +89,9 @@ export function createVendorLoginCodeService(deps: VendorLoginCodeDeps = default
     issueForUser,
 
     // The FOUNDER issues a new code for a vendor's owner (a lost code, or a vendor from before codes existed) — the route allows
-    // SUPER_ADMIN only. Returns the code — the only time it is ever readable.
-    async issue(vendorId: string): Promise<{ code: string; mobile: string | null }> {
+    // SUPER_ADMIN only. Returns the code — the only time it is ever readable. byUserId: the founder who made it, recorded with the
+    // code (7 Dec 2026) so the Vendors sign-in list can say who set it; left out = not recorded (older callers and tests).
+    async issue(vendorId: string, byUserId?: string): Promise<{ code: string; mobile: string | null }> {
       const profile = await deps.db.vendorProfile.findUnique({ where: { vendorId }, select: { userId: true, user: { select: { roles: { select: { role: true } } } } } });
       if (!profile) throw new NotFoundError('Vendor login', vendorId);
       // Whoever issues a code can sign in with it. A login that is ALSO a member of Shaadi Shopping's own team would hand over
@@ -99,7 +100,7 @@ export function createVendorLoginCodeService(deps: VendorLoginCodeDeps = default
       if (profile.user.roles.some((r) => ADMIN_ROLES.includes(r.role))) {
         throw new ConflictError('This login also belongs to a member of the Shaadi Shopping team. Only that person can change its code — from My sign-in.');
       }
-      return issueForUser(profile.userId);
+      return issueForUser(profile.userId, byUserId === undefined ? undefined : { kind: 'REPLACED', byUserId, via: VIA_VENDOR_LIST });
     },
 
     // A person changes their own code: the current one, and the new one twice. They stay signed in on this device. `event`: a
