@@ -20,6 +20,7 @@ import ChangeLoginCode from '@/components/customer/ChangeLoginCode';
 import OsBackdrop from '@/components/os/OsBackdrop';
 import { QuickActions, RecentUpdates, TasksCard, WhatsNextCard, type Tasks } from '@/components/customer/WhatsNext';
 import WeddingTimeline from '@/components/customer/WeddingTimeline';
+import { BannerLayers, ChangeBackground, type Banner } from '@/components/customer/BannerBackground';
 import { QUICK_ADD_EVENT, rsvpSummary, todayInIndia, type QuickAdd } from '@/lib/customer/whatsNext';
 import { osFontClasses } from '@/app/fonts/osFonts';
 import { contactPhone, dateRangeWords, daysToGo, daysToGoWords, rupeesShort, serviceStatus, weddingStatusWords, whatsappTo } from '@/lib/customer/myWedding';
@@ -133,6 +134,8 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
   const [selectedId, setSelectedId] = useState(events[0]?.id ?? '');
   const [approvals, setApprovals] = useState<Record<string, ClientPortalEvent['approvals']>>(() => Object.fromEntries(events.map((e) => [e.id, e.approvals])));
   const event = events.find((e) => e.id === selectedId) ?? events[0];
+  // The banner background the couple just changed, until the next page load brings it from the server (7 Dec 2026).
+  const [banners, setBanners] = useState<Record<string, Banner>>({});
   // The home screen's to-dos come from the checklist below, which loads them once (Client OS PR 1, 7 Dec 2026).
   const [tasks, setTasks] = useState<Tasks>(null);
   const onTasks = useCallback((items: Exclude<Tasks, null>) => setTasks(items), []);
@@ -236,10 +239,9 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
 
           {/* Banner */}
           <section aria-label="Your wedding" className="os-glass-dark relative isolate flex min-h-[190px] overflow-hidden sm:min-h-[260px] rounded-[28px] border border-white/15 bg-[var(--color-bg-inverse)]">
-            {/* eslint-disable-next-line @next/next/no-img-element -- decorative brand mark behind the glass */}
-            <img src="/images/vivah-os/mark-large.png" alt="" aria-hidden className="pointer-events-none absolute -right-6 top-4 -z-20 h-[62%] w-auto max-w-none opacity-50 sm:-right-4 sm:-top-20 sm:h-[160%] sm:opacity-60" />
-            <div aria-hidden className="absolute -left-24 bottom-[-40%] -z-20 h-80 w-80 rounded-full bg-[var(--primary)] opacity-35 blur-3xl" />
-            <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(100deg,rgba(15,23,42,0.85)_0%,rgba(15,23,42,0.55)_55%,rgba(15,23,42,0.35)_100%)]" />
+            <BannerLayers banner={banners[event.id] ?? event.banner} />
+            {/* The couple's own login only (familyAccess 'banner'); the server checks it again */}
+            {access.role === 'OWNER' && <ChangeBackground weddingId={event.id} banner={banners[event.id] ?? event.banner} onChange={(b) => setBanners((all) => ({ ...all, [event.id]: b }))} />}
             <div className="relative mt-auto flex max-w-[560px] flex-col gap-2.5 p-6 text-white sm:p-9">
               <div className="flex flex-wrap gap-2">
                 <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-[#4C1D95]">{weddingStatusWords(event.status)}</span>

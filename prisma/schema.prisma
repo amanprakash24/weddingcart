@@ -1395,6 +1395,10 @@ model Wedding {
   guestCount    Int?
   weddingType   String?
   totalBudget   Int? // planned budget; seeded from Consultation.totalBudget or Booking.total, editable after
+  // My Wedding banner background, set by the couple only (7 Dec 2026, lib/customer/banner.ts): a ready design and/or their own
+  // photo (our Cloudinary folder only). Null = the default design.
+  bannerTheme    String?
+  bannerImageUrl String?
 
   // Exactly one of these four is set, matching WeddingSource — the two live
   // conversion paths resolved in domain-model.md §5. @unique enforces one
