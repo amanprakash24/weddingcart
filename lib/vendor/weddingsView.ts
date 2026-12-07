@@ -78,7 +78,7 @@ export function buildVendorWeddingsView(bookings: VendorBookingRow[]): VendorWed
       venueStatus: r.venueStatus,
       nextVenueStatus: NEXT_VENUE_STATUS[r.venueStatus],
       amount: r.amount,
-      service: r.requirements?.name ?? null,
+      service: r.requirements?.name ?? r.event.service ?? null,
       overdueTasks: r.tasks.filter((t) => isOverdue(t.dueAt, t.status)).map((t) => ({ id: t.id, title: t.title })),
     }));
 
