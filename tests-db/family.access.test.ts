@@ -99,6 +99,26 @@ dbDescribe('Family access and permissions (real database)', () => {
     expect((await run(staff, 'view'))?.name).toBe('NotFoundError');
   });
 
+  test('banner background (7 Dec 2026): only the couple may change it; family see what the couple chose', async () => {
+    const { weddingBannerService: banner } = await import('@/services/weddingBanner.service');
+    for (const role of ['FULL', 'PLANNING', 'VIEW'] as const) {
+      expect((await errorOf(asCouple(weddingId, member[role].userId, () => banner.setTheme(weddingId, 'gold'), 'banner')))?.name).toBe('ForbiddenError');
+    }
+    expect((await errorOf(asCouple(weddingId, couple, () => banner.setTheme(weddingId, 'purple'), 'banner')))?.name).toBe('ValidationError');
+
+    const photo = await asCouple(weddingId, couple, () => banner.setPhoto(weddingId, 'https://res.cloudinary.com/test/image/upload/v1/shaadishopping/wedding-banner/a.jpg'), 'banner');
+    expect(photo.replaced).toBeNull();
+    const next = await asCouple(weddingId, couple, () => banner.setPhoto(weddingId, 'https://res.cloudinary.com/test/image/upload/v1/shaadishopping/wedding-banner/b.jpg'), 'banner');
+    expect(next.replaced).toContain('/a.jpg'); // the old file is handed back to be deleted
+    const seen = (await app.clientPortalService.getEventsForClient(member.VIEW.userId)).find((e) => e.id === weddingId)!;
+    expect(seen.banner.imageUrl).toContain('/b.jpg');
+
+    const themed = await asCouple(weddingId, couple, () => banner.setTheme(weddingId, 'rose'), 'banner');
+    expect(themed).toMatchObject({ banner: { theme: 'rose', imageUrl: null } }); // a design takes the photo off
+    expect(themed.replaced).toContain('/b.jpg');
+    await asCouple(weddingId, couple, () => app.prisma.wedding.update({ where: { id: weddingId }, data: { bannerTheme: null } }), 'banner');
+  });
+
   test('what each role receives: money only with full access; guest contacts hidden from view-only', async () => {
     const eventOf = async (userId: string) => (await app.clientPortalService.getEventsForClient(userId)).find((e) => e.id === weddingId)!;
     const own = await eventOf(couple);

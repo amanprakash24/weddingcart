@@ -144,6 +144,8 @@ export interface ClientPortalEvent {
   // Family access (23 Nov 2026): who is looking. OWNER = the couple; otherwise a family member's role. What a role may not see is
   // removed on the server (forRole below) — the screens only hide buttons.
   access: { role: CoupleRole; relation: string | null; canMoney: boolean; canPlan: boolean; canFamily: boolean };
+  /** The My Wedding banner background the couple chose (7 Dec 2026, lib/customer/banner.ts). */
+  banner: { theme: string | null; imageUrl: string | null };
 }
 
 // Removes what this role may not see. Without the money permission: no payments, receipts, claims, invoices, quotation, documents,
@@ -179,10 +181,11 @@ export const clientPortalService = {
   },
 
   async buildEvent(weddingId: string, businessId: string, userId: string): Promise<ClientPortalEvent> {
-    const [workspace, approvals, biz] = await Promise.all([
+    const [workspace, approvals, biz, look] = await Promise.all([
       weddingWorkspaceService.getWorkspace(weddingId),
       approvalService.listForClient(userId),
       prisma.business.findUnique({ where: { id: businessId }, select: { name: true, contactPhone: true, upiId: true, upiName: true, logoUrl: true, gstin: true } }),
+      prisma.wedding.findUnique({ where: { id: weddingId }, select: { bannerTheme: true, bannerImageUrl: true } }),
     ]);
     const [ownVendors, quoteRequests] = await Promise.all([
       prisma.coupleVendor.findMany({ where: { weddingId }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true, category: true, phone: true, price: true, notes: true, weddingEventId: true } }),
@@ -404,6 +407,7 @@ export const clientPortalService = {
         canAskForQuotes: businessId === PLATFORM_BUSINESS_ID,
         coupleBudget: null as { records: BudgetRecords; summary: BudgetSummary } | null, // filled below from the same money figures
         access: { role: 'OWNER' as const, relation: null, canMoney: true, canPlan: true, canFamily: true }, // set per person by forRole
+        banner: { theme: look?.bannerTheme ?? null, imageUrl: look?.bannerImageUrl ?? null },
       };
     }).map((event) => ({
       ...event,
