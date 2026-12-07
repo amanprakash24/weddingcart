@@ -174,12 +174,12 @@ export default function AgreementCard({ money, onRecordPayment, onRefresh, actio
 
       {money.reversedPayments.length > 0 && (
         <div className="mt-3">
-          <h3 className="text-[11px] font-bold uppercase tracking-widest text-gray-400">Reversed — recorded by mistake</h3>
+          <h3 className="text-[11px] font-bold uppercase tracking-widest text-gray-400">Deleted — recorded by mistake</h3>
           <ul className="mt-1 space-y-1 text-xs text-gray-500">
             {money.reversedPayments.map((p) => (
               <li key={p.id}>
                 <span className="line-through">{inr(p.amount)} · {METHODS.find((m) => m.value === p.method)?.label ?? p.method}{p.reference ? ` · ${p.reference}` : ''} · {dateWords(p.paidAt)} · {p.invoiceNumber}</span>
-                {' '}— reversed {dateWords(p.reversedAt)}{p.reversedByName ? ` by ${p.reversedByName}` : ''}: {p.reversalReason}
+                {' '}— deleted {dateWords(p.reversedAt)}{p.reversedByName ? ` by ${p.reversedByName}` : ''}: {p.reversalReason}
               </li>
             ))}
           </ul>

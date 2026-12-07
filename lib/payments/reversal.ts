@@ -10,16 +10,16 @@ export type ReversalCheck = { ok: true; reason: string } | { ok: false; error: s
 
 export function checkReversalReason(raw: unknown): ReversalCheck {
   const reason = typeof raw === 'string' ? raw.trim().replace(/\s+/g, ' ') : '';
-  if (reason.length < REVERSAL_REASON_MIN) return { ok: false, error: 'Say why this payment is being reversed' };
+  if (reason.length < REVERSAL_REASON_MIN) return { ok: false, error: 'Say why this payment is being deleted' };
   if (reason.length > REVERSAL_REASON_MAX) return { ok: false, error: `Keep the reason under ${REVERSAL_REASON_MAX} characters` };
   return { ok: true, reason };
 }
 
 // Why a payment cannot be reversed, or null when it can. Money that came through Razorpay really arrived: it is refunded in Razorpay.
 export function reversalRefusal(p: { status: string; razorpayPaymentId: string | null }): string | null {
-  if (p.status === 'REVERSED') return 'This payment was already reversed';
-  if (p.status !== 'SUCCESS') return 'Only a received payment can be reversed';
-  if (p.razorpayPaymentId) return 'This payment came through Razorpay — refund it in Razorpay instead of reversing it here';
+  if (p.status === 'REVERSED') return 'This payment was already deleted';
+  if (p.status !== 'SUCCESS') return 'Only a received payment can be deleted';
+  if (p.razorpayPaymentId) return 'This payment came through Razorpay — refund it in Razorpay instead of deleting it here';
   return null;
 }
 
@@ -73,7 +73,7 @@ export function checkPaymentEdit(raw: { reference?: unknown; paidAt?: unknown; r
 
 // Why a payment cannot be edited, or null when it can.
 export function editRefusal(p: { status: string; razorpayPaymentId: string | null }): string | null {
-  if (p.status === 'REVERSED') return 'This payment was reversed: it cannot be changed';
+  if (p.status === 'REVERSED') return 'This payment was deleted: it cannot be changed';
   if (p.status !== 'SUCCESS') return 'Only a received payment can be edited';
   if (p.razorpayPaymentId) return 'This payment came through Razorpay — its details come from Razorpay and cannot be edited';
   return null;

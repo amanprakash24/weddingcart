@@ -271,7 +271,7 @@ function InvoiceCard({
           {invoice.payments.map((p) => p.status === 'REVERSED' ? (
             <li key={p.id} className="text-xs text-gray-400">
               <span className="line-through">{money(p.amount)} via {p.method} — {new Date(p.paidAt).toLocaleDateString()}{p.reference ? ` · ref ${p.reference}` : ''}</span>
-              {' '}— reversed (recorded by mistake){p.reversalReason ? `: ${p.reversalReason}` : ''}
+              {' '}— deleted (recorded by mistake){p.reversalReason ? `: ${p.reversalReason}` : ''}
             </li>
           ) : (
             <li key={p.id} className="text-xs text-gray-500 flex flex-wrap items-center justify-between gap-1">

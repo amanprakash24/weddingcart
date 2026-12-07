@@ -55,13 +55,13 @@ dbDescribe('Reversing a payment recorded by mistake (real database)', () => {
     expect(after.reversedPayments).toMatchObject([{ id: payment.id, amount: 12300, reversalReason: 'DBTEST demo entry, no money received' }]);
 
     // twice is refused
-    expect((await errorOf(rev.reversePayment({ quotationId: quotation.id }, payment.id, { reason: 'DBTEST again' }, null)))?.message).toMatch(/already reversed/);
+    expect((await errorOf(rev.reversePayment({ quotationId: quotation.id }, payment.id, { reason: 'DBTEST again' }, null)))?.message).toMatch(/already deleted/);
     // the real payment can be recorded with the same reference
     await app.agreement.recordAgreementPayment(quotation.id, { amount: 5000, method: 'UPI', reference: 'DBTEST-DEMO' }, null);
     expect((await app.agreement.loadAgreementMoney(quotation.id)).received).toBe(5000);
 
     // the timeline says what happened
-    const note = await app.prisma.activityLog.findFirst({ where: { summary: { startsWith: 'Payment reversed: ₹12,300' } } });
+    const note = await app.prisma.activityLog.findFirst({ where: { summary: { startsWith: 'Payment deleted (recorded by mistake): ₹12,300' } } });
     expect(note?.summary).toContain('DBTEST demo entry');
   });
 
@@ -111,7 +111,7 @@ dbDescribe('Reversing a payment recorded by mistake (real database)', () => {
     const after = await app.agreement.loadAgreementMoney(quotation.id);
     expect(after.bookingConfirmed).toBe(true);
     expect(after.received).toBe(0);
-    const note = await app.prisma.activityLog.findFirst({ where: { weddingId, summary: { startsWith: 'Payment reversed' } } });
+    const note = await app.prisma.activityLog.findFirst({ where: { weddingId, summary: { startsWith: 'Payment deleted' } } });
     expect(note?.summary).toContain('The booking stays confirmed');
 
     // receipts: the reversed payment has none; the wedding's finance shows it as reversed
@@ -186,7 +186,7 @@ dbDescribe('Reversing a payment recorded by mistake (real database)', () => {
     expect((await errorOf(rev.editPayment({ quotationId: quotation.id }, split[0].id, { paidAt: '2099-01-01' }, null)))?.message).toMatch(/future/);
     const other = (await paymentsOf(quotation.id)).find((p) => p.reference === 'DBTEST-OTHER')!;
     await rev.reversePayment({ quotationId: quotation.id }, other.id, { reason: 'DBTEST wrong' }, null);
-    expect((await errorOf(rev.editPayment({ quotationId: quotation.id }, other.id, { reference: 'DBTEST-X' }, null)))?.message).toMatch(/reversed/);
+    expect((await errorOf(rev.editPayment({ quotationId: quotation.id }, other.id, { reference: 'DBTEST-X' }, null)))?.message).toMatch(/deleted/);
     expect((await errorOf(rev.editPayment({ quotationId: 'not-this-one' }, split[0].id, { reference: 'DBTEST-X' }, null)))?.name).toMatch(/NotFound/);
   });
 });

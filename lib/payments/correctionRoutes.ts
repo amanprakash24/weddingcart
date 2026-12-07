@@ -17,7 +17,7 @@ async function founderGuard(target: MoneyTarget, what: string) {
 }
 
 export async function handleReverse(req: NextRequest, target: MoneyTarget, scope: ReversalScope, paymentId: string) {
-  const guard = await founderGuard(target, 'reverse a payment');
+  const guard = await founderGuard(target, 'delete a payment');
   if (guard instanceof NextResponse) return guard;
   const { session } = guard;
   try {

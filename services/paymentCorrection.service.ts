@@ -84,7 +84,7 @@ export async function reversePayment(scope: ReversalScope, paymentId: string, in
     // Re-read under the locks: whoever reverses second sees the first one's work.
     const rows = await tx.payment.findMany({ where: { id: { in: siblings.map((p) => p.id) } }, include: { invoice: { select: { id: true, invoiceNumber: true, weddingId: true, quotationId: true, confirmationId: true, kind: true } } }, orderBy: { amount: 'desc' } });
     for (const row of rows) {
-      if (!inScope(scope, row.invoice)) throw new ConflictError('This payment was split over another record’s invoice — ask for help to reverse it');
+      if (!inScope(scope, row.invoice)) throw new ConflictError('This payment was split over another record’s invoice — ask for help to delete it');
       const refusal = reversalRefusal(row);
       if (refusal) throw new ConflictError(refusal);
     }
@@ -112,7 +112,7 @@ export async function reversePayment(scope: ReversalScope, paymentId: string, in
     const first = rows[0];
     const where = rows.map((r) => `${inr(r.amount)} on ${r.invoice.invoiceNumber}`).join(' and ');
     const summary =
-      `Payment reversed: ${inr(total)} by ${METHOD_LABEL[first.method] ?? first.method}${first.reference ? ` (ref ${first.reference})` : ''} recorded for ${istDate(first.paidAt)}` +
+      `Payment deleted (recorded by mistake): ${inr(total)} by ${METHOD_LABEL[first.method] ?? first.method}${first.reference ? ` (ref ${first.reference})` : ''} recorded for ${istDate(first.paidAt)}` +
       `${rows.length > 1 ? ` (${where})` : ` on ${first.invoice.invoiceNumber}`} — reason: ${reason}.` +
       (received !== null ? ` ${inr(received)} is now counted as received.` : '') +
       (shortfall ? ` The booking stays confirmed, but ${inr(shortfall)} of the confirmation amount is no longer received.` : '');

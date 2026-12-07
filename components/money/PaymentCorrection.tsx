@@ -29,7 +29,7 @@ export function CorrectionButtons({ onOpen }: { onOpen: (kind: CorrectionKind) =
   return (
     <span className="inline-flex gap-1">
       <button type="button" onClick={() => onOpen('edit')} className="min-h-8 rounded-md px-2 text-xs font-medium text-gray-700 hover:bg-gray-100">Edit</button>
-      <button type="button" onClick={() => onOpen('reverse')} className="min-h-8 rounded-md px-2 text-xs font-medium text-red-600 hover:bg-red-50">Reverse</button>
+      <button type="button" onClick={() => onOpen('reverse')} className="min-h-8 rounded-md px-2 text-xs font-medium text-red-600 hover:bg-red-50">Delete</button>
     </span>
   );
 }
@@ -65,7 +65,7 @@ export function CorrectionForm({ kind, payment, baseUrl, together, onCancel, onD
     try {
       if (reversing) {
         const o = (await send(`${baseUrl}/reverse`, 'POST', { reason })) as ReverseOutcome;
-        await onDone(`${inr(o.total)} reversed — it no longer counts as received.${o.confirmationShortfall ? ` The booking stays confirmed, but ${inr(o.confirmationShortfall)} of the confirmation amount is now missing.` : ''}`);
+        await onDone(`${inr(o.total)} deleted — it no longer counts as received.${o.confirmationShortfall ? ` The booking stays confirmed, but ${inr(o.confirmationShortfall)} of the confirmation amount is now missing.` : ''}`);
       } else {
         const r = (await send(baseUrl, 'PATCH', { reference: reference.trim() || null, paidAt: paidOn, reason: reason.trim() || null })) as { changed: string[] };
         await onDone(r.changed.length ? `Payment corrected: ${r.changed.join('; ')}.` : 'Nothing was changed.');
@@ -77,19 +77,19 @@ export function CorrectionForm({ kind, payment, baseUrl, together, onCancel, onD
   };
 
   return (
-    <div role="group" aria-label={reversing ? 'Reverse this payment' : 'Edit this payment'} className={`rounded-lg border p-3 text-left text-xs text-gray-700 ${reversing ? 'border-red-100 bg-red-50' : 'border-gray-200 bg-gray-50'}`}>
+    <div role="group" aria-label={reversing ? 'Delete this payment' : 'Edit this payment'} className={`rounded-lg border p-3 text-left text-xs text-gray-700 ${reversing ? 'border-red-100 bg-red-50' : 'border-gray-200 bg-gray-50'}`}>
       <p className={`font-semibold ${reversing ? 'text-red-800' : 'text-gray-900'}`}>
-        {reversing ? `Reverse ${inr(payment.amount)}?` : `Edit the ${inr(payment.amount)} payment`}
+        {reversing ? `Delete ${inr(payment.amount)}?` : `Edit the ${inr(payment.amount)} payment`}
         <span className="ml-1 font-normal text-gray-500">— paid {new Date(payment.paidAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}{payment.reference ? `, ref ${payment.reference}` : ''}</span>
       </p>
       {reversing ? (
         <p className="mt-1 max-w-prose">
-          Use this only for a payment recorded by mistake. It stays on record, marked reversed with your reason, and stops counting as received.
-          {together ? ` It was recorded together with ${together}, which is reversed too.` : ''} A booking that is already confirmed stays confirmed.
+          Use this only for a payment recorded by mistake. It stops counting as received everywhere, but stays listed, struck through with your reason, so the books show what happened.
+          {together ? ` It was recorded together with ${together}, which is deleted too.` : ''} A booking that is already confirmed stays confirmed.
         </p>
       ) : (
         <p className="mt-1 max-w-prose">
-          Correct the UTR / reference or the date it was paid. The amount cannot be changed here — reverse the payment and record it again.
+          Correct the UTR / reference or the date it was paid. The amount cannot be changed here — delete the payment and record it again.
           {together ? ` It was recorded together with ${together}, which changes too.` : ''}
         </p>
       )}
@@ -101,14 +101,14 @@ export function CorrectionForm({ kind, payment, baseUrl, together, onCancel, onD
           </>
         )}
         <label className={`block font-medium text-gray-800 ${reversing ? 'sm:col-span-3' : ''}`}>
-          {reversing ? 'Why is it being reversed?' : 'Why (optional)'}
+          {reversing ? 'Why is it being deleted?' : 'Why (optional)'}
           <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder={reversing ? 'e.g. Test entry — no money received' : 'e.g. UTR typed wrong'} className={field} />
         </label>
       </div>
       {error && <p role="alert" className="mt-1 text-red-700">{error}</p>}
       <div className="mt-2 flex flex-wrap gap-2">
         <button type="button" disabled={busy || (reversing ? reason.trim().length < 3 : unchanged || !paidOn)} onClick={submit} className={`min-h-10 rounded-lg px-3 py-2 text-sm font-semibold text-white disabled:opacity-40 ${reversing ? 'bg-red-600' : 'bg-gray-900'}`}>
-          {busy ? 'Saving…' : reversing ? 'Reverse payment' : 'Save changes'}
+          {busy ? 'Saving…' : reversing ? 'Delete payment' : 'Save changes'}
         </button>
         <button type="button" disabled={busy} onClick={onCancel} className="min-h-10 rounded-lg px-3 py-2 text-sm text-gray-600 hover:bg-white">Cancel</button>
       </div>

@@ -5,7 +5,7 @@ import { expectedInvoiceStatus } from '@/lib/finance/reconciliation';
 
 describe('reversing a payment recorded by mistake', () => {
   test('a reason is required, tidied, and capped', () => {
-    expect(checkReversalReason(undefined)).toEqual({ ok: false, error: 'Say why this payment is being reversed' });
+    expect(checkReversalReason(undefined)).toEqual({ ok: false, error: 'Say why this payment is being deleted' });
     expect(checkReversalReason('  ab ')).toMatchObject({ ok: false });
     expect(checkReversalReason('  Demo   entry  ')).toEqual({ ok: true, reason: 'Demo entry' });
     expect(checkReversalReason('x'.repeat(301))).toMatchObject({ ok: false });
@@ -60,7 +60,7 @@ describe('editing the reference or the date of a payment', () => {
   });
   test('only a received manual payment can be edited', () => {
     expect(editRefusal({ status: 'SUCCESS', razorpayPaymentId: null })).toBeNull();
-    expect(editRefusal({ status: 'REVERSED', razorpayPaymentId: null })).toMatch(/reversed/);
+    expect(editRefusal({ status: 'REVERSED', razorpayPaymentId: null })).toMatch(/deleted/);
     expect(editRefusal({ status: 'SUCCESS', razorpayPaymentId: 'pay_1' })).toMatch(/Razorpay/);
   });
 });

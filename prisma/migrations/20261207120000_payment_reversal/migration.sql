@@ -17,12 +17,12 @@ ALTER TABLE "payments" ADD CONSTRAINT "payments_reversedById_fkey" FOREIGN KEY (
 CREATE FUNCTION payment_reversal_rules() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF OLD."status"::text = 'REVERSED' THEN
-    RAISE EXCEPTION 'This payment was reversed: it cannot be changed';
+    RAISE EXCEPTION 'This payment was deleted: it cannot be changed';
   END IF;
   IF NEW."status"::text = 'REVERSED' THEN
-    IF OLD."status"::text <> 'SUCCESS' THEN RAISE EXCEPTION 'Only a received payment can be reversed'; END IF;
-    IF OLD."razorpayPaymentId" IS NOT NULL THEN RAISE EXCEPTION 'A Razorpay payment is refunded in Razorpay, not reversed'; END IF;
-    IF NEW."reversalReason" IS NULL OR length(btrim(NEW."reversalReason")) < 3 THEN RAISE EXCEPTION 'Say why the payment is reversed'; END IF;
+    IF OLD."status"::text <> 'SUCCESS' THEN RAISE EXCEPTION 'Only a received payment can be deleted'; END IF;
+    IF OLD."razorpayPaymentId" IS NOT NULL THEN RAISE EXCEPTION 'A Razorpay payment is refunded in Razorpay, not deleted'; END IF;
+    IF NEW."reversalReason" IS NULL OR length(btrim(NEW."reversalReason")) < 3 THEN RAISE EXCEPTION 'Say why the payment is deleted'; END IF;
     IF NEW."reversedAt" IS NULL THEN RAISE EXCEPTION 'A reversal needs its time'; END IF;
     IF NEW."amount" <> OLD."amount" OR NEW."invoiceId" <> OLD."invoiceId" OR NEW."method" <> OLD."method" OR NEW."paidAt" <> OLD."paidAt"
        OR NEW."reference" IS DISTINCT FROM OLD."reference" OR NEW."recordedById" IS DISTINCT FROM OLD."recordedById"
