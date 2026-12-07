@@ -20,6 +20,7 @@ function row(overrides: Partial<VendorBookingRow> = {}): VendorBookingRow {
       venueName: 'Grand Hall',
       venueAddress: null,
       city: 'Patna',
+      service: null,
       functions: [],
     },
     requirements: { name: 'Standard Sound Package', description: '' },
@@ -115,5 +116,16 @@ describe('buildVendorWeddingsView', () => {
       expect(cards[0].bookings.find((b) => b.id === 'vb-1')?.venueStatus).toBe('PENDING');
       expect(cards[0].bookings.find((b) => b.id === 'vb-2')?.venueStatus).toBe('READY');
     });
+  });
+});
+
+describe('what was booked (7 Dec 2026)', () => {
+  test('two services at one function are told apart by their quotation line; a package name still wins', () => {
+    const rows = [
+      row({ id: 'vb-1', event: { ...row().event, service: 'Veg Platinum' }, requirements: null }),
+      row({ id: 'vb-2', event: { ...row().event, service: 'Decoration' }, requirements: { name: 'Gold package', description: '' } }),
+      row({ id: 'vb-3', requirements: null }),
+    ];
+    expect(buildVendorWeddingsView(rows)[0].bookings.map((b) => b.service)).toEqual(['Veg Platinum', 'Gold package', null]);
   });
 });
