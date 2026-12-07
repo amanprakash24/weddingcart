@@ -137,6 +137,9 @@ export interface WeddingWorkspaceFinance {
       reference: string | null;
       recordedByName: string | null;
       receiptId: string | null;
+      reversalReason: string | null; // 7 Dec 2026: set on a payment recorded by mistake and reversed (status REVERSED)
+      reversedAt: Date | null;
+      reversedByName: string | null;
     }[];
     paymentLinks: {
       id: string;
@@ -557,7 +560,7 @@ export const weddingWorkspaceService = {
       .filter((vb) => vb.status !== 'CANCELLED' && vb.status !== 'DECLINED')
       .reduce((sum, vb) => sum + vb.agreedPrice, 0);
 
-    const payerNames = await resolveUserNames(invoices.flatMap((inv) => inv.payments.map((p) => p.recordedById)));
+    const payerNames = await resolveUserNames(invoices.flatMap((inv) => inv.payments.flatMap((p) => [p.recordedById, p.reversedById])));
     const financeInvoices = invoices.map((inv) => {
       const amountPaid = inv.payments
         .filter((p) => p.status === 'SUCCESS')
@@ -603,6 +606,9 @@ export const weddingWorkspaceService = {
           reference: p.reference,
           recordedByName: p.recordedById ? (payerNames.get(p.recordedById) ?? null) : null,
           receiptId: p.receiptId,
+          reversalReason: p.reversalReason,
+          reversedAt: p.reversedAt,
+          reversedByName: p.reversedById ? (payerNames.get(p.reversedById) ?? null) : null,
         })),
         paymentLinks: inv.paymentLinks.map((l) => ({
           id: l.id,

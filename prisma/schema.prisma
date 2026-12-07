@@ -143,6 +143,7 @@ model User {
   weddingMemberships        WeddingMember[] // family members of a couple's wedding (23 Nov 2026)
   platformReviewsModerated  PlatformReview[] @relation("PlatformReviewModeratedBy")
   paymentsRecorded          Payment[]           @relation("PaymentRecordedBy")
+  paymentsReversed          Payment[]           @relation("PaymentReversedBy")
   paymentSubmissionsReviewed PaymentSubmission[] @relation("PaymentSubmissionReviewedBy")
   reviewsModerated           Review[]            @relation("ReviewModeratedBy")
   leadsAssigned             Lead[]              @relation("LeadAssignedTo")
@@ -2110,6 +2111,8 @@ enum PaymentStatus {
   SUCCESS
   FAILED
   REFUNDED
+  // 7 Dec 2026: recorded by mistake. The row stays (with who, when and why) and counts for nothing; never deleted.
+  REVERSED
 }
 
 model Payment {
@@ -2135,6 +2138,12 @@ model Payment {
   recordedBy     User?   @relation("PaymentRecordedBy", fields: [recordedById], references: [id])
   receiptId      String?
   idempotencyKey String? @unique
+
+  // A payment recorded by mistake is reversed, never deleted (services/paymentCorrection.service.ts; database rules in the migration).
+  reversedAt     DateTime?
+  reversedById   String?
+  reversedBy     User?     @relation("PaymentReversedBy", fields: [reversedById], references: [id])
+  reversalReason String?
 
   @@index([receiptId])
   // Record ownership (docs/wedding-os/15-record-ownership.md). Phase A: every row belongs to Shaadi Shopping by default; Phase B
