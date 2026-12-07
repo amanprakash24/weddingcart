@@ -165,8 +165,11 @@ export function forRole(event: ClientPortalEvent, role: CoupleRole, relation: st
     ownVendors: event.ownVendors.map((v) => ({ ...v, price: null })),
     quoteRequests: event.quoteRequests.map((r) => ({ ...r, staffNote: null })),
     coupleBudget: null,
+    // The home screen's updates (7 Dec 2026): "Payment received" is about money too, so it goes with the rest of it.
+    activity: event.activity.filter((a) => !MONEY_ACTIVITY.has(a.type)),
   };
 }
+const MONEY_ACTIVITY = new Set(['PAYMENT_RECEIVED']);
 
 export const clientPortalService = {
   async getEventsForClient(userId: string): Promise<ClientPortalEvent[]> {
