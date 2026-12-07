@@ -350,7 +350,7 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
           {/* Guests & RSVP (the existing guest list — step 2 redesigns it) */}
           <section id="guests" aria-labelledby="c-guestlist" className="scroll-mt-4">
             <h2 id="c-guestlist" className="sr-only">Guests and RSVP</h2>
-            <GuestRsvp weddingId={event.id} events={event.functions.map((f) => ({ id: f.id, type: f.name, label: f.name, date: f.date }))} initialGuests={event.guests} clientMode readOnly={!access.canPlan} />
+            <GuestRsvp weddingId={event.id} events={event.functions.map((f) => ({ id: f.id, type: f.name, label: f.name, date: f.date }))} initialGuests={event.guests} clientMode readOnly={!access.canPlan} inviteFrom={names} />
           </section>
 
           {/* Documents */}

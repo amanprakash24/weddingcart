@@ -188,4 +188,19 @@ dbDescribe('guest RSVP links and guest edits (real database)', () => {
     const plain = await inV(() => guests.create(weddingId, { name: 'DBTEST No Children' }));
     expect((await inV(() => app.prisma.guest.findUniqueOrThrow({ where: { id: plain.id } }))).childrenCount).toBe(0);
   });
+  test('7. invitations (7 Dec 2026): tapping WhatsApp records when; a guest of another wedding is refused; the invitation page gets times, address and banner but not the wedding number', async () => {
+    const guest = await inV(() => guests.create(weddingId, { name: 'DBTEST Invitee', phone: '9000000099' }));
+    expect(guest.invitedAt).toBeNull();
+    const marked = await inV(() => guests.markInvited(weddingId, guest.id));
+    expect(marked.invitedAt).toBeInstanceOf(Date);
+    const wrong = await inV(() => guests.markInvited('00000000-0000-4000-8000-000000000000', guest.id)).then(() => null, (e: Error) => e);
+    expect(wrong?.name).toBe('NotFoundError');
+
+    await inV(() => app.prisma.weddingEvent.update({ where: { id: eventId }, data: { endTime: '23:00', venueAddress: 'Main Road' } }));
+    const linkScope = await scopeForRsvpToken(guest.rsvpToken);
+    const seen = await runInScope(linkScope, () => guests.getPublicByToken(guest.rsvpToken));
+    expect(seen?.wedding.events[0]).toMatchObject({ id: eventId, endTime: '23:00', venueAddress: 'Main Road' });
+    expect(seen?.wedding).toHaveProperty('bannerTheme');
+    expect(seen?.wedding).not.toHaveProperty('weddingNumber');
+  });
 });
