@@ -7,7 +7,7 @@ import { platformScoped } from '@/lib/ownership/entry';
 import { withoutOwnerContact } from '@/lib/vendor/publicVendor';
 import { readJsonBody } from '@/lib/readJsonBody';
 
-const VALID_STATUSES: VendorStatus[] = ['DRAFT', 'PENDING_VERIFICATION', 'PUBLISHED'];
+const VALID_STATUSES: VendorStatus[] = ['DRAFT', 'PENDING_VERIFICATION', 'PUBLISHED', 'ARCHIVED'];
 
 async function handleGET(req: NextRequest) {
   try {

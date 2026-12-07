@@ -1218,7 +1218,8 @@ export const weddingWorkspaceService = {
   async searchVendors(q: string) {
     if (q.trim().length < 2) return [];
     const vendors = await prisma.vendor.findMany({
-      where: { name: { contains: q.trim(), mode: 'insensitive' } },
+      // An archived vendor (7 Dec 2026) is not offered for new bookings.
+      where: { name: { contains: q.trim(), mode: 'insensitive' }, status: { not: 'ARCHIVED' } },
       select: { id: true, name: true, city: true, category: { select: { name: true } } },
       orderBy: { name: 'asc' },
       take: 10,

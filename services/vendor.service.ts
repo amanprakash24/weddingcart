@@ -72,7 +72,8 @@ function buildWhere(params: VendorSearchParams): Prisma.VendorWhereInput {
   if (params.category) where.category = { slug: params.category };
   if (params.city) where.city = params.city;
   if (params.featured) where.isFeatured = true;
-  if (params.status) where.status = Array.isArray(params.status) ? { in: params.status } : params.status;
+  // No status asked for (the team's "all"): every vendor except the archived ones (7 Dec 2026) — only asking for ARCHIVED shows them.
+  where.status = params.status ? (Array.isArray(params.status) ? { in: params.status } : params.status) : { not: 'ARCHIVED' };
   if (params.minRating !== undefined) where.rating = { gte: params.minRating };
   if (params.minPrice !== undefined) where.priceMin = { gte: params.minPrice };
   if (params.maxPrice !== undefined) where.priceMax = { lte: params.maxPrice };
