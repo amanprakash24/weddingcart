@@ -113,6 +113,7 @@ dbDescribe('Family access and permissions (real database)', () => {
     const planning = await eventOf(member.PLANNING.userId);
     expect(planning.access).toMatchObject({ role: 'PLANNING', canMoney: false, canPlan: true });
     expect(planning.money).toMatchObject({ agreed: 0, received: 0, receipts: [], claims: [] });
+    expect(planning.money.plan.steps).toEqual([]); // the timeline's payment dates come only from here (7 Dec 2026)
     expect([planning.quotation, planning.budget, planning.finance.invoices.length, planning.finance.payments.length, planning.documents.length, planning.approvals.length]).toEqual([null, null, 0, 0, 0, 0]);
     expect(JSON.stringify(planning)).not.toContain('21375');
     expect(planning.guests[0]).toMatchObject({ name: 'Mausi ji', phone: '9811111111' });
