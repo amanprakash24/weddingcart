@@ -7,6 +7,7 @@ import { dateWords } from '@/lib/wedding/controlRoom';
 import { isoFromDateInput } from '@/lib/wedding/planTasks';
 import PaymentSubmissions from '@/components/money/PaymentSubmissions';
 import PaymentScheduleEditor from '@/components/money/PaymentScheduleEditor';
+import { CorrectionButtons, CorrectionForm, useIsFounder, type CorrectionKind } from '@/components/money/PaymentCorrection';
 
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 const METHODS: { value: string; label: string }[] = [
@@ -48,6 +49,13 @@ export default function AgreementCard({ money, onRecordPayment, onRefresh, actio
   const [recording, setRecording] = useState(defaultRecording);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const progress = money.confirmationAmount > 0 ? Math.min(1, money.received / money.confirmationAmount) : 0;
+  const isFounder = useIsFounder();
+  const [correcting, setCorrecting] = useState<{ id: string; kind: CorrectionKind } | null>(null);
+  // the other part(s) of a receipt split over the advance and the balance invoice — reversed with it
+  const togetherWith = (p: AgreementMoneyView['payments'][number]) => {
+    const others = p.receiptId ? money.payments.filter((o) => o.receiptId === p.receiptId && o.id !== p.id) : [];
+    return others.length ? others.map((o) => `${inr(o.amount)} on ${o.invoiceNumber}`).join(' and ') : null;
+  };
 
   return (
     <section aria-label="Booking agreement and money" className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5">
@@ -120,20 +128,61 @@ export default function AgreementCard({ money, onRecordPayment, onRefresh, actio
       {money.payments.length > 0 && (
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[520px] text-left text-xs">
-            <thead className="uppercase tracking-wide text-gray-400"><tr><th className="pb-1.5 font-medium">Date</th><th className="pb-1.5 font-medium">Amount</th><th className="pb-1.5 font-medium">How</th><th className="pb-1.5 font-medium">Reference</th><th className="pb-1.5 font-medium">Recorded by</th><th className="pb-1.5 font-medium">Invoice</th></tr></thead>
+            <thead className="uppercase tracking-wide text-gray-400"><tr><th className="pb-1.5 font-medium">Date</th><th className="pb-1.5 font-medium">Amount</th><th className="pb-1.5 font-medium">How</th><th className="pb-1.5 font-medium">Reference</th><th className="pb-1.5 font-medium">Recorded by</th><th className="pb-1.5 font-medium">Invoice</th>{isFounder && <th className="pb-1.5 font-medium"><span className="sr-only">Correct</span></th>}</tr></thead>
             <tbody>
               {money.payments.map((p) => (
-                <tr key={p.id} className="border-t border-gray-100 text-gray-700">
+                <tr key={p.id} className={`border-t border-gray-100 text-gray-700 ${correcting?.id === p.id ? 'bg-amber-50' : ''}`}>
                   <td className="py-1.5">{dateWords(p.paidAt)}</td>
                   <td className="py-1.5 font-semibold tabular-nums">{inr(p.amount)}</td>
                   <td className="py-1.5">{METHODS.find((m) => m.value === p.method)?.label ?? p.method}</td>
                   <td className="py-1.5">{p.reference ?? '—'}</td>
                   <td className="py-1.5">{p.recordedByName ?? '—'}</td>
                   <td className="py-1.5">{p.invoiceNumber}</td>
+                  {isFounder && (
+                    <td className="py-1.5 text-right">
+                      <CorrectionButtons onOpen={(kind) => { setNotice(null); setCorrecting({ id: p.id, kind }); }} />
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* The correction form sits under the table, at the card's full width: the table scrolls sideways on a phone. */}
+      {isFounder && correcting && (() => {
+        const p = money.payments.find((x) => x.id === correcting.id);
+        return p ? (
+          <div className="mt-2">
+            <CorrectionForm
+              key={`${p.id}-${correcting.kind}`}
+              kind={correcting.kind}
+              payment={p}
+              baseUrl={`/api/quotations/${money.quotationId}/payments/${p.id}`}
+              together={togetherWith(p)}
+              onCancel={() => setCorrecting(null)}
+              onDone={async (text) => {
+                setCorrecting(null);
+                setNotice({ ok: true, text });
+                await onRefresh?.();
+              }}
+            />
+          </div>
+        ) : null;
+      })()}
+
+      {money.reversedPayments.length > 0 && (
+        <div className="mt-3">
+          <h3 className="text-[11px] font-bold uppercase tracking-widest text-gray-400">Reversed — recorded by mistake</h3>
+          <ul className="mt-1 space-y-1 text-xs text-gray-500">
+            {money.reversedPayments.map((p) => (
+              <li key={p.id}>
+                <span className="line-through">{inr(p.amount)} · {METHODS.find((m) => m.value === p.method)?.label ?? p.method}{p.reference ? ` · ${p.reference}` : ''} · {dateWords(p.paidAt)} · {p.invoiceNumber}</span>
+                {' '}— reversed {dateWords(p.reversedAt)}{p.reversedByName ? ` by ${p.reversedByName}` : ''}: {p.reversalReason}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </section>

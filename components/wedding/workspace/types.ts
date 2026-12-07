@@ -18,7 +18,7 @@ export type WeddingHealth = 'HEALTHY' | 'AT_RISK' | 'OVERDUE';
 export type InvoiceStatus = 'DRAFT' | 'SENT' | 'PARTIALLY_PAID' | 'PAID';
 export type InvoiceKind = 'ADVANCE' | 'BALANCE' | 'OTHER';
 export type ManualPaymentMethod = 'CASH' | 'UPI' | 'BANK_TRANSFER' | 'CHEQUE';
-export type PaymentStatus = 'SUCCESS' | 'FAILED' | 'REFUNDED';
+export type PaymentStatus = 'SUCCESS' | 'FAILED' | 'REFUNDED' | 'REVERSED';
 export type PaymentLinkStatus = 'CREATED' | 'PAID' | 'EXPIRED' | 'CANCELLED';
 export type PayoutStatus = 'PENDING' | 'PROCESSING' | 'PAID' | 'FAILED';
 
@@ -118,6 +118,9 @@ export interface WorkspacePayment {
   reference?: string | null;
   recordedByName?: string | null;
   receiptId?: string | null;
+  reversalReason?: string | null; // set when the payment was recorded by mistake and reversed
+  reversedAt?: string | null;
+  reversedByName?: string | null;
 }
 
 export interface WorkspacePaymentLink {

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import AgreementCard, { type PaymentResult, type RecordPaymentInput } from '@/components/money/AgreementCard';
+import { CorrectionButtons, CorrectionForm, useIsFounder, type CorrectionKind } from '@/components/money/PaymentCorrection';
 import type { WorkspaceFinance, WorkspaceInvoice, CreateInvoiceInput, ManualPaymentMethod } from './types';
 import {
   INVOICE_STATUS_LABELS,
@@ -155,6 +156,8 @@ function InvoiceCard({
   agreementManaged: boolean;
 }) {
   const [issuing, setIssuing] = useState(false);
+  const isFounder = useIsFounder();
+  const [correcting, setCorrecting] = useState<{ id: string; kind: CorrectionKind } | null>(null);
   const [recording, setRecording] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
@@ -265,11 +268,20 @@ function InvoiceCard({
         <p className="text-xs text-gray-400">No payments recorded yet.</p>
       ) : (
         <ul className="space-y-1 mb-2">
-          {invoice.payments.map((p) => (
-            <li key={p.id} className="text-xs text-gray-500 flex items-center justify-between">
+          {invoice.payments.map((p) => p.status === 'REVERSED' ? (
+            <li key={p.id} className="text-xs text-gray-400">
+              <span className="line-through">{money(p.amount)} via {p.method} — {new Date(p.paidAt).toLocaleDateString()}{p.reference ? ` · ref ${p.reference}` : ''}</span>
+              {' '}— reversed (recorded by mistake){p.reversalReason ? `: ${p.reversalReason}` : ''}
+            </li>
+          ) : (
+            <li key={p.id} className="text-xs text-gray-500 flex flex-wrap items-center justify-between gap-1">
               <span>
                 {money(p.amount)} via {p.method} — {new Date(p.paidAt).toLocaleDateString()}{p.reference ? ` · ref ${p.reference}` : ''}{p.recordedByName ? ` · ${p.recordedByName}` : ''}
               </span>
+              <span className="flex items-center gap-1">
+              {isFounder && !agreementManaged && p.status === 'SUCCESS' && !p.razorpayPaymentId && (
+                <CorrectionButtons onOpen={(kind) => setCorrecting({ id: p.id, kind })} />
+              )}
               <a
                 href={`/api/weddings/${weddingId}/invoices/${invoice.id}/payments/${p.id}/receipt`}
                 target="_blank"
@@ -278,6 +290,19 @@ function InvoiceCard({
               >
                 Receipt
               </a>
+              </span>
+              {correcting?.id === p.id && (
+                <div className="mt-1 w-full">
+                  <CorrectionForm
+                    key={correcting.kind}
+                    kind={correcting.kind}
+                    payment={{ id: p.id, amount: p.amount, reference: p.reference ?? null, paidAt: p.paidAt }}
+                    baseUrl={`/api/weddings/${weddingId}/payments/${p.id}`}
+                    onCancel={() => setCorrecting(null)}
+                    onDone={async () => { setCorrecting(null); await onChanged?.(); }}
+                  />
+                </div>
+              )}
             </li>
           ))}
         </ul>
