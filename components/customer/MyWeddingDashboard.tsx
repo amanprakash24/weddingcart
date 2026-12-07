@@ -8,7 +8,7 @@ import CoupleVendors from '@/components/customer/CoupleVendors';
 import CoupleFunctions from '@/components/customer/CoupleFunctions';
 import type { CustomerReceipt } from '@/lib/payments/customerPayment';
 import { signOut } from 'next-auth/react';
-import { CalendarDays, CheckCircle2, CreditCard, FileText, Home, KeyRound, LogOut, MapPin, Phone, ListChecks, ShoppingBag, UserPlus, Users, Wallet } from 'lucide-react';
+import { CalendarClock, CalendarDays, CheckCircle2, CreditCard, FileText, Home, KeyRound, LogOut, MapPin, Phone, ListChecks, ShoppingBag, UserPlus, Users, Wallet } from 'lucide-react';
 import CoupleChecklist from '@/components/customer/CoupleChecklist';
 import CoupleBudget from '@/components/customer/CoupleBudget';
 import CoupleFamily from '@/components/customer/CoupleFamily';
@@ -19,6 +19,7 @@ import VivahOsLogo from '@/components/vivah-os/VivahOsLogo';
 import ChangeLoginCode from '@/components/customer/ChangeLoginCode';
 import OsBackdrop from '@/components/os/OsBackdrop';
 import { QuickActions, RecentUpdates, TasksCard, WhatsNextCard, type Tasks } from '@/components/customer/WhatsNext';
+import WeddingTimeline from '@/components/customer/WeddingTimeline';
 import { QUICK_ADD_EVENT, rsvpSummary, todayInIndia, type QuickAdd } from '@/lib/customer/whatsNext';
 import { osFontClasses } from '@/app/fonts/osFonts';
 import { contactPhone, dateRangeWords, daysToGo, daysToGoWords, rupeesShort, serviceStatus, weddingStatusWords, whatsappTo } from '@/lib/customer/myWedding';
@@ -204,7 +205,7 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
         {/* Side menu — stays in place while the page scrolls (desktop) */}
         <nav aria-label="My wedding" className="os-glass-dark sticky top-20 hidden max-h-[calc(100vh-6rem)] w-[240px] shrink-0 overflow-y-auto rounded-[22px] border border-white/10 bg-[var(--color-bg-inverse)] p-3 lg:block">
           {[
-            ...menu.flatMap((x) => (x.id === 'functions' ? [x, { id: 'checklist', label: 'Checklist', short: 'Checklist', icon: ListChecks }] : x.id === 'payments' ? [x, { id: 'budget', label: 'Budget', short: 'Budget', icon: Wallet }] : [x])),
+            ...menu.flatMap((x) => (x.id === 'functions' ? [x, { id: 'timeline', label: 'Timeline', short: 'Timeline', icon: CalendarClock }, { id: 'checklist', label: 'Checklist', short: 'Checklist', icon: ListChecks }] : x.id === 'payments' ? [x, { id: 'budget', label: 'Budget', short: 'Budget', icon: Wallet }] : [x])),
             ...(access.canFamily ? [{ id: 'family', label: 'Family', short: 'Family', icon: UserPlus }] : []),
           ].map(({ id, label, icon: Icon }) => (
             <a key={id} href={`#${id}`} className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-[15px] text-[#CBD5E1] hover:bg-white/[0.08] hover:text-white">
@@ -328,6 +329,9 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
               </section>
             </aside>
           </div>
+
+          {/* One timeline (Client OS PR 2, 7 Dec 2026): functions, payment dates and dated to-dos together, by day */}
+          <WeddingTimeline event={event} tasks={tasks} today={today} />
 
           {/* Checklist (25 Nov 2026): a ready-made list the couple and planning family tick, edit and add to */}
           <CoupleChecklist key={event.id} event={event} onItems={onTasks} />
