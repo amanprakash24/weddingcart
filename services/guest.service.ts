@@ -9,7 +9,8 @@ export type GuestInput = {
   phone?: string | null;
   email?: string | null;
   category?: string | null;
-  accompanyingGuests?: number;
+  accompanyingGuests?: number; // adults with them
+  childrenCount?: number; // children with them (7 Dec 2026)
   rsvpStatus?: GuestRsvpStatus;
   notes?: string | null;
   // Guest management (19 Nov 2026)
@@ -47,6 +48,7 @@ function normalize(input: GuestInput) {
     email: text(input.email),
     category: text(input.category),
     accompanyingGuests: Math.max(0, Math.floor(input.accompanyingGuests ?? 0)),
+    childrenCount: Math.max(0, Math.floor(input.childrenCount ?? 0)),
     rsvpStatus: input.rsvpStatus ?? GuestRsvpStatus.PENDING,
     notes: text(input.notes),
     side: input.side ?? null,
@@ -139,7 +141,7 @@ export const guestService = {
     const guest = await prisma.guest.findUnique({
       where: { rsvpToken: token },
       select: {
-        id: true, name: true, accompanyingGuests: true, rsvpStatus: true,
+        id: true, name: true, accompanyingGuests: true, childrenCount: true, rsvpStatus: true,
         functionResponses: { select: { weddingEventId: true, status: true } },
         wedding: {
           select: {
@@ -156,7 +158,7 @@ export const guestService = {
   },
 
   // The guest's answer from their link. Only invited functions are saved, and their invitations are never removed.
-  async submitPublic(token: string, input: { rsvpStatus: GuestRsvpStatus; accompanyingGuests: number; functionResponses: { weddingEventId: string; status: GuestRsvpStatus }[] }) {
+  async submitPublic(token: string, input: { rsvpStatus: GuestRsvpStatus; accompanyingGuests: number; childrenCount?: number; functionResponses: { weddingEventId: string; status: GuestRsvpStatus }[] }) {
     const guest = await prisma.guest.findUnique({
       where: { rsvpToken: token },
       select: { id: true, functionResponses: { select: { weddingEventId: true } }, wedding: { select: { events: { select: { id: true } } } } },
@@ -167,7 +169,7 @@ export const guestService = {
     const invited = invitedEventIds(guest.functionResponses.map((r) => r.weddingEventId), allIds);
     const answers = answersForInvited(input.functionResponses, invited);
     return await prisma.$transaction(async (tx) => {
-      await tx.guest.update({ where: { id: guest.id }, data: { rsvpStatus: input.rsvpStatus, accompanyingGuests: Math.max(0, Math.floor(input.accompanyingGuests)) } });
+      await tx.guest.update({ where: { id: guest.id }, data: { rsvpStatus: input.rsvpStatus, accompanyingGuests: Math.max(0, Math.floor(input.accompanyingGuests)), ...(input.childrenCount === undefined ? {} : { childrenCount: Math.max(0, Math.floor(input.childrenCount)) }) } });
       for (const a of answers) {
         await tx.guestFunctionResponse.upsert({
           where: { guestId_weddingEventId: { guestId: guest.id, weddingEventId: a.weddingEventId } },

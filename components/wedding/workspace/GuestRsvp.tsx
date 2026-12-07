@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { QUICK_ADD_EVENT, type QuickAdd } from '@/lib/customer/whatsNext';
+import { partySize, partyWords, stepCount } from '@/lib/guest/party';
 
 // Guest management (Client OS phase 1, founder-approved design 19–20 Nov 2026). Used by the couple's My Wedding
 // (clientMode) and the staff wedding workspace. Each guest has a side, family group, relation, VIP flag, "comes with",
@@ -13,7 +14,7 @@ type Answer = 'PENDING' | 'ATTENDING' | 'NOT_ATTENDING' | 'MAYBE';
 type Side = 'BRIDE' | 'GROOM' | 'BOTH';
 type Guest = {
   id: string; name: string; phone: string | null; email: string | null; category: string | null;
-  accompanyingGuests: number; rsvpStatus: string; rsvpToken: string;
+  accompanyingGuests: number; childrenCount?: number; rsvpStatus: string; rsvpToken: string;
   notes?: string | null; side?: string | null; familyGroup?: string | null; relation?: string | null;
   isVip?: boolean; pairedGuestId?: string | null;
   functionResponses: { status: string; weddingEvent: EventOption }[];
@@ -37,7 +38,7 @@ const shortDate = (d?: string | Date | null) => (d ? new Date(d).toLocaleDateStr
 const NO_GROUP = 'No family group';
 
 type Form = {
-  name: string; phone: string; accompanyingGuests: number; side: Side | ''; familyGroup: string; relation: string;
+  name: string; phone: string; accompanyingGuests: number; childrenCount: number; side: Side | ''; familyGroup: string; relation: string;
   isVip: boolean; pairedGuestId: string; notes: string; invited: Record<string, boolean>;
 };
 
@@ -84,10 +85,11 @@ export default function GuestRsvp({ weddingId, events, initialGuests, clientMode
     (group === 'all' || (g.familyGroup?.trim() || NO_GROUP) === group) &&
     (!vipOnly || g.isVip));
 
-  const people = (gs: Guest[]) => gs.reduce((n, g) => n + 1 + (g.accompanyingGuests || 0), 0);
+  const people = (gs: Guest[]) => gs.reduce((n, g) => n + partySize(g), 0);
+  const children = (gs: Guest[]) => gs.reduce((n, g) => n + (g.childrenCount || 0), 0);
   const withAnswer = (a: Answer) => inSide.filter((g) => answerOf(g.rsvpStatus) === a);
   const stats = [
-    { label: 'Invited', value: inSide.length, sub: `${people(inSide)} people with companions`, cls: 'from-[#FFF0F2] to-[#FFE4EA]', color: '' },
+    { label: 'Invited', value: inSide.length, sub: `${people(inSide)} people${children(inSide) ? ` (${children(inSide)} ${children(inSide) === 1 ? 'child' : 'children'})` : ''}`, cls: 'from-[#FFF0F2] to-[#FFE4EA]', color: '' },
     { label: 'Coming', value: withAnswer('ATTENDING').length, sub: `${people(withAnswer('ATTENDING'))} people`, cls: 'from-[#F1FAF2] to-[#E3F4E6]', color: 'text-[#1F6A41]' },
     { label: 'Waiting', value: withAnswer('PENDING').length + withAnswer('MAYBE').length, sub: `${withAnswer('MAYBE').length} said maybe`, cls: 'from-[#FFF8EC] to-[#FFEFD6]', color: 'text-[#8A5A00]' },
     { label: 'Not coming', value: withAnswer('NOT_ATTENDING').length, sub: `of ${inSide.length}`, cls: 'from-[#FFF0F2] to-[#FDE1E6]', color: 'text-[#A3203F]' },
@@ -127,8 +129,8 @@ export default function GuestRsvp({ weddingId, events, initialGuests, clientMode
     setEditing(g);
     const invited = Object.fromEntries(events.map((e) => [e.id, g === 'new' ? true : invitedTo(g).some((x) => x.id === e.id)]));
     setForm(g === 'new'
-      ? { name: '', phone: '', accompanyingGuests: 0, side: side === 'all' ? '' : side, familyGroup: '', relation: '', isVip: false, pairedGuestId: '', notes: '', invited }
-      : { name: g.name, phone: g.phone ?? '', accompanyingGuests: g.accompanyingGuests, side: (g.side as Side) ?? '', familyGroup: g.familyGroup ?? '', relation: g.relation ?? '', isVip: !!g.isVip, pairedGuestId: g.pairedGuestId ?? '', notes: g.notes ?? '', invited });
+      ? { name: '', phone: '', accompanyingGuests: 0, childrenCount: 0, side: side === 'all' ? '' : side, familyGroup: '', relation: '', isVip: false, pairedGuestId: '', notes: '', invited }
+      : { name: g.name, phone: g.phone ?? '', accompanyingGuests: g.accompanyingGuests, childrenCount: g.childrenCount ?? 0, side: (g.side as Side) ?? '', familyGroup: g.familyGroup ?? '', relation: g.relation ?? '', isVip: !!g.isVip, pairedGuestId: g.pairedGuestId ?? '', notes: g.notes ?? '', invited });
   };
   const close = () => { setEditing(null); setForm(null); setConfirmRemove(false); };
   // "Invite a guest" from My Wedding's home screen (the couple's side only).
@@ -155,6 +157,7 @@ export default function GuestRsvp({ weddingId, events, initialGuests, clientMode
     const payload = {
       name: form.name.trim(), phone: form.phone.trim() || null, email: current?.email ?? null, category: current?.category ?? null,
       accompanyingGuests: Math.max(0, Math.min(20, Number(form.accompanyingGuests) || 0)),
+      childrenCount: Math.max(0, Math.min(20, Number(form.childrenCount) || 0)),
       rsvpStatus: current ? answerOf(current.rsvpStatus) : 'PENDING',
       notes: form.notes.trim() || null, side: form.side || null, familyGroup: form.familyGroup.trim() || null,
       relation: form.relation.trim() || null, isVip: form.isVip, pairedGuestId: form.pairedGuestId || null, functionResponses,
@@ -275,7 +278,7 @@ export default function GuestRsvp({ weddingId, events, initialGuests, clientMode
                           {g.isVip && <span className={`${chip} bg-[#FBE5D3] text-[#8C5A1E]`}>VIP</span>}
                           {s && <span className={`${chip} ${s.cls}`}>{s.word}</span>}
                         </p>
-                        <p className="text-xs text-[#8A6B66]">{readOnly ? 'Guest' : g.phone || 'No number yet'}{g.accompanyingGuests ? ` · +${g.accompanyingGuests} with them` : ''}</p>
+                        <p className="text-xs text-[#8A6B66]">{readOnly ? 'Guest' : g.phone || 'No number yet'}{partyWords(g) ? ` · ${partyWords(g)}` : ''}</p>
                         {pair && <p className="text-xs text-[#6E4F4A]">Comes with {pair.name}</p>}
                       </div>
                       <div className="min-w-0 text-[13px]">
@@ -313,10 +316,16 @@ export default function GuestRsvp({ weddingId, events, initialGuests, clientMode
             </div>
             <div className="mt-4 flex flex-col gap-3">
               <label className={field}>Name<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={input} /></label>
-              <div className="grid grid-cols-2 gap-3">
-                <label className={field}>Mobile<input type="tel" inputMode="numeric" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="10 digits" className={input} /></label>
-                <label className={field}>People with them<input type="number" min={0} max={20} value={form.accompanyingGuests} onChange={(e) => setForm({ ...form, accompanyingGuests: Number(e.target.value) })} className={input} /></label>
-              </div>
+              <label className={field}>Mobile<input type="tel" inputMode="numeric" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="10 digits" className={input} /></label>
+              {/* Who comes with them (7 Dec 2026): adults and children as two counts — no linking guests to each other */}
+              <fieldset>
+                <legend className="mb-1.5 text-xs font-semibold text-[#6E4F4A]">Coming with them</legend>
+                <div className="flex flex-col gap-2">
+                  <Counter label="Adults" value={form.accompanyingGuests} onChange={(n) => setForm({ ...form, accompanyingGuests: n })} />
+                  <Counter label="Children" value={form.childrenCount} onChange={(n) => setForm({ ...form, childrenCount: n })} />
+                </div>
+                <p className="mt-1.5 text-xs text-[#6E4F4A]">Total for this invite: <b>{partySize(form)} {partySize(form) === 1 ? 'person' : 'people'}</b></p>
+              </fieldset>
               <fieldset>
                 <legend className="mb-1.5 text-xs font-semibold text-[#6E4F4A]">Side</legend>
                 <div className="flex gap-2">
@@ -333,12 +342,13 @@ export default function GuestRsvp({ weddingId, events, initialGuests, clientMode
                 <label className={field}>Relation<input value={form.relation} onChange={(e) => setForm({ ...form, relation: e.target.value })} placeholder="e.g. Mama, College friend" className={input} /></label>
               </div>
               <datalist id="guest-groups">{groupNames.map((n) => <option key={n} value={n} />)}</datalist>
-              <label className={field}>Comes with
-                <select value={form.pairedGuestId} onChange={(e) => setForm({ ...form, pairedGuestId: e.target.value })} className={input}>
-                  <option value="">Nobody</option>
-                  {guests.filter((g) => editing === 'new' || g.id !== editing.id).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-                </select>
-              </label>
+              {/* A link made before 7 Dec ("Comes with") is kept and can be removed here; new links are no longer made */}
+              {form.pairedGuestId && (
+                <p className="flex flex-wrap items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm text-[#6E4F4A] ring-1 ring-[#EBCFC7]">
+                  Linked to {guests.find((g) => g.id === form.pairedGuestId)?.name ?? 'another guest'}
+                  <button type="button" onClick={() => setForm({ ...form, pairedGuestId: '' })} className="min-h-11 font-semibold text-[#B3335A]">Remove link</button>
+                </p>
+              )}
               <label className="flex items-center gap-2.5 text-sm font-semibold"><input type="checkbox" checked={form.isVip} onChange={(e) => setForm({ ...form, isVip: e.target.checked })} className="h-[18px] w-[18px] accent-[#D9466F]" /> VIP guest</label>
               {events.length > 0 && (
                 <fieldset>
@@ -383,5 +393,20 @@ export default function GuestRsvp({ weddingId, events, initialGuests, clientMode
         )}
       </div>
     </section>
+  );
+}
+
+// A − n + counter for adults / children (7 Dec 2026): big buttons, no typing.
+function Counter({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
+  const btn = 'flex h-11 w-11 items-center justify-center rounded-full bg-white text-xl font-bold text-[#7A2236] ring-1 ring-[#EBCFC7] disabled:opacity-40';
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-xl bg-white/70 px-3 py-1.5 ring-1 ring-[#EBCFC7]">
+      <span className="text-sm font-semibold text-[#3A2224]">{label}</span>
+      <span className="flex items-center gap-3">
+        <button type="button" aria-label={`Remove ${label === 'Children' ? 'a child' : 'an adult'}`} disabled={value <= 0} onClick={() => onChange(stepCount(value, -1))} className={btn}>−</button>
+        <span aria-live="polite" aria-label={`${label}: ${value}`} className="w-6 text-center text-lg font-bold tabular-nums">{value}</span>
+        <button type="button" aria-label={`Add ${label === 'Children' ? 'a child' : 'an adult'}`} disabled={value >= 20} onClick={() => onChange(stepCount(value, 1))} className={btn}>+</button>
+      </span>
+    </div>
   );
 }

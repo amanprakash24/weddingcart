@@ -246,6 +246,7 @@ export interface WeddingWorkspace {
     email: string | null;
     category: string | null;
     accompanyingGuests: number;
+    childrenCount: number;
     rsvpStatus: string;
     rsvpToken: string;
     functionResponses: { status: string; weddingEvent: { id: string; type: string; label: string | null } }[];

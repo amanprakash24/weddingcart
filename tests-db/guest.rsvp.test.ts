@@ -169,4 +169,23 @@ dbDescribe('guest RSVP links and guest edits (real database)', () => {
     const other = await inV(() => guests.update(weddingId, a.id, { name: 'x', pairedGuestId: '00000000-0000-4000-8000-000000000000' })).then(() => null, (e: Error) => e);
     expect(other?.name).toBe('ValidationError');
   });
+  test('6. adults and children (7 Dec 2026): saved, changed by the guest on their link, kept when an older page sends no children', async () => {
+    const guest = await inV(() => guests.create(weddingId, { name: 'DBTEST Family', accompanyingGuests: 1, childrenCount: 2 }));
+    const saved = await inV(() => app.prisma.guest.findUniqueOrThrow({ where: { id: guest.id } }));
+    expect([saved.accompanyingGuests, saved.childrenCount]).toEqual([1, 2]);
+
+    const linkScope = await scopeForRsvpToken(guest.rsvpToken);
+    expect((await runInScope(linkScope, () => guests.getPublicByToken(guest.rsvpToken)))?.childrenCount).toBe(2);
+    await runInScope(linkScope, () => guests.submitPublic(guest.rsvpToken, { rsvpStatus: 'ATTENDING', accompanyingGuests: 1, childrenCount: 1, functionResponses: [] }));
+    expect((await inV(() => app.prisma.guest.findUniqueOrThrow({ where: { id: guest.id } }))).childrenCount).toBe(1);
+
+    // An RSVP page opened before this change sends no children: the count stays as it was.
+    await runInScope(linkScope, () => guests.submitPublic(guest.rsvpToken, { rsvpStatus: 'ATTENDING', accompanyingGuests: 2, functionResponses: [] }));
+    const after = await inV(() => app.prisma.guest.findUniqueOrThrow({ where: { id: guest.id } }));
+    expect([after.accompanyingGuests, after.childrenCount]).toEqual([2, 1]);
+
+    // A guest saved without children (every guest before this change) has 0.
+    const plain = await inV(() => guests.create(weddingId, { name: 'DBTEST No Children' }));
+    expect((await inV(() => app.prisma.guest.findUniqueOrThrow({ where: { id: plain.id } }))).childrenCount).toBe(0);
+  });
 });
