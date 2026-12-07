@@ -193,7 +193,7 @@ export interface WeddingWorkspace {
   finance: WeddingWorkspaceFinance;
   guests: {
     id: string; name: string; phone: string | null; email: string | null; category: string | null;
-    accompanyingGuests: number; childrenCount: number; rsvpStatus: string; rsvpToken: string;
+    accompanyingGuests: number; childrenCount: number; rsvpStatus: string; rsvpToken: string; invitedAt?: Date | string | null;
     notes: string | null; side: string | null; familyGroup: string | null; relation: string | null; isVip: boolean; pairedGuestId: string | null;
     functionResponses: { status: string; weddingEvent: { id: string; type: string; label: string | null } }[];
   }[];

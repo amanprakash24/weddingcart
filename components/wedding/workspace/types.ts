@@ -249,6 +249,7 @@ export interface WeddingWorkspace {
     childrenCount: number;
     rsvpStatus: string;
     rsvpToken: string;
+    invitedAt?: string | Date | null;
     functionResponses: { status: string; weddingEvent: { id: string; type: string; label: string | null } }[];
   }[];
   insights: WorkspaceInsight[];

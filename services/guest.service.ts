@@ -131,6 +131,13 @@ export const guestService = {
     if (!result.count) throw new NotFoundError('Guest', guestId);
   },
 
+  // The couple or the team tapped WhatsApp to invite or remind this guest (7 Dec 2026): remember when, for "Not invited yet".
+  async markInvited(weddingId: string, guestId: string) {
+    const guest = await prisma.guest.findFirst({ where: { id: guestId, weddingId }, select: { id: true } });
+    if (!guest) throw new NotFoundError('Guest', guestId);
+    return prisma.$transaction((tx) => tx.guest.update({ where: { id: guestId }, data: { invitedAt: new Date() }, select: { id: true, invitedAt: true } }));
+  },
+
   async listForClient(weddingId: string, userId: string) {
     await assertOwnedWedding(weddingId, userId);
     return await prisma.guest.findMany({ where: { weddingId }, include: guestInclude, orderBy: { name: 'asc' } });
@@ -145,9 +152,10 @@ export const guestService = {
         functionResponses: { select: { weddingEventId: true, status: true } },
         wedding: {
           select: {
-            weddingType: true, weddingNumber: true, primaryDate: true, city: true,
+            weddingType: true, primaryDate: true, city: true, bannerTheme: true, bannerImageUrl: true,
             couple: { select: { brideName: true, groomName: true } },
-            events: { orderBy: { date: 'asc' }, select: { id: true, type: true, label: true, date: true, startTime: true, venueName: true, city: true } },
+            // What a guest needs to get there (7 Dec 2026): times and the address, for the invitation page and its map link.
+            events: { orderBy: { date: 'asc' }, select: { id: true, type: true, label: true, date: true, startTime: true, endTime: true, venueName: true, venueAddress: true, city: true } },
           },
         },
       },
