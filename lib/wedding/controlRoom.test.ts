@@ -314,6 +314,15 @@ describe('review fixes from the browser test', () => {
     expect(pulse.find((p) => p.key === 'vendors')?.value).toBe('1 to assign');
   });
 
+  test('a venue booked for a menu or decoration line is still the venue: the card reads the vendor’s own category (7 Dec 2026)', () => {
+    const line = (id: string, service: string) => ({ ...vb(id, 'Sample Venue', 'Venues', 'CONFIRMED'), serviceCategory: service });
+    const w = ws({ events: [fn('e1', 'WEDDING', null, day(60), [line('1', 'Veg Platinum'), line('2', 'Decoration, Chair-Table')])] });
+    expect(buildControlRoom(w, NOW).pulse.find((p) => p.key === 'venue')).toMatchObject({ value: 'Confirmed', tone: 'ok', detail: 'Sample Venue' });
+    // a caterer's menu line is not a venue
+    const caterer = ws({ events: [fn('e1', 'WEDDING', null, day(60), [{ ...vb('3', 'Sample Caterer', 'Catering', 'CONFIRMED'), serviceCategory: 'Veg Platinum' }])] });
+    expect(buildControlRoom(caterer, NOW).pulse.find((p) => p.key === 'venue')?.value).toBe('Not booked yet');
+  });
+
   test('the countdown shows only while the wedding is still coming up or happening', () => {
     expect(buildControlRoom(ws(), NOW).when).toBe('in 60 days');
     for (const status of ['COMPLETED', 'CANCELLED', 'POSTPONED'] as const) {

@@ -155,8 +155,9 @@ export function buildVendors(ws: WeddingWorkspace): VendorRow[] {
     if (vb.status === 'CANCELLED') continue;
     const state: VendorRow['state'] =
       vb.status === 'CONFIRMED' || vb.status === 'COMPLETED' ? 'confirmed' : vb.status === 'DECLINED' ? 'declined' : 'pending';
-    const category = vb.serviceCategory || vb.vendorCategory;
-    rows.push({ key: vb.id, name: vb.vendorName, category, functionName: event ? functionLabel(event) : null, state, isVenue: isVenueCategory(category), vendorBookingId: vb.id, weddingEventId: event?.id });
+    const category = vb.serviceCategory || vb.vendorCategory; // what was booked, e.g. a menu name
+    // A booking with a venue (by the vendor's own category) is the venue booking, whatever its quotation line is called (7 Dec 2026).
+    rows.push({ key: vb.id, name: vb.vendorName, category, functionName: event ? functionLabel(event) : null, state, isVenue: isVenueCategory(vb.vendorCategory) || isVenueCategory(category), vendorBookingId: vb.id, weddingEventId: event?.id });
   }
   for (const task of ws.tasks) {
     if (!isOpenTask(task)) continue;

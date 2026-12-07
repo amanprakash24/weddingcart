@@ -9,6 +9,7 @@ import { budgetSummary, type BudgetSummary } from '@/lib/wedding/coupleBudget';
 import { coupleBudgetService, type BudgetRecords } from '@/services/coupleChecklistBudget.service';
 import { runInScope } from '@/lib/ownership/scope';
 import { PLATFORM_BUSINESS_ID } from '@/lib/ownership/owned';
+import { isVenueCategory } from '@/lib/quotation/terms';
 import { upiLink, upiPayeeFrom, upiPayeeOf } from '@/lib/payments/upi';
 import { groupReceipts, type CustomerReceipt } from '@/lib/payments/customerPayment';
 import { coupleMoneyService } from '@/services/coupleMoney.service';
@@ -214,7 +215,7 @@ export const clientPortalService = {
       const { wedding, couple, events, tasks, timeline, finance, documents, activity, guests } = workspace;
       const services = events.flatMap((event) =>
         event.vendorBookings.map((booking) => ({
-          name: booking.vendorCategory || 'Service',
+          name: booking.serviceCategory || booking.vendorCategory || 'Service', // what was booked (the quotation line), else the vendor's kind
           functionName: event.label || event.type,
           status: booking.status,
           provider: booking.vendorName || null,
@@ -278,7 +279,7 @@ export const clientPortalService = {
           location: event.venueName || event.venueAddress || event.city,
           status: event.vendorBookings.length > 0 ? 'SERVICES IN PROGRESS' : 'PLANNING',
           services: event.vendorBookings.map((booking) => ({
-            name: booking.vendorCategory || 'Service',
+            name: booking.serviceCategory || booking.vendorCategory || 'Service', // what was booked (the quotation line), else the vendor's kind
             status: booking.status,
             provider: booking.vendorName || null,
           })),
@@ -298,8 +299,14 @@ export const clientPortalService = {
           pendingChange: event.pendingChange,
         })),
         booking: {
-          // a venue's wedding is at that venue; on Shaadi Shopping's, the main "Wedding" function's place (if staff set one)
-          venueName: businessId !== PLATFORM_BUSINESS_ID ? (biz?.name ?? null) : (events.find((e) => e.type === 'WEDDING' && !e.addedByCouple)?.venueName ?? null),
+          // a venue's wedding is at that venue; on Shaadi Shopping's, the venue vendor booked for it (7 Dec 2026), else the main
+          // "Wedding" function's place (if staff set one)
+          venueName:
+            businessId !== PLATFORM_BUSINESS_ID
+              ? (biz?.name ?? null)
+              : (events.flatMap((e) => e.vendorBookings).find((b) => isVenueCategory(b.vendorCategory) && b.status !== 'CANCELLED' && b.status !== 'DECLINED')?.vendorName ??
+                events.find((e) => e.type === 'WEDDING' && !e.addedByCouple)?.venueName ??
+                null),
           spaces: spaces.filter((s) => s.active).map((s) => ({ id: s.id, name: s.name })),
         },
         services,
