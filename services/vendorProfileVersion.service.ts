@@ -231,7 +231,7 @@ export const vendorListingService = {
     const own = await prisma.business.findUnique({
       where: { vendorId },
       select: {
-        spaces: { where: { showPublicly: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], select: { id: true, name: true, publicName: true, photos: true } },
+        spaces: { where: { showPublicly: true, active: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], select: { id: true, name: true, publicName: true, photos: true } },
         roomTypes: { where: { active: true }, orderBy: { sortOrder: 'asc' }, select: { id: true, name: true, count: true } },
       },
     });
