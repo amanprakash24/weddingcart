@@ -57,13 +57,16 @@ export default function VenuePage({ view: v, vendor, verified }: { view: VenueVi
               {/* Every other category this venue offers (PR 3), each linking to that category's page */}
               {(vendor.categories ?? []).some((c) => !c.isPrimary) && (
                 <p className={s.meta} style={{ margin: 0 }}>
-                  Also offers:{' '}
-                  {(vendor.categories ?? []).filter((c) => !c.isPrimary).map((c, i) => (
-                    <span key={c.slug}>
-                      {i > 0 && ', '}
-                      <Link href={`/cities/${vendor.city.trim().toLowerCase().replace(/\s+/g, '-')}/${c.slug}`} style={{ textDecoration: 'underline' }}>{c.name}</Link>
-                    </span>
-                  ))}
+                  {/* One item: this line uses the flex "meta" style, whose gap would otherwise space out every comma. */}
+                  <span>
+                    Also offers:{' '}
+                    {(vendor.categories ?? []).filter((c) => !c.isPrimary).map((c, i) => (
+                      <span key={c.slug}>
+                        {i > 0 && ', '}
+                        <Link href={`/cities/${vendor.city.trim().toLowerCase().replace(/\s+/g, '-')}/${c.slug}`} style={{ textDecoration: 'underline' }}>{c.name}</Link>
+                      </span>
+                    ))}
+                  </span>
                 </p>
               )}
               <div className={s.meta}>
