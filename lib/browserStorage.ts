@@ -34,3 +34,11 @@ export function writeStored(key: string, value: string, kind: Kind = 'local'): b
     return false;
   }
 }
+
+export function removeStored(key: string, kind: Kind = 'local'): void {
+  try {
+    store(kind)?.removeItem(key);
+  } catch {
+    // refused: nothing was kept anyway
+  }
+}

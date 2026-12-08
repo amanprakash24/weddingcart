@@ -2708,6 +2708,10 @@ Create a separate standalone invoice anyway?`)) return;
                             {new Date(a.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                           </span>
                         )}
+                        {/* The full review page (PR 7): completeness marks, public preview, suggested message, the vendor's link */}
+                        <Link href={`/admin/applications/${a._id}`} className="inline-flex min-h-8 items-center rounded-full border border-indigo-200 px-2.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-50">
+                          Open review page
+                        </Link>
                       </div>
 
                       <p className="text-gray-500 text-xs mb-0.5">

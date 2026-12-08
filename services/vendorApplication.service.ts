@@ -21,6 +21,8 @@ import { writeCategoryPricing } from '@/services/vendorCategory.service';
 import { findOrCreateListingBusiness } from '@/services/listingBusiness';
 import { applyVenueSection } from '@/services/venueProperty.service';
 import type { Venue } from '@/lib/venue/property';
+import { readyToApprove, reviewSections, suggestedMessage } from '@/lib/vendorApplication/review';
+import { readResumeToken, resumeExpiry, resumePath, resumeToken } from '@/lib/vendorApplication/resumeToken';
 import { approvalBlocker, canReviewMedia, checkMediaAction, coverAfter, listingMedia, mediaFromSubmission, type MediaAction, type MediaItem } from '@/lib/vendorApplication/media';
 
 type Tx = Prisma.TransactionClient;
@@ -247,7 +249,7 @@ export const vendorApplicationService = {
     id: string,
     input: StatusChangeInput,
     actorId: string | null,
-  ): Promise<(VendorApplicationWithCategory & { issuedLoginCode?: string; existingLogin?: boolean }) | null> {
+  ): Promise<(VendorApplicationWithCategory & { issuedLoginCode?: string; existingLogin?: boolean; resumePath?: string }) | null> {
     const existing = await vendorApplicationRepository.findById(id);
     if (!existing) return null;
     const check = checkStatusChange(existing.status, input);
@@ -255,8 +257,19 @@ export const vendorApplicationService = {
 
     return prisma.$transaction(async (tx) => {
       await claim(tx, id, existing.status, check.to);
-      await recordEvent(tx, { applicationId: id, kind: 'STATUS', fromStatus: existing.status, toStatus: check.to, reason: check.reason, message: check.message, actorId });
+      const event = await recordEvent(tx, { applicationId: id, kind: 'STATUS', fromStatus: existing.status, toStatus: check.to, reason: check.reason, message: check.message, actorId });
 
+      // Request info (PR 7): the vendor's own signed link to add what is missing, tied to this request.
+      // If the link cannot be signed (no secret set), the request still stands and the team sends the message without a link.
+      if (check.to === 'INFO_NEEDED') {
+        const updated = (await vendorApplicationRepository.findById(id, tx))!;
+        try {
+          return { ...updated, resumePath: resumePath(resumeToken(id, event.id, event.createdAt)) };
+        } catch (err) {
+          console.error('vendor resume link could not be signed:', err);
+          return updated;
+        }
+      }
       if (check.to !== 'APPROVED' || existing.vendorId) {
         return (await vendorApplicationRepository.findById(id, tx))!;
       }
@@ -377,6 +390,104 @@ export const vendorApplicationService = {
     });
   },
 
+  // ---------- the review page (PR 7) ----------
+
+  // Everything the team's review page shows: the registration, its categories by name, each photo, the history, the sections
+  // marked Complete / Missing / Check, a suggested message, and — while info is requested — the vendor's current link.
+  async review(id: string) {
+    const app = await prisma.vendorApplication.findUnique({
+      where: { id },
+      include: { category: { select: { id: true, slug: true, name: true } }, media: { orderBy: [{ kind: 'asc' }, { position: 'asc' }, { id: 'asc' }] }, vendor: { select: { slug: true, category: { select: { slug: true } } } } },
+    });
+    if (!app) return null;
+    const extra = await prisma.category.findMany({ where: { id: { in: app.additionalCategoryIds } }, select: { id: true, slug: true, name: true } });
+    const categories = [app.category, ...app.additionalCategoryIds.map((cid) => extra.find((c) => c.id === cid)).filter((c): c is { id: string; slug: string; name: string } => Boolean(c))];
+    const sections = reviewSections({ ...app, categories, categoryBlocks: app.categoryBlocks, media: app.media });
+    const history = await this.history(id);
+    const request = app.status === 'INFO_NEEDED' ? await latestRequest(prisma, id) : null;
+    return {
+      app, categories, sections, ready: readyToApprove(sections), suggestedMessage: suggestedMessage(app, sections), history: history ?? [],
+      resume: request ? signedLink(id, request) : null,
+    };
+  },
+
+  // ---------- the vendor's resume link (PR 7) ----------
+
+  // What the vendor's link shows: the team's message, what they sent, and which photos were not used — never another vendor's
+  // data and never the owner's phone or email (the link may be forwarded). Null when the link is not (or no longer) valid.
+  async resumeView(token: string) {
+    const t = readResumeToken(token);
+    if (!t) return null;
+    const app = await prisma.vendorApplication.findUnique({
+      where: { id: t.applicationId },
+      include: { category: { select: { id: true, slug: true, name: true } }, media: { where: { kind: 'PHOTO' }, orderBy: [{ position: 'asc' }, { id: 'asc' }] } },
+    });
+    if (!app || app.status !== 'INFO_NEEDED') return null;
+    const request = await latestRequest(prisma, app.id);
+    if (request?.id !== t.eventId) return null;
+    const extra = await prisma.category.findMany({ where: { id: { in: app.additionalCategoryIds } }, select: { id: true, slug: true, name: true } });
+    const categories = [app.category, ...app.additionalCategoryIds.map((cid) => extra.find((c) => c.id === cid)).filter((c): c is { id: string; slug: string; name: string } => Boolean(c))];
+    return {
+      businessName: app.businessName, city: app.city, message: request.message ?? '', expiresAt: t.expiresAt,
+      description: app.description, experience: app.experience, instagram: app.instagram, website: app.website,
+      categories, categoryBlocks: app.categoryBlocks,
+      photos: app.media.map((m) => ({ url: m.url, status: m.status, reason: m.status === 'REJECTED' ? m.reason : null })),
+    };
+  },
+
+  // The vendor sends the missing information. One transaction with the application locked: the link is checked again (still the
+  // newest request, still "Info requested"), the answers are checked as on the form, new photos join the review queue as waiting,
+  // and the application goes back to New with a history row. Name, mobile, email and categories stay as the team has them.
+  async resubmit(token: string, input: ResubmitInput) {
+    const t = readResumeToken(token);
+    if (!t) throw new ForbiddenError('This link has expired or is not valid. Please ask Shaadi Shopping for a new one.');
+    return prisma.$transaction(async (tx) => {
+      const [locked] = await tx.$queryRaw<{ status: ApplicationStatus }[]>`SELECT "status" FROM "vendor_applications" WHERE "id" = ${t.applicationId} FOR UPDATE`;
+      const request = locked ? await latestRequest(tx, t.applicationId) : null;
+      if (!locked || locked.status !== 'INFO_NEEDED' || request?.id !== t.eventId) {
+        throw new ForbiddenError('This link is no longer in use: your details were already sent, or Shaadi Shopping sent you a newer link.');
+      }
+      const app = (await tx.vendorApplication.findUnique({ where: { id: t.applicationId }, include: { media: true } }))!;
+      const chosen = await tx.category.findMany({ where: { id: { in: [app.categoryId, ...app.additionalCategoryIds] } }, select: { id: true, slug: true, name: true } });
+      const order = [app.categoryId, ...app.additionalCategoryIds];
+      chosen.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+      const own = (url: string) => isOnboardingImage(url, cloudName());
+      const blocks = input.categoryBlocks === undefined ? null : checkCategoryBlocks(input.categoryBlocks, chosen, own);
+      if (blocks && !blocks.ok) throw new ValidationError(blocks.error);
+
+      const known = new Set(app.media.map((m) => m.url));
+      const newPhotos = [...new Set([...(input.newPhotos ?? []), ...(blocks?.ok ? spacePhotos(blocks.value) : [])].map((u) => u.trim()).filter(Boolean))].filter((u) => !known.has(u));
+      const notOurs = newPhotos.find((u) => !own(u));
+      if (notOurs) throw new ValidationError('Please upload photos from your phone or computer; links to other websites are not accepted.');
+      if (app.media.filter((m) => m.kind === 'PHOTO').length + newPhotos.length > MAX_APPLICATION_PHOTOS) throw new ValidationError(`Please send at most ${MAX_APPLICATION_PHOTOS} photos in all.`);
+      const last = Math.max(0, ...app.media.filter((m) => m.kind === 'PHOTO').map((m) => m.position));
+
+      const changed: string[] = [];
+      const text = (k: 'description' | 'experience' | 'instagram' | 'website') => {
+        const v = input[k];
+        if (typeof v !== 'string' || v.trim() === app[k]) return {};
+        changed.push(k === 'description' ? 'description' : k);
+        return { [k]: v.trim() };
+      };
+      const data = { ...text('description'), ...text('experience'), ...text('instagram'), ...text('website') };
+      if (blocks?.ok) {
+        changed.push('prices and details');
+        const mainPrice = listingPriceCopy(blocks.value?.[app.categoryId]?.pricing);
+        Object.assign(data, { categoryBlocks: blocks.value ? (blocks.value as unknown as Prisma.InputJsonValue) : Prisma.DbNull, ...(mainPrice && { priceMin: mainPrice.priceMin, priceMax: mainPrice.priceMax }) });
+      }
+      if (newPhotos.length) changed.push(`${newPhotos.length} new photo${newPhotos.length === 1 ? '' : 's'}`);
+      if (changed.length === 0) throw new ValidationError('Nothing was changed. Please add what Shaadi Shopping asked for.');
+
+      await tx.vendorApplication.update({ where: { id: app.id }, data });
+      if (newPhotos.length) await tx.vendorApplicationMedia.createMany({ data: newPhotos.map((url, i) => ({ applicationId: app.id, kind: 'PHOTO' as const, url, position: last + i + 1 })) });
+      await claim(tx, app.id, 'INFO_NEEDED', 'NEW');
+      await tx.vendorApplicationEvent.create({
+        data: { applicationId: app.id, kind: 'RESUBMITTED', fromStatus: 'INFO_NEEDED', toStatus: 'NEW', reason: null, message: `The vendor sent: ${changed.join(', ')}`, actorId: null, actorName: 'The vendor' },
+      });
+      return { changed };
+    });
+  },
+
   // The application's review history, oldest first.
   async history(id: string) {
     const exists = await prisma.vendorApplication.findUnique({ where: { id }, select: { id: true } });
@@ -388,6 +499,36 @@ export const vendorApplicationService = {
     });
   },
 };
+
+export interface ResubmitInput {
+  description?: string;
+  experience?: string;
+  instagram?: string;
+  website?: string;
+  newPhotos?: string[];
+  categoryBlocks?: Record<string, BlockInput> | null;
+}
+
+export const MAX_APPLICATION_PHOTOS = 30;
+
+// The vendor's link for a request, or null when it cannot be signed (no secret set; logged).
+function signedLink(id: string, request: { id: string; createdAt: Date }) {
+  try {
+    return { path: resumePath(resumeToken(id, request.id, request.createdAt)), expiresAt: resumeExpiry(request.createdAt), expired: resumeExpiry(request.createdAt) <= new Date() };
+  } catch (err) {
+    console.error('vendor resume link could not be signed:', err);
+    return null;
+  }
+}
+
+// The newest "Request info" of an application: its link is the only one that works.
+async function latestRequest(db: Tx | typeof prisma, applicationId: string) {
+  return db.vendorApplicationEvent.findFirst({
+    where: { applicationId, kind: 'STATUS', toStatus: 'INFO_NEEDED' },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    select: { id: true, createdAt: true, message: true },
+  });
+}
 
 // Move the application from `from` to `to` only if nobody moved it first.
 async function claim(tx: Tx, id: string, from: ApplicationStatus, to: ApplicationStatus) {
@@ -407,7 +548,7 @@ interface EventInput {
 
 // Who acted is stored with their name at that moment, so the history keeps reading right if the name changes later.
 async function recordEvent(tx: Tx, e: EventInput) {
-  await tx.vendorApplicationEvent.create({ data: { ...e, actorName: await actorNameOf(tx, e.actorId) } });
+  return tx.vendorApplicationEvent.create({ data: { ...e, actorName: await actorNameOf(tx, e.actorId) }, select: { id: true, createdAt: true } });
 }
 
 async function actorNameOf(tx: Tx, actorId: string | null): Promise<string | null> {

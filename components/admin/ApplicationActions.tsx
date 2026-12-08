@@ -9,7 +9,7 @@ import { allowedNext, checkStatusChange, MESSAGE_LIMITS, REASON_LIMITS, STATUS_L
 // which buttons, when a reason is needed — come from lib/vendorApplication/status.ts, the same rules the API enforces.
 // No browser pop-ups: a reason or message is typed in the panel that opens under the buttons.
 
-type Answer = { success?: boolean; error?: string; loginCode?: string; existingLogin?: boolean };
+type Answer = { success?: boolean; error?: string; loginCode?: string; existingLogin?: boolean; resumePath?: string };
 type HistoryRow = { id: string; kind: string; fromStatus: string | null; toStatus: string; reason: string | null; message: string | null; actorName: string | null; createdAt: string };
 
 export interface ApplicationActionsProps {
@@ -18,7 +18,16 @@ export interface ApplicationActionsProps {
   isFounder: boolean;
   // Changes when something else on the card changed the history (a photo decision): an open history list reloads.
   historyVersion?: string;
+  // The review page (PR 7): the message Request info starts from, and the vendor's mobile for the WhatsApp button.
+  suggestedMessage?: string;
+  ownerPhone?: string;
   onChanged: (answer: Answer) => void | Promise<void>;
+}
+
+// "Open WhatsApp" on the team member's own phone, to the vendor's mobile, with the message and link filled in (decision 5).
+export function whatsAppLink(phone: string | undefined, text: string): string {
+  const digits = (phone ?? '').replace(/\D/g, '').slice(-10);
+  return `https://wa.me/${digits.length === 10 ? `91${digits}` : ''}?text=${encodeURIComponent(text)}`;
 }
 
 const BUTTON: Record<ApplicationStatus, { label: string; icon: typeof Check; tone: string; needs: 'nothing' | 'reason' | 'message' | 'note' }> = {
@@ -46,10 +55,11 @@ function historyLine(row: HistoryRow): string {
   if (row.kind === 'MEDIA' || row.kind === 'EDIT') return row.message ?? 'Changed by the team'; // "Photo 2 rejected", "Approved 3 photos and the video"
   if (row.kind === 'RECORDED') return `${to} when review history began`;
   if (row.kind === 'RESTORED') return `Restored to ${to}`;
+  if (row.kind === 'RESUBMITTED') return row.message ?? 'The vendor sent more information';
   return to === 'Approved' ? 'Approved and listed' : `Moved to ${to}`;
 }
 
-export default function ApplicationActions({ id, status, isFounder, historyVersion, onChanged }: ApplicationActionsProps) {
+export default function ApplicationActions({ id, status, isFounder, historyVersion, suggestedMessage, ownerPhone, onChanged }: ApplicationActionsProps) {
   const current = statusFromWire(status) ?? 'NEW';
   const [open, setOpen] = useState<ApplicationStatus | null>(null);
   const [text, setText] = useState('');
@@ -93,7 +103,10 @@ export default function ApplicationActions({ id, status, isFounder, historyVersi
       });
       const body: Answer = await res.json().catch(() => ({}));
       if (!res.ok || !body.success) return setError(body.error ?? 'Could not save. Please try again.');
-      if (to === 'INFO_NEEDED') setSentMessage(check.message);
+      if (to === 'INFO_NEEDED') {
+        const link = body.resumePath ? `${window.location.origin}${body.resumePath}` : null;
+        setSentMessage(link ? `${check.message}\n\nAdd the details here (this link works for 14 days):\n${link}` : check.message);
+      }
       setOpen(null);
       setText('');
       if (showHistory) await loadHistory();
@@ -123,7 +136,7 @@ export default function ApplicationActions({ id, status, isFounder, historyVersi
     setError(null);
     if (BUTTON[to].needs === 'nothing') return void change(to);
     setOpen(open === to ? null : to);
-    setText('');
+    setText(to === 'INFO_NEEDED' && suggestedMessage ? suggestedMessage : '');
   }
 
   async function copyMessage() {
@@ -213,6 +226,9 @@ export default function ApplicationActions({ id, status, isFounder, historyVersi
             <button type="button" onClick={copyMessage} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-sky-300 bg-white px-3 py-1.5 text-xs font-semibold text-sky-700">
               <Copy className="h-3.5 w-3.5" aria-hidden /> {copied ? 'Copied' : 'Copy message'}
             </button>
+            <a href={whatsAppLink(ownerPhone, sentMessage)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">
+              Open WhatsApp
+            </a>
             <button type="button" onClick={() => setSentMessage(null)} className="min-h-9 rounded-full px-3 py-1.5 text-xs font-medium text-sky-700">Done</button>
           </div>
         </div>
