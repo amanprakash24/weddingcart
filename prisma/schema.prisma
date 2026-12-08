@@ -55,6 +55,9 @@ enum ApplicationStatus {
   NEW
   APPROVED
   REJECTED
+  ON_HOLD // the team is waiting on something of its own (vendor registration plan, PR 1, 8 Dec 2026)
+  INFO_NEEDED // the vendor was asked for more information
+  ARCHIVED // "Delete": kept, never erased; only the founder can restore it (lib/vendorApplication/status.ts)
 }
 
 enum BookingStatus {
@@ -523,10 +526,32 @@ model VendorApplication {
   status          ApplicationStatus  @default(NEW)
   vendorId        String?            @unique
   vendor          Vendor?            @relation(fields: [vendorId], references: [id])
+  events          VendorApplicationEvent[]
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
 
   @@map("vendor_applications")
+}
+
+// The review history of one application (vendor registration plan, PR 1, 8 Dec 2026): who did what, when, and why. Append-only
+// in the database: a row cannot be changed, and cannot be removed on its own; it goes only with its application, which the app
+// never deletes (migration 20261208100000). Who acted is kept as id + name at the time, so the history still reads right after a
+// team member's name changes or their login is removed.
+model VendorApplicationEvent {
+  id            String             @id @default(uuid())
+  applicationId String
+  application   VendorApplication  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  kind          String // STATUS (a status change) · RESTORED (the founder's Restore) · RECORDED (the state found when history began)
+  fromStatus    ApplicationStatus?
+  toStatus      ApplicationStatus
+  reason        String?
+  message       String? // Request info: the message for the vendor
+  actorId       String? // null = recorded by the system (the history backfill)
+  actorName     String?
+  createdAt     DateTime           @default(now())
+
+  @@index([applicationId, createdAt])
+  @@map("vendor_application_events")
 }
 
 // Sales-side outreach tracker for venues not yet on ShaadiShopping — distinct from VendorApplication

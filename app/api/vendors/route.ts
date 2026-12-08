@@ -4,7 +4,7 @@ import { requireAdmin } from '@/lib/adminAuth';
 import { handleApiError } from '@/lib/errors';
 import type { VendorStatus } from '@/generated/prisma/client';
 import { platformScoped } from '@/lib/ownership/entry';
-import { withoutOwnerContact } from '@/lib/vendor/publicVendor';
+import { toPublicVendor } from '@/lib/vendor/publicVendor';
 import { readJsonBody } from '@/lib/readJsonBody';
 
 const VALID_STATUSES: VendorStatus[] = ['DRAFT', 'PENDING_VERIFICATION', 'PUBLISHED', 'ARCHIVED'];
@@ -60,8 +60,8 @@ async function handleGET(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      // Owner name/phone/email only for an admin; everyone else gets the public fields.
-      data: isAdmin ? result.data : result.data.map(withoutOwnerContact),
+      // The full row only for an admin; everyone else gets the allow-listed public fields (lib/vendor/publicVendor.ts).
+      data: isAdmin ? result.data : result.data.map(toPublicVendor),
       total: result.total,
       page,
       limit,

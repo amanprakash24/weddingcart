@@ -5,12 +5,13 @@ import {
 import { categoryRepository } from '@/repositories/category.repository';
 import { vendorRepository } from '@/repositories/vendor.repository';
 import { prisma } from '@/lib/prisma';
-import { NotFoundError, DuplicateError } from '@/lib/errors';
+import { NotFoundError, DuplicateError, ConflictError, ValidationError, ForbiddenError } from '@/lib/errors';
 import { slugify } from '@/lib/slug';
 import { listingPhotos } from '@/lib/vendor/listing';
 import { ADMIN_ROLES, Role } from '@/lib/auth/roles';
 import { hashLoginCode, newLoginCode } from '@/services/vendorLoginCode.service';
 import type { ApplicationStatus, Prisma, WeddingEventType } from '@/generated/prisma/client';
+import { checkStatusChange, restoreTarget, type StatusChangeInput } from '@/lib/vendorApplication/status';
 
 type Tx = Prisma.TransactionClient;
 
@@ -150,9 +151,10 @@ async function provisionVendorCapabilities(capabilities: WeddingEventType[], ven
 }
 
 export const vendorApplicationService = {
-  async list(params: { status?: ApplicationStatus }) {
+  // Archived applications are left out unless asked for by status or with includeArchived (the admin screen's Archived filter).
+  async list(params: { status?: ApplicationStatus; includeArchived?: boolean }) {
     return vendorApplicationRepository.findMany({
-      where: params.status ? { status: params.status } : {},
+      where: params.status ? { status: params.status } : params.includeArchived ? {} : { status: { not: 'ARCHIVED' } },
       orderBy: { createdAt: 'desc' },
     });
   },
@@ -188,33 +190,99 @@ export const vendorApplicationService = {
     });
   },
 
-  // Auto-creates the Vendor + login account on the FIRST transition to
-  // APPROVED only — mirrors the old Mongo guard (status transitioning + no
-  // vendorId yet) exactly, so re-approving or re-saving never creates a
-  // duplicate Vendor, User, or VendorProfile.
-  // On that first approval the answer also carries `issuedLoginCode` — the vendor's first login code, readable only here — or
-  // `existingLogin: true` when that mobile number already had a sign-in of its own (its code is never replaced).
-  async updateStatus(id: string, status: ApplicationStatus): Promise<(VendorApplicationWithCategory & { issuedLoginCode?: string; existingLogin?: boolean }) | null> {
+  // One status change, with its history row, in one transaction (vendor registration plan, PR 1, 8 Dec 2026). The rules —
+  // which moves are allowed, when a reason or a message is needed — are lib/vendorApplication/status.ts.
+  //
+  // The change is claimed with a conditional update ("only if it is still in the status I read"), so two people acting on the
+  // same application at once cannot both succeed: the second gets a conflict and nothing of theirs is saved. That also means two
+  // simultaneous approvals can never create two listings.
+  //
+  // The first approval (no listing yet) creates the Vendor + login account exactly as before. On that approval the answer also
+  // carries `issuedLoginCode` — the vendor's first login code, readable only here — or `existingLogin: true` when that mobile
+  // number already had a sign-in of its own (its code is never replaced).
+  async updateStatus(
+    id: string,
+    input: StatusChangeInput,
+    actorId: string | null,
+  ): Promise<(VendorApplicationWithCategory & { issuedLoginCode?: string; existingLogin?: boolean }) | null> {
     const existing = await vendorApplicationRepository.findById(id);
     if (!existing) return null;
+    const check = checkStatusChange(existing.status, input);
+    if (!check.ok) throw new ValidationError(check.error);
 
-    const shouldProvision = status === 'APPROVED' && existing.status !== 'APPROVED' && !existing.vendorId;
-    if (!shouldProvision) {
-      return vendorApplicationRepository.update(id, { status });
-    }
-
-    // Vendor creation, user/role/profile provisioning, and the application's
-    // own status+vendorId update all happen in one transaction — a failure
-    // in any part (e.g. this phone is already linked to a different vendor)
-    // rolls everything back, so nothing is left orphaned or half-approved.
     return prisma.$transaction(async (tx) => {
+      await claim(tx, id, existing.status, check.to);
+      await recordEvent(tx, { applicationId: id, kind: 'STATUS', fromStatus: existing.status, toStatus: check.to, reason: check.reason, message: check.message, actorId });
+
+      if (check.to !== 'APPROVED' || existing.vendorId) {
+        return (await vendorApplicationRepository.findById(id, tx))!;
+      }
+      // Vendor creation, user/role/profile provisioning and the link back to the application all happen in this same
+      // transaction — a failure in any part (e.g. this phone is already linked to a different vendor) rolls everything back,
+      // the status change and its history row included, so nothing is left orphaned or half-approved.
       const vendor = await approveVendorApplication(existing, tx);
       const issuedLoginCode = await provisionVendorAccount(existing.ownerPhone, vendor.id, tx);
       await provisionVendorCapabilities(existing.capabilities, vendor.id, tx);
-      const updated = await vendorApplicationRepository.update(id, { status, vendor: { connect: { id: vendor.id } } }, tx);
+      const updated = await vendorApplicationRepository.update(id, { vendor: { connect: { id: vendor.id } } }, tx);
       return issuedLoginCode ? { ...updated, issuedLoginCode } : { ...updated, existingLogin: true };
     });
   },
 
-  delete: (id: string) => vendorApplicationRepository.delete(id),
+  // The founder's Restore of an archived application: back to the status it was archived from. The route lets only a founder
+  // in; this checks again against the database, as the team and lead-delete services do.
+  async restore(id: string, actorId: string): Promise<VendorApplicationWithCategory | null> {
+    const existing = await vendorApplicationRepository.findById(id);
+    if (!existing) return null;
+    if (existing.status !== 'ARCHIVED') throw new ValidationError('Only an archived application can be restored.');
+
+    return prisma.$transaction(async (tx) => {
+      const actor = await tx.user.findUnique({ where: { id: actorId }, select: { roles: { select: { role: true } } } });
+      if (!actor?.roles.some((r) => r.role === Role.SUPER_ADMIN)) throw new ForbiddenError('Only the founder can restore an application.');
+      const lastArchive = await tx.vendorApplicationEvent.findFirst({
+        where: { applicationId: id, toStatus: 'ARCHIVED' },
+        orderBy: { createdAt: 'desc' },
+        select: { fromStatus: true },
+      });
+      const to = restoreTarget(lastArchive?.fromStatus);
+      await claim(tx, id, 'ARCHIVED', to);
+      await recordEvent(tx, { applicationId: id, kind: 'RESTORED', fromStatus: 'ARCHIVED', toStatus: to, reason: null, message: null, actorId });
+      return (await vendorApplicationRepository.findById(id, tx))!;
+    });
+  },
+
+  // The application's review history, oldest first.
+  async history(id: string) {
+    const exists = await prisma.vendorApplication.findUnique({ where: { id }, select: { id: true } });
+    if (!exists) return null;
+    return prisma.vendorApplicationEvent.findMany({
+      where: { applicationId: id },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, kind: true, fromStatus: true, toStatus: true, reason: true, message: true, actorName: true, createdAt: true },
+    });
+  },
 };
+
+// Move the application from `from` to `to` only if nobody moved it first.
+async function claim(tx: Tx, id: string, from: ApplicationStatus, to: ApplicationStatus) {
+  const { count } = await tx.vendorApplication.updateMany({ where: { id, status: from }, data: { status: to } });
+  if (count === 0) throw new ConflictError('Someone else changed this application just now. Please refresh and try again.');
+}
+
+interface EventInput {
+  applicationId: string;
+  kind: 'STATUS' | 'RESTORED';
+  fromStatus: ApplicationStatus;
+  toStatus: ApplicationStatus;
+  reason: string | null;
+  message: string | null;
+  actorId: string | null;
+}
+
+// Who acted is stored with their name at that moment, so the history keeps reading right if the name changes later.
+async function recordEvent(tx: Tx, e: EventInput) {
+  const actor = e.actorId ? await tx.user.findUnique({ where: { id: e.actorId }, select: { name: true } }) : null;
+  await tx.vendorApplicationEvent.create({
+    data: { ...e, actorName: e.actorId ? (actor?.name?.trim() || 'Shaadi Shopping team') : null },
+  });
+}
+

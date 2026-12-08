@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { vendorService } from '@/services/vendor.service';
 import { requireAdmin } from '@/lib/adminAuth';
-import { withoutOwnerContact } from '@/lib/vendor/publicVendor';
+import { toPublicVendor } from '@/lib/vendor/publicVendor';
 import { handleApiError } from '@/lib/errors';
 import { platformScoped } from '@/lib/ownership/entry';
 import { readJsonBody } from '@/lib/readJsonBody';
@@ -47,9 +47,9 @@ async function handleGET(_: NextRequest, { params }: { params: Promise<{ id: str
     if (vendor.status !== 'PUBLISHED' && !isAdmin) {
       return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
     }
-    // Owner name/phone/email only for an admin (the admin edit form); the public venue pages do not use them.
+    // The full row only for an admin (the admin edit form); everyone else gets the allow-listed public fields.
     const shaped = toResponseShape(vendor);
-    return NextResponse.json({ success: true, data: isAdmin ? shaped : withoutOwnerContact(shaped) });
+    return NextResponse.json({ success: true, data: isAdmin ? shaped : toPublicVendor(shaped) });
   } catch (err) {
     console.error('GET /api/vendors/[id] failed:', err);
     return NextResponse.json(
