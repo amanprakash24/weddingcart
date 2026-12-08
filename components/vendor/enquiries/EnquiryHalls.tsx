@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { hallLabel } from '@/lib/venue/hallNames';
 import Link from 'next/link';
 import { Trash2 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
@@ -105,7 +106,7 @@ export default function EnquiryHalls({ enquiryId, weddingDate, closed, version =
             <li key={s.id} className="rounded-lg border border-[var(--color-border-subtle)] p-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[var(--color-text-primary)]">{spaceName(s.spaceId)} · {SHIFT_LABEL[s.shift]}</p>
+                  <p className="text-sm font-semibold text-[var(--color-text-primary)]">{hallLabel(spaceName(s.spaceId), s.bookedAs)} · {SHIFT_LABEL[s.shift]}</p>
                   <p className="text-xs text-[var(--color-text-muted)]">{dayWords(s.date)}</p>
                   <div className="mt-1.5">
                     <StatusPill status={SLOT_PILL[s.state]}>{slotLabel(s)}</StatusPill>

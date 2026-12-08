@@ -74,6 +74,7 @@ export interface Slot {
   enquiryId: string | null;
   wedding: { id: string; number: string } | null;
   holdUntil: string | null; // ISO — when the hold ends (HELD), or ended (a QUOTED slot whose hold ran out); null = never held
+  bookedAs?: string | null; // the hall's name when this date was first reserved, only when it differs from today's (PR 5b)
 }
 
 // The enquiry behind a slot, as loaded: its stage and its bookings.

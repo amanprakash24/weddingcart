@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { hallLabel } from '@/lib/venue/hallNames';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Card, CardEmptyState, CardSkeleton } from '@/components/ui/Card';
@@ -240,7 +241,7 @@ export default function AvailabilityCalendar() {
                   )}
                   <ul>
                     {slots.map((s) => (
-                      <SlotLine key={s.id} s={s} hall={hallName(s.spaceId)} />
+                      <SlotLine key={s.id} s={s} hall={hallLabel(hallName(s.spaceId), s.bookedAs)} />
                     ))}
                     {loose.map((b, i) => (
                       <BookingLine key={`b${i}`} b={b} />

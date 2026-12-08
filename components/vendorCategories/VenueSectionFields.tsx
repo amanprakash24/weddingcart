@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { ImagePlus, Loader2, Plus, Trash2 } from 'lucide-react';
-import { FACILITIES, MAX_ROOM_TYPES, MAX_SPACES, MAX_SPACE_PHOTOS, PROPERTY_TYPES, ROOM_AUDIENCE, SAME_DAY, SHIFTS, SPACE_KINDS } from '@/lib/venue/property';
+import { type VenueInput, FACILITIES, MAX_ROOM_TYPES, MAX_SPACES, MAX_SPACE_PHOTOS, PROPERTY_TYPES, ROOM_AUDIENCE, SAME_DAY, SHIFTS, SPACE_KINDS } from '@/lib/venue/property';
 import { PRICE_TYPES, PRICE_TYPE_LABEL, UNIT_LABEL, unitsFor } from '@/lib/vendorCategories/pricing';
 
 // The Venues section of the registration form (vendor registration plan, PR 5): property, each hall / lawn, room types, and what
@@ -32,6 +32,27 @@ export const emptyVenue = (): VenueDraft => ({
 });
 
 const yn = (v: '' | 'yes' | 'no') => (v === 'yes' ? true : v === 'no' ? false : null);
+const ynOf = (v: boolean | null | undefined): '' | 'yes' | 'no' => (v === true ? 'yes' : v === false ? 'no' : '');
+const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+
+// A saved or proposed venue section (from the API) as the form's draft.
+export function draftFromInput(v: VenueInput): VenueDraft {
+  const p = v.property ?? {};
+  return {
+    propertyType: str(p.propertyType), facilities: (p.facilities ?? []).map(String), parkingCars: str(p.parkingCars),
+    powerBackup: ynOf(p.powerBackup), alcoholAllowed: ynOf(p.alcoholAllowed), outsideCaterers: ynOf(p.outsideCaterers), outsideDecorators: ynOf(p.outsideDecorators),
+    spaces: (v.spaces ?? []).map((sp) => ({
+      name: str(sp.name), kind: str(sp.kind) || 'HALL', indoor: ynOf(sp.indoor), seatedCapacity: str(sp.seatedCapacity), floatingCapacity: str(sp.floatingCapacity),
+      areaSqft: str(sp.areaSqft), airConditioned: sp.airConditioned === true, amenities: (sp.amenities ?? []).map(String).join(', '), photos: (sp.photos ?? []).map(String),
+      priceType: str(sp.pricing?.priceType), priceUnit: str(sp.pricing?.priceUnit), priceFrom: str(sp.pricing?.priceFrom), priceTo: str(sp.pricing?.priceTo),
+    })),
+    rooms: (v.rooms ?? []).map((r) => ({
+      name: str(r.name), count: str(r.count), guestsPerRoom: str(r.guestsPerRoom), airConditioned: r.airConditioned !== false, pricePerNight: str(r.pricePerNight),
+      audience: str(r.audience) || 'ANYONE', complimentary: r.complimentary === true, complimentaryCount: str(r.complimentaryCount), complimentaryCondition: str(r.complimentaryCondition),
+    })),
+    sameDayWeddings: str(v.sameDay?.weddings), sameDayShifts: (v.sameDay?.shifts ?? []).map(String), concurrent: (v.sameDay?.concurrent ?? []).map(String), restrictions: str(v.sameDay?.restrictions),
+  };
+}
 
 // What the API takes.
 export function venuePayload(d: VenueDraft) {
@@ -68,7 +89,9 @@ function YesNo({ label, value, onChange, id }: { label: string; value: '' | 'yes
   );
 }
 
-export default function VenueSectionFields({ value, onChange, upload }: { value: VenueDraft; onChange: (v: VenueDraft) => void; upload: (file: File) => Promise<string | null> }) {
+// `upload`: the registration form uploads new photos. `photoChoices`: the team picks from the listing's own (already published)
+// photos instead (PR 5b), so nothing unreviewed reaches a hall.
+export default function VenueSectionFields({ value, onChange, upload, photoChoices }: { value: VenueDraft; onChange: (v: VenueDraft) => void; upload?: (file: File) => Promise<string | null>; photoChoices?: string[] }) {
   const [uploading, setUploading] = useState<number | null>(null);
   const set = (patch: Partial<VenueDraft>) => onChange({ ...value, ...patch });
   const setSpace = (i: number, patch: Partial<SpaceDraft>) => set({ spaces: value.spaces.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
@@ -78,6 +101,7 @@ export default function VenueSectionFields({ value, onChange, upload }: { value:
   const pairs = named.flatMap((a, i) => named.slice(i + 1).map((b) => `${a.name.trim()} + ${b.name.trim()}`));
 
   async function addPhoto(i: number, file: File) {
+    if (!upload) return;
     setUploading(i);
     try {
       const url = await upload(file);
@@ -186,7 +210,14 @@ export default function VenueSectionFields({ value, onChange, upload }: { value:
                     </button>
                   </div>
                 ))}
-                {s.photos.length < MAX_SPACE_PHOTOS && (
+                {photoChoices && s.photos.length < MAX_SPACE_PHOTOS && photoChoices.filter((u) => !s.photos.includes(u)).map((url, k) => (
+                  <button key={url} type="button" onClick={() => setSpace(i, { photos: [...s.photos, url] })} className="relative h-16 w-20 overflow-hidden rounded-lg border border-dashed border-gray-300 opacity-60 hover:opacity-100" aria-label={`Use listing photo ${k + 1} for this space`}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={url} alt="" className="h-full w-full object-cover" />
+                    <span className="absolute inset-x-0 bottom-0 bg-white/80 text-[10px] font-semibold text-gray-700">+ Use</span>
+                  </button>
+                ))}
+                {upload && s.photos.length < MAX_SPACE_PHOTOS && (
                   <label className="flex h-16 w-20 cursor-pointer items-center justify-center rounded-lg border border-dashed border-gray-300 text-gray-400 hover:border-amber-400">
                     {uploading === i ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
                     <span className="sr-only">Add a photo of this space</span>

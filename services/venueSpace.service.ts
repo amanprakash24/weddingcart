@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { bookedAs, hallLabel } from '@/lib/venue/hallNames';
 import { Prisma } from '@/generated/prisma/client';
 import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
 import { effectiveScope } from '@/lib/ownership/scope';
@@ -73,6 +74,10 @@ export interface VenueSpaceDeps {
     venueSlot: Pick<typeof prisma.venueSlot, 'findMany' | 'findFirst' | 'count' | 'create' | 'updateMany' | 'deleteMany'>;
     consultation: Pick<typeof prisma.consultation, 'findUnique'>;
     business: Pick<typeof prisma.business, 'findUnique'>;
+    // The halls' name history (PR 5b): read only, to show the name a date was booked under. Optional for tests that do not need it.
+    venueSpaceName?: Pick<typeof prisma.venueSpaceName, 'findMany'>;
+    // A wedding's functions placed in a hall: such a hall is kept, never deleted. Optional for tests that do not need it.
+    weddingEvent?: Pick<typeof prisma.weddingEvent, 'count'>;
   };
   now: () => Date;
   // Runs fn while holding a database lock on one hall's date (a transaction-level advisory lock, the same as quotation numbers):
@@ -95,7 +100,7 @@ const hallKey = hallLockKey; // the same key the acceptance check locks (service
 
 const SPACE_SELECT = { id: true, name: true, capacity: true, active: true } as const;
 const ENQUIRY_SELECT = { id: true, name: true, pipelineStage: true, bookings: { select: { status: true, wedding: { select: { id: true, weddingNumber: true } } } } } as const;
-const SLOT_SELECT = { id: true, spaceId: true, date: true, shift: true, note: true, holdUntil: true, consultation: { select: ENQUIRY_SELECT } } as const;
+const SLOT_SELECT = { id: true, spaceId: true, date: true, shift: true, note: true, holdUntil: true, createdAt: true, consultation: { select: ENQUIRY_SELECT } } as const;
 export const MAX_SLOTS_PER_ENQUIRY = 12;
 export const MAX_CALENDAR_SLOTS = 3000;
 const dayDate = (day: string) => new Date(`${day}T00:00:00.000Z`);
@@ -120,7 +125,26 @@ export function createVenueSpaceService(deps: VenueSpaceDeps = defaultDeps()) {
   async function slotsWhere(id: string, where: Prisma.VenueSlotWhereInput, take: number, db: SlotDb = deps.db): Promise<{ slots: Slot[]; truncated: boolean }> {
     const rows = await db.venueSlot.findMany({ where: { ...where, businessId: id }, select: SLOT_SELECT, orderBy: [{ date: 'asc' }, { createdAt: 'asc' }], take: take + 1 });
     const now = deps.now();
-    return { slots: rows.slice(0, take).map((r) => slotOf(r, now)).filter((s): s is Slot => s !== null), truncated: rows.length > take };
+    const kept = rows.slice(0, take);
+    const slots = kept.map((r) => slotOf(r, now)).filter((s): s is Slot => s !== null);
+    return { slots: await withBookedAs(id, slots, kept), truncated: rows.length > take };
+  }
+
+  // Each slot's hall name when it was first reserved, where it differs from the hall's name today (decision 9). Display only.
+  async function withBookedAs<S extends Slot>(id: string, slots: S[], rows: readonly { id: string; createdAt: Date }[]): Promise<S[]> {
+    if (!deps.db.venueSpaceName || slots.length === 0) return slots;
+    const spaceIds = [...new Set(slots.map((s) => s.spaceId))];
+    const [history, current] = await Promise.all([
+      deps.db.venueSpaceName.findMany({ where: { spaceId: { in: spaceIds }, space: { businessId: id } }, select: { spaceId: true, name: true, validFrom: true } }),
+      deps.db.venueSpace.findMany({ where: { businessId: id, id: { in: spaceIds } }, select: { id: true, name: true } }),
+    ]);
+    const createdAt = new Map(rows.map((r) => [r.id, r.createdAt]));
+    const nameNow = new Map(current.map((c) => [c.id, c.name]));
+    return slots.map((s) => {
+      const at = createdAt.get(s.id);
+      const was = at ? bookedAs(history, s.spaceId, at, nameNow.get(s.spaceId)) : null;
+      return was ? { ...s, bookedAs: was } : s;
+    });
   }
 
   async function enquiry(id: string): Promise<SlotEnquiry> {
@@ -149,7 +173,7 @@ export function createVenueSpaceService(deps: VenueSpaceDeps = defaultDeps()) {
     ]);
     // This enquiry's own slots always show here — as quoted when the enquiry is closed (they no longer take the hall anywhere else).
     const now = deps.now();
-    const own = rows.map((r) => slotOf(r, now) ?? slotOf({ ...r, holdUntil: null, consultation: { ...e, pipelineStage: 'NEW', bookings: [] } }, now)!);
+    const own = await withBookedAs(id, rows.map((r) => slotOf(r, now) ?? slotOf({ ...r, holdUntil: null, consultation: { ...e, pipelineStage: 'NEW', bookings: [] } }, now)!), rows);
     const pairs = own.map((s) => ({ spaceId: s.spaceId, date: dayDate(s.date) }));
     // clashes() leaves out this enquiry's own slots. Not a SQL `NOT consultationId = …`: that would also drop the hand blocks (no enquiry).
     const around = pairs.length ? (await slotsWhere(id, { OR: pairs }, MAX_SLOTS_PER_ENQUIRY * 50)).slots : [];
@@ -210,13 +234,23 @@ export function createVenueSpaceService(deps: VenueSpaceDeps = defaultDeps()) {
       return list();
     },
 
-    // A hall with slots is kept (taken out of use, so its bookings still read right); one without any is deleted.
+    // A hall with slots (bookings, holds, quoted halls, blocks) or a wedding function on it is kept — taken out of use, so its
+    // bookings still read right; one without any is deleted. The database refuses deleting a used hall too (migration
+    // 20261208650000), so a hold made between the count and the delete makes the hall go out of use instead of vanishing.
     async remove(spaceId: string): Promise<HallList> {
       const id = businessId();
-      const used = await deps.db.venueSlot.count({ where: { businessId: id, spaceId } });
-      const { count } = used > 0
-        ? await deps.db.venueSpace.updateMany({ where: { id: spaceId, businessId: id }, data: { active: false } })
-        : await deps.db.venueSpace.deleteMany({ where: { id: spaceId, businessId: id } });
+      const outOfUse = () => deps.db.venueSpace.updateMany({ where: { id: spaceId, businessId: id }, data: { active: false } });
+      const used = (await deps.db.venueSlot.count({ where: { businessId: id, spaceId } })) > 0 || (deps.db.weddingEvent ? (await deps.db.weddingEvent.count({ where: { venueSpaceId: spaceId } })) > 0 : false);
+      let count: number;
+      if (used) ({ count } = await outOfUse());
+      else {
+        try {
+          ({ count } = await deps.db.venueSpace.deleteMany({ where: { id: spaceId, businessId: id } }));
+        } catch (err) {
+          if (!String((err as Error)?.message ?? err).includes('take it out of use')) throw err;
+          ({ count } = await outOfUse());
+        }
+      }
       if (count === 0) throw new NotFoundError('Hall', spaceId);
       return list();
     },
@@ -231,9 +265,10 @@ export function createVenueSpaceService(deps: VenueSpaceDeps = defaultDeps()) {
       if (rows.length === 0 || rows[0].consultation?.pipelineStage === 'LOST') return [];
       const now = deps.now();
       const around = (await slotsWhere(id, { OR: rows.map((r) => ({ spaceId: r.spaceId, date: r.date })) }, MAX_SLOTS_PER_ENQUIRY * 50)).slots;
+      const named = await withBookedAs(id, rows.map((r) => slotOf(r, now)).filter((x): x is Slot => x !== null), rows);
       return rows.flatMap((r) => {
-        const slot = slotOf(r, now);
-        return slot ? [{ hall: r.space.name, slot, blocker: blockingClash(slot, around) }] : [];
+        const slot = named.find((x) => x.id === r.id);
+        return slot ? [{ hall: hallLabel(r.space.name, slot.bookedAs), slot, blocker: blockingClash(slot, around) }] : [];
       });
     },
 
