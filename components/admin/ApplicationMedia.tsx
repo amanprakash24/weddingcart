@@ -42,7 +42,8 @@ export default function ApplicationMedia({ id, status, media, onChanged }: Appli
   const [error, setError] = useState<string | null>(null);
 
   const items = media.map(toItem);
-  const shown = media.filter((m) => m.kind !== 'menu');
+  // Photos in upload order, then the video.
+  const shown = [...media.filter((m) => m.kind === 'photo'), ...media.filter((m) => m.kind === 'video')];
   const menus = media.filter((m) => m.kind === 'menu');
   const waiting = shown.filter((m) => m.status === 'pending').length;
   const approvedPhotos = media.filter((m) => m.kind === 'photo' && m.status === 'approved').length;
