@@ -6,7 +6,7 @@ import { vendorRepository, type VendorWithRelations } from '@/repositories/vendo
 import { categoryRepository } from '@/repositories/category.repository';
 import { reviewService } from '@/services/review.service';
 import { toLegacyVendor } from '@/lib/serializers/vendor';
-import { withoutOwnerContact } from '@/lib/vendor/publicVendor';
+import { toPublicVendor } from '@/lib/vendor/publicVendor';
 import { toVenueView } from '@/lib/listing/venueView';
 import { toListing } from '@/lib/listing/venueListing';
 import type { Vendor } from '@/types';
@@ -69,7 +69,7 @@ export default async function VenueSlugPage({ params }: { params: Promise<{ slug
 
   const view = toVenueView(toListing(row));
   // Only public fields reach the browser: no owner name, phone or email.
-  const vendor = withoutOwnerContact(toLegacyVendor(row, 'venue')) as Vendor;
+  const vendor = toPublicVendor(toLegacyVendor(row, 'venue')) as Vendor;
   const verified = await reviewService.publicForVendor(row.id).catch(() => null);
   const url = `${BASE_URL}/venues/${view.slug}`;
 

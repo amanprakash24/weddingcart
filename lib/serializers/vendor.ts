@@ -14,9 +14,8 @@ export function toLegacyVendor(vendor: VendorWithRelations, categorySlug: string
     id: vendor.slug,
     slug: vendor.slug,
     name: vendor.name,
-    ownerName: vendor.ownerName || undefined,
-    ownerPhone: vendor.ownerPhone || undefined,
-    ownerEmail: vendor.ownerEmail || undefined,
+    // No owner name, phone or email (8 Dec 2026): this shape is only for public pages, and it put them into the /vendors page's
+    // data. Couples contact Shaadi Shopping, never the vendor directly.
     category: categorySlug as CategoryType,
     city: vendor.city,
     priceMin: vendor.priceMin,

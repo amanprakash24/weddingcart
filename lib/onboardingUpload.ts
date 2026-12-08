@@ -68,6 +68,16 @@ export function validateOnboardingImage(declaredType: string, bytes: Uint8Array)
   return { ok: true, mime: detected };
 }
 
+// A photo the public form uploaded through POST /api/vendor-applications/upload (8 Dec 2026): an https Cloudinary IMAGE address in
+// our own cloud, under the onboarding folder. Anything else a registration sends as a photo — a link to another website, another
+// Cloudinary account, our own permanent vendor media — is refused, so no one else's pictures can reach a listing this way.
+export function isOnboardingImage(url: unknown, cloudName: string): url is string {
+  if (typeof url !== 'string' || !cloudName) return false;
+  const prefix = `https://res.cloudinary.com/${cloudName}/image/upload/`;
+  if (!url.startsWith(prefix) || /[\s"'<>\?#]/.test(url) || url.includes('..')) return false;
+  return `/${url.slice(prefix.length)}`.includes(`/${ONBOARDING_UPLOAD_FOLDER}/`);
+}
+
 // ---- the one tour video (25 Oct 2026) ----
 // A video is too big for our own route, so the browser sends it straight to Cloudinary with a short-lived signature
 // (lib/onboardingVideo.ts). The same limits as the business profile's video, so it carries over on approval unchanged.

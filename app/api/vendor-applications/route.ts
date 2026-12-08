@@ -6,10 +6,11 @@ import { handleApiError } from '@/lib/errors';
 import { isRequestRateLimited, recordRequest } from '@/lib/auth/rateLimit';
 import { INDIAN_MOBILE_ERROR, normalizeIndianMobile } from '@/lib/indianPhone';
 import type { VendorApplicationWithCategory } from '@/repositories/vendorApplication.repository';
-import type { ApplicationStatus } from '@/generated/prisma/client';
 import { platformScoped } from '@/lib/ownership/entry';
 import { WeddingEventType } from '@/generated/prisma/enums';
-import { checkOnboardingVideo } from '@/lib/onboardingVideo';
+import { checkOnboardingVideo, cloudName } from '@/lib/onboardingVideo';
+import { isOnboardingImage } from '@/lib/onboardingUpload';
+import { statusFromWire } from '@/lib/vendorApplication/status';
 import { readJsonBody } from '@/lib/readJsonBody';
 
 // Public, unauthenticated POST with previously zero rate limiting or
@@ -58,6 +59,8 @@ const schema = z.object({
   description: z.string().trim().optional(),
   instagram: z.string().trim().optional(),
   website: z.string().trim().optional(),
+  // Photos must be ones our own upload route stored (8 Dec 2026): links to other websites were accepted before, so a registration
+  // could carry anyone's pictures straight onto a listing. Checked below, against our storage address (isOnboardingImage).
   coverImage: z.string().trim().url().optional().or(z.literal('')),
   portfolioImages: z.array(z.string().trim().url()).max(10).optional(),
   foodMenuImages: z.array(z.string().trim().url()).max(5).optional(),
@@ -80,11 +83,14 @@ function toResponseShape(app: VendorApplicationWithCategory) {
   return { ...rest, _id: app.id, category: category.name, status: app.status.toLowerCase() };
 }
 
-function toApplicationStatus(status: string | null): ApplicationStatus | undefined {
-  if (status === 'new') return 'NEW';
-  if (status === 'approved') return 'APPROVED';
-  if (status === 'rejected') return 'REJECTED';
-  return undefined;
+const PHOTO_ERROR = 'A photo did not upload properly. Please remove it and upload it again.';
+
+// Every photo field that is filled must hold only our own onboarding uploads → the first field that does not, or null.
+function foreignPhotoField(p: { coverImage?: string; portfolioImages?: string[]; foodMenuImages?: string[] }, cloud: string) {
+  if (p.coverImage && !isOnboardingImage(p.coverImage, cloud)) return 'coverImage';
+  if (p.portfolioImages?.some((url) => !isOnboardingImage(url, cloud))) return 'portfolioImages';
+  if (p.foodMenuImages?.some((url) => !isOnboardingImage(url, cloud))) return 'foodMenuImages';
+  return null;
 }
 
 async function handleGET(req: NextRequest) {
@@ -93,10 +99,11 @@ async function handleGET(req: NextRequest) {
   }
   try {
     const { searchParams } = new URL(req.url);
-    const statusParam = searchParams.get('status');
-    const status = statusParam && statusParam !== 'all' ? toApplicationStatus(statusParam) : undefined;
+    // No status (or 'all') = every application except the archived ones; 'archived' = only those; include=archived = everything.
+    const status = statusFromWire(searchParams.get('status')) ?? undefined;
+    const includeArchived = searchParams.get('include') === 'archived';
 
-    const { data } = await vendorApplicationService.list({ status });
+    const { data } = await vendorApplicationService.list({ status, includeArchived });
     return NextResponse.json({ success: true, data: data.map(toResponseShape) });
   } catch (err) {
     console.error('GET /api/vendor-applications failed:', err);
@@ -120,6 +127,8 @@ async function handlePOST(req: NextRequest) {
     // vendorId (same whitelist intent as before) and now also rejects a
     // malformed payload before it ever reaches the service/database.
     const parsed = schema.parse(body);
+    const foreign = foreignPhotoField(parsed, cloudName());
+    if (foreign) return NextResponse.json({ success: false, error: PHOTO_ERROR, issues: [{ path: [foreign], message: PHOTO_ERROR }] }, { status: 400 });
     if (parsed.tourVideo) {
       const video = await checkOnboardingVideo(parsed.tourVideo);
       if (!video.ok) return NextResponse.json({ success: false, error: video.error, issues: [{ path: ['tourVideo'], message: video.error }] }, { status: 400 });

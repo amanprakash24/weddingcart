@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { Prisma, type VendorApplication } from '@/generated/prisma/client';
+import { Prisma } from '@/generated/prisma/client';
 import { withPrismaErrors } from '@/lib/errors';
 
 type Tx = Prisma.TransactionClient;
@@ -50,9 +50,7 @@ export const vendorApplicationRepository = {
     );
   },
 
-  async delete(id: string, tx: Tx | typeof prisma = prisma): Promise<VendorApplication> {
-    return withPrismaErrors('VendorApplication', () => tx.vendorApplication.delete({ where: { id } }));
-  },
+  // No delete (8 Dec 2026): an application is archived, never erased — vendorApplicationService.updateStatus(…'ARCHIVED').
 
   async count(where?: Prisma.VendorApplicationWhereInput, tx: Tx | typeof prisma = prisma): Promise<number> {
     return tx.vendorApplication.count({ where });
