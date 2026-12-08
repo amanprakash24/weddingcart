@@ -2082,7 +2082,7 @@ Create a separate standalone invoice anyway?`)) return;
                       className={`text-xs px-3 py-1.5 rounded-full font-medium border transition-all capitalize ${
                         enquiryFilter === f ? 'bg-amber-500 text-white border-amber-500' : 'border-gray-200 text-gray-600 hover:border-amber-300 bg-white'
                       }`}
-                    >{f === 'all' ? 'All' : STATUS_LABEL[statusFromWire(f) ?? 'NEW']} ({count})</button>
+                    >{f} ({count})</button>
                   );
                 })}
               </div>
@@ -2666,7 +2666,7 @@ Create a separate standalone invoice anyway?`)) return;
                       className={`text-xs px-3 py-1.5 rounded-full font-medium border transition-all capitalize ${
                         appFilter === f ? 'bg-indigo-500 text-white border-indigo-500' : 'border-gray-200 text-gray-600 hover:border-indigo-300 bg-white'
                       }`}
-                    >{f} ({count})</button>
+                    >{f === 'all' ? 'All' : STATUS_LABEL[statusFromWire(f) ?? 'NEW']} ({count})</button>
                   );
                 })}
               </div>
