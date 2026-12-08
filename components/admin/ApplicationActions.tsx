@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Archive, Check, ChevronDown, ChevronUp, Copy, History, Pause, RotateCcw, Undo2, X, MessageSquare } from 'lucide-react';
 import type { ApplicationStatus } from '@/generated/prisma/enums';
 import { allowedNext, checkStatusChange, MESSAGE_LIMITS, REASON_LIMITS, STATUS_LABEL, statusFromWire, statusToWire } from '@/lib/vendorApplication/status';
@@ -16,6 +16,8 @@ export interface ApplicationActionsProps {
   id: string;
   status: string; // as the API sends it: 'new', 'on_hold', …
   isFounder: boolean;
+  // Changes when something else on the card changed the history (a photo decision): an open history list reloads.
+  historyVersion?: string;
   onChanged: (answer: Answer) => void | Promise<void>;
 }
 
@@ -41,12 +43,13 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'nume
 
 function historyLine(row: HistoryRow): string {
   const to = STATUS_LABEL[statusFromWire(row.toStatus) ?? 'NEW'];
+  if (row.kind === 'MEDIA') return row.message ?? 'Photos reviewed'; // "Photo 2 rejected", "Approved 3 photos and the video"
   if (row.kind === 'RECORDED') return `${to} when review history began`;
   if (row.kind === 'RESTORED') return `Restored to ${to}`;
   return to === 'Approved' ? 'Approved and listed' : `Moved to ${to}`;
 }
 
-export default function ApplicationActions({ id, status, isFounder, onChanged }: ApplicationActionsProps) {
+export default function ApplicationActions({ id, status, isFounder, historyVersion, onChanged }: ApplicationActionsProps) {
   const current = statusFromWire(status) ?? 'NEW';
   const [open, setOpen] = useState<ApplicationStatus | null>(null);
   const [text, setText] = useState('');
@@ -63,6 +66,17 @@ export default function ApplicationActions({ id, status, isFounder, onChanged }:
     if (body.success) setHistory(body.data);
     else setError(body.error ?? 'Could not load the history.');
   }
+
+  useEffect(() => {
+    if (!showHistory) return;
+    let live = true;
+    fetch(`/api/vendor-applications/${id}/history`, { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((body) => { if (live && body.success) setHistory(body.data); })
+      .catch(() => {});
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the card's photo decisions change
+  }, [historyVersion]);
 
   async function change(to: ApplicationStatus) {
     const needs = BUTTON[to].needs;
@@ -219,7 +233,7 @@ export default function ApplicationActions({ id, status, isFounder, onChanged }:
                   <p className="font-semibold text-gray-800">{historyLine(row)}</p>
                   <p className="text-gray-400">{when(row.createdAt)} · {row.actorName ?? 'Recorded by the system'}</p>
                   {row.reason && row.kind !== 'RECORDED' && <p className="mt-0.5 text-gray-600">Reason: {row.reason}</p>}
-                  {row.message && <p className="mt-0.5 whitespace-pre-wrap text-gray-600">Message to vendor: {row.message}</p>}
+                  {row.message && row.kind !== 'MEDIA' && <p className="mt-0.5 whitespace-pre-wrap text-gray-600">Message to vendor: {row.message}</p>}
                 </li>
               ))}
             </ol>

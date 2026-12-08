@@ -7,15 +7,13 @@ import { vendorRepository } from '@/repositories/vendor.repository';
 import { prisma } from '@/lib/prisma';
 import { NotFoundError, DuplicateError, ConflictError, ValidationError, ForbiddenError } from '@/lib/errors';
 import { slugify } from '@/lib/slug';
-import { listingPhotos } from '@/lib/vendor/listing';
 import { ADMIN_ROLES, Role } from '@/lib/auth/roles';
 import { hashLoginCode, newLoginCode } from '@/services/vendorLoginCode.service';
-import type { ApplicationStatus, Prisma, WeddingEventType } from '@/generated/prisma/client';
+import type { ApplicationStatus, MediaReviewStatus, Prisma, WeddingEventType } from '@/generated/prisma/client';
 import { checkStatusChange, restoreTarget, type StatusChangeInput } from '@/lib/vendorApplication/status';
+import { approvalBlocker, checkMediaAction, coverAfter, listingMedia, mediaFromSubmission, type MediaAction, type MediaItem } from '@/lib/vendorApplication/media';
 
 type Tx = Prisma.TransactionClient;
-
-const DEFAULT_IMAGE = 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=800&q=80';
 
 export interface VendorApplicationCreateData {
   businessName: string;
@@ -54,7 +52,9 @@ export interface VendorApplicationCreateData {
 // in every newly-generated vendor slug. Using category.slug is a strict
 // improvement with no contract to preserve — this string was never exposed
 // to any caller, just generated fresh at approval time.
-async function approveVendorApplication(app: VendorApplicationWithCategory, tx: Tx) {
+async function approveVendorApplication(app: VendorApplicationWithCategory, media: readonly MediaItem[], tx: Tx) {
+  // Only what the team approved, one photo at a time (vendor registration plan, PR 2): the cover first, the video only if approved.
+  const shown = listingMedia(media);
   const slug = `${app.category.slug}-${slugify(app.businessName)}-${Date.now()}`;
 
   const features: string[] = [];
@@ -76,12 +76,12 @@ async function approveVendorApplication(app: VendorApplicationWithCategory, tx: 
     // vendor starts unrated, matching the original Mongo behavior exactly.
     rating: 0,
     reviewCount: 0,
-    // The photos the vendor uploaded (23 Nov 2026): the form fills portfolioImages, so reading only coverImage published a stock picture.
-    ...listingPhotos(app.coverImage, app.portfolioImages, DEFAULT_IMAGE),
+    image: shown.image,
+    images: shown.images,
     description: app.description || `${app.businessName} — a verified ShaadiShopping vendor.`,
     features,
-    // The registration's tour video becomes the listing's video (the admin watched it before approving).
-    ...(app.tourVideo ? { virtualTourVideo: app.tourVideo } : {}),
+    // The registration's tour video becomes the listing's video only if the team approved it.
+    ...(shown.video ? { virtualTourVideo: shown.video } : {}),
     // Explicit, not the Vendor.status column default (DRAFT) — approving an
     // application already IS this flow's review step, so the resulting
     // vendor should go live immediately, matching pre-status-field behavior,
@@ -187,6 +187,8 @@ export const vendorApplicationService = {
       foodMenuImages: data.foodMenuImages,
       tourVideo: data.tourVideo,
       capabilities: data.capabilities,
+      // One row per photo, menu card and video, each waiting for its own review (PR 2).
+      media: { create: mediaFromSubmission(data) },
     });
   },
 
@@ -220,7 +222,12 @@ export const vendorApplicationService = {
       // Vendor creation, user/role/profile provisioning and the link back to the application all happen in this same
       // transaction — a failure in any part (e.g. this phone is already linked to a different vendor) rolls everything back,
       // the status change and its history row included, so nothing is left orphaned or half-approved.
-      const vendor = await approveVendorApplication(existing, tx);
+      // The photos as they are now, read in this transaction after the claim: a photo decision made a moment ago is seen, and one
+      // made from now on waits for this to finish and is then refused (the application is approved).
+      const media = await tx.vendorApplicationMedia.findMany({ where: { applicationId: id }, orderBy: [{ position: 'asc' }, { id: 'asc' }] });
+      const blocker = approvalBlocker(media);
+      if (blocker) throw new ValidationError(blocker);
+      const vendor = await approveVendorApplication(existing, media, tx);
       const issuedLoginCode = await provisionVendorAccount(existing.ownerPhone, vendor.id, tx);
       await provisionVendorCapabilities(existing.capabilities, vendor.id, tx);
       const updated = await vendorApplicationRepository.update(id, { vendor: { connect: { id: vendor.id } } }, tx);
@@ -247,6 +254,39 @@ export const vendorApplicationService = {
       await claim(tx, id, 'ARCHIVED', to);
       await recordEvent(tx, { applicationId: id, kind: 'RESTORED', fromStatus: 'ARCHIVED', toStatus: to, reason: null, message: null, actorId });
       return (await vendorApplicationRepository.findById(id, tx))!;
+    });
+  },
+
+  // One photo / video decision, or Approve all, with its history row, in one transaction (PR 2). The application row is locked
+  // first, so a decision and an approval of the same application never interleave: whichever comes second sees the other.
+  async reviewMedia(id: string, input: MediaAction, actorId: string | null) {
+    return prisma.$transaction(async (tx) => {
+      const [app] = await tx.$queryRaw<{ status: ApplicationStatus }[]>`SELECT "status" FROM "vendor_applications" WHERE "id" = ${id} FOR UPDATE`;
+      if (!app) return null;
+      const media = await tx.vendorApplicationMedia.findMany({ where: { applicationId: id }, orderBy: [{ position: 'asc' }, { id: 'asc' }] });
+      const check = checkMediaAction(app.status, media, input);
+      if (!check.ok) throw new ValidationError(check.error);
+
+      const actorName = await actorNameOf(tx, actorId);
+      const reviewed = { reviewedById: actorId, reviewedByName: actorName, reviewedAt: new Date() };
+      if (input.action === 'cover') {
+        await tx.vendorApplicationMedia.updateMany({ where: { applicationId: id, isCover: true }, data: { isCover: false } });
+        await tx.vendorApplicationMedia.update({ where: { id: input.mediaId }, data: { isCover: true } });
+      } else {
+        const status: MediaReviewStatus = input.action === 'reject' ? 'REJECTED' : 'APPROVED';
+        await tx.vendorApplicationMedia.updateMany({ where: { id: { in: check.targets }, applicationId: id }, data: { status, reason: check.reason, ...reviewed } });
+        // Keep exactly one cover among the approved photos (or none): a rejected cover hands it on, a first approval takes it.
+        const after = media.map((m) => (check.targets.includes(m.id) ? { ...m, status } : m));
+        const cover = coverAfter(after);
+        if (cover !== (media.find((m) => m.isCover)?.id ?? null)) {
+          await tx.vendorApplicationMedia.updateMany({ where: { applicationId: id, isCover: true }, data: { isCover: false } });
+          if (cover) await tx.vendorApplicationMedia.update({ where: { id: cover }, data: { isCover: true } });
+        }
+      }
+      await tx.vendorApplicationEvent.create({
+        data: { applicationId: id, kind: 'MEDIA', fromStatus: null, toStatus: app.status, reason: check.reason, message: check.summary, actorId, actorName },
+      });
+      return tx.vendorApplicationMedia.findMany({ where: { applicationId: id }, orderBy: [{ position: 'asc' }, { id: 'asc' }] });
     });
   },
 
@@ -280,9 +320,12 @@ interface EventInput {
 
 // Who acted is stored with their name at that moment, so the history keeps reading right if the name changes later.
 async function recordEvent(tx: Tx, e: EventInput) {
-  const actor = e.actorId ? await tx.user.findUnique({ where: { id: e.actorId }, select: { name: true } }) : null;
-  await tx.vendorApplicationEvent.create({
-    data: { ...e, actorName: e.actorId ? (actor?.name?.trim() || 'Shaadi Shopping team') : null },
-  });
+  await tx.vendorApplicationEvent.create({ data: { ...e, actorName: await actorNameOf(tx, e.actorId) } });
+}
+
+async function actorNameOf(tx: Tx, actorId: string | null): Promise<string | null> {
+  if (!actorId) return null;
+  const actor = await tx.user.findUnique({ where: { id: actorId }, select: { name: true } });
+  return actor?.name?.trim() || 'Shaadi Shopping team';
 }
 

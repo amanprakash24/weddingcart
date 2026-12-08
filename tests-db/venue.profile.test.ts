@@ -157,7 +157,15 @@ dbDescribe('the business profile and its review (real database)', () => {
     users.push(u.id);
     await app.prisma.vendorProfile.create({ data: { userId: u.id, vendorId: v.id } });
     await app.prisma.vendorApplication.create({
-      data: { businessName: v.name, ownerName: 'x', ownerPhone: u.phone!, ownerEmail: '', categoryId, city: 'Patna', status: 'APPROVED', vendorId: v.id, portfolioImages: [reg('a'), reg('b'), 'https://elsewhere.example/c.jpg', reg('c')] },
+      data: { businessName: v.name, ownerName: 'x', ownerPhone: u.phone!, ownerEmail: '', categoryId, city: 'Patna', status: 'APPROVED', vendorId: v.id, portfolioImages: [reg('a'), reg('b'), 'https://elsewhere.example/c.jpg', reg('c'), reg('d')],
+        // Each photo's own review (PR 2): only the approved ones are carried; a rejected one never reaches the profile.
+        media: { create: [
+          { kind: 'PHOTO', url: reg('a'), position: 1, status: 'APPROVED', isCover: true },
+          { kind: 'PHOTO', url: reg('b'), position: 2, status: 'APPROVED' },
+          { kind: 'PHOTO', url: 'https://elsewhere.example/c.jpg', position: 3, status: 'APPROVED' },
+          { kind: 'PHOTO', url: reg('c'), position: 4, status: 'APPROVED' },
+          { kind: 'PHOTO', url: reg('d'), position: 5, status: 'REJECTED', reason: 'DBTEST not this venue' },
+        ] } },
     });
 
     const firstLogin = (await import('@/services/venueBusiness.service')).createVenueBusinessService({ db: app.prisma, cloudName: () => CLOUD });

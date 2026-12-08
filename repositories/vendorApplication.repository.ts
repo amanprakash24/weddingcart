@@ -7,7 +7,8 @@ type Tx = Prisma.TransactionClient;
 // category is a required relation and every current caller needs it (the
 // admin display flattens it to a name, and approval needs category.slug) —
 // included by default rather than composed separately in the service.
-const withCategory = { category: true } satisfies Prisma.VendorApplicationInclude;
+// media: each uploaded photo, menu card and video with its review (PR 2), in upload order.
+const withCategory = { category: true, media: { orderBy: [{ position: 'asc' }, { id: 'asc' }] } } satisfies Prisma.VendorApplicationInclude;
 export type VendorApplicationWithCategory = Prisma.VendorApplicationGetPayload<{ include: typeof withCategory }>;
 
 export interface FindManyParams {
