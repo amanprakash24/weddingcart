@@ -8,9 +8,11 @@
 
 import { checkPackages, checkPricing, type CategoryPackage, type PackageInput, type Pricing, type PricingInput } from './pricing';
 import { checkVenue, type Venue, type VenueInput } from '@/lib/venue/property';
+import { checkAnswers, type Answers } from './questions';
 
-// 1 = pricing + packages (PR 4); 2 = the Venues block also carries property, spaces, rooms and same-day capacity (PR 5).
-export const BLOCK_VERSION = 2;
+// 1 = pricing + packages (PR 4); 2 = the Venues block also carries property, spaces, rooms and same-day capacity (PR 5);
+// 3 = every block may carry its category's answers (PR 6).
+export const BLOCK_VERSION = 3;
 export const VENUE_SLUG = 'venue';
 
 export interface CategoryBlock {
@@ -18,6 +20,7 @@ export interface CategoryBlock {
   pricing: Pricing;
   packages: CategoryPackage[];
   venue?: Venue; // the Venues category only
+  answers?: Answers | null; // the category's question section (PR 6); missing answers are shown to the team, never filled in
 }
 
 export type CategoryBlocks = Record<string, CategoryBlock>;
@@ -26,6 +29,7 @@ export interface BlockInput {
   pricing?: PricingInput | null;
   packages?: PackageInput[] | null;
   venue?: VenueInput | null;
+  answers?: unknown;
 }
 
 type Cat = { id: string; slug: string; name: string };
@@ -54,7 +58,9 @@ export function checkCategoryBlocks(
       if (!v.ok) return v;
       venue = v.value;
     }
-    out[cat.id] = { version: BLOCK_VERSION, pricing: pricing.value, packages: packages.value, ...(venue && { venue }) };
+    const answers = checkAnswers(cat.slug, cat.name, block.answers);
+    if (!answers.ok) return answers;
+    out[cat.id] = { version: BLOCK_VERSION, pricing: pricing.value, packages: packages.value, ...(venue && { venue }), ...(answers.value && { answers: answers.value }) };
   }
   return { ok: true, value: out };
 }

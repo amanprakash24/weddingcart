@@ -1,3 +1,5 @@
+import { publicDetails } from '@/lib/vendorCategories/questions';
+
 // What the public may see of a vendor (vendor registration plan, PR 1, 8 Dec 2026): an ALLOW-list. Only the fields named here
 // leave the server for a visitor; anything else on the row — the owner's name, phone and email, internal ids, terms, and every
 // field added to Vendor later — stays behind unless someone adds it here on purpose.
@@ -68,7 +70,9 @@ function publicCategories(value: unknown): unknown {
     const c = (r.category && typeof r.category === 'object' ? r.category : r) as Record<string, unknown>;
     // Published information only (PR 3, PR 4): never who added a category past the limit, or why.
     const out: Record<string, unknown> = { slug: c.slug, name: c.name, isPrimary: r.isPrimary === true };
-    for (const k of ['price', 'included', 'notIncluded', 'extraCharges', 'customQuotes']) if (k in r) out[k] = r[k];
+    for (const k of ['price', 'included', 'notIncluded', 'extraCharges', 'customQuotes', 'details']) if (k in r) out[k] = r[k];
+    // A database row: its raw answers never leave; only the public lines built from them (team-only answers left out, PR 6).
+    if ('answers' in r && typeof c.slug === 'string') out.details = publicDetails(c.slug, r.answers);
     return out;
   });
 }

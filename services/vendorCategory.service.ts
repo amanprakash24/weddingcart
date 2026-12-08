@@ -3,7 +3,8 @@ import { NotFoundError, ValidationError } from '@/lib/errors';
 import { checkCategorySelection } from '@/lib/vendorCategories/limits';
 import { checkPackages, checkPricing, listingPriceCopy, type CategoryPackage, type PackageInput, type Pricing, type PricingInput } from '@/lib/vendorCategories/pricing';
 import { isOwnUpload } from '@/lib/venue/profile';
-import type { Prisma } from '@/generated/prisma/client';
+import { Prisma } from '@/generated/prisma/client';
+import { checkAnswers, type Answers } from '@/lib/vendorCategories/questions';
 
 type Tx = Prisma.TransactionClient;
 
@@ -12,7 +13,7 @@ export const ownPackageImage = (url: string) => isOwnUpload(url, process.env.NEX
 
 const PRICING_SELECT = {
   id: true, categoryId: true, isPrimary: true, position: true,
-  priceType: true, priceUnit: true, priceFrom: true, priceTo: true, included: true, notIncluded: true, extraCharges: true, customQuotes: true,
+  priceType: true, priceUnit: true, priceFrom: true, priceTo: true, included: true, notIncluded: true, extraCharges: true, customQuotes: true, answers: true,
   category: { select: { slug: true, name: true } },
   packages: {
     orderBy: [{ price: 'asc' }, { id: 'asc' }],
@@ -28,8 +29,9 @@ export async function writeCategoryPricing(
   row: { id: string; vendorId: string; isPrimary: boolean },
   pricing: Pricing,
   packages: (CategoryPackage & { id?: string | null })[],
+  answers?: Answers | null, // undefined = leave the answers as they are; null = clear them
 ) {
-  await tx.vendorCategory.update({ where: { id: row.id }, data: pricing });
+  await tx.vendorCategory.update({ where: { id: row.id }, data: { ...pricing, ...(answers !== undefined && { answers: answers ?? Prisma.DbNull }) } });
   const existing = await tx.vendorPackage.findMany({ where: { vendorId: row.vendorId, vendorCategoryId: row.id }, select: { id: true } });
   const mine = new Set(existing.map((p) => p.id));
   const keep = new Set(packages.map((p) => p.id).filter((id): id is string => Boolean(id && mine.has(id))));
@@ -67,7 +69,7 @@ export const vendorCategoryService = {
   },
 
   // The team sets one category's price and packages (vendor edits after approval are reviewed: plan PR 8).
-  async savePricing(vendorId: string, vendorCategoryId: string, input: { pricing: PricingInput; packages?: (PackageInput & { id?: string | null })[] }) {
+  async savePricing(vendorId: string, vendorCategoryId: string, input: { pricing: PricingInput; packages?: (PackageInput & { id?: string | null })[]; answers?: unknown }) {
     return prisma.$transaction(async (tx) => {
       const [locked] = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "vendors" WHERE "id" = ${vendorId} FOR UPDATE`;
       if (!locked) throw new NotFoundError('Vendor', vendorId);
@@ -77,8 +79,10 @@ export const vendorCategoryService = {
       if (!pricing.ok) throw new ValidationError(pricing.error);
       const pkgs = checkPackages(row.category.slug, row.category.name, input.packages ?? [], ownPackageImage);
       if (!pkgs.ok) throw new ValidationError(pkgs.error);
+      const answers = input.answers === undefined ? undefined : checkAnswers(row.category.slug, row.category.name, input.answers);
+      if (answers && !answers.ok) throw new ValidationError(answers.error);
       const ids = (input.packages ?? []).filter((p) => p && (p.name ?? '').trim()).map((p) => p.id ?? null);
-      await writeCategoryPricing(tx, row, pricing.value, pkgs.value.map((p, i) => ({ ...p, id: ids[i] })));
+      await writeCategoryPricing(tx, row, pricing.value, pkgs.value.map((p, i) => ({ ...p, id: ids[i] })), answers?.ok ? answers.value : undefined);
       return tx.vendorCategory.findMany({ where: { vendorId }, orderBy: [{ isPrimary: 'desc' }, { position: 'asc' }, { createdAt: 'asc' }], select: PRICING_SELECT });
     });
   },

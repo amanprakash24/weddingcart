@@ -344,6 +344,17 @@ describe('POST /api/vendor-applications — request validation', () => {
     expect(input.categoryBlocks['cat-1'].venue).toEqual(venue);
   });
 
+  // The category's question section (PR 6) must reach the service too.
+  test("each category block's answers reach vendorApplicationService.create", async () => {
+    const store = makeLoginAttemptStore();
+    const { POST, create } = await loadRouteWith(store);
+    const answers = { cuisines: ['Bihari'], minGuests: 100 };
+    const res = await POST(postRequest({ ...VALID_BODY, categoryBlocks: { 'cat-1': { pricing: { priceType: 'ON_QUOTE' }, answers } } }));
+    expect(res.status).toBe(201);
+    const [input] = create.mock.calls[0] as [{ categoryBlocks: Record<string, { answers?: unknown }> }];
+    expect(input.categoryBlocks['cat-1'].answers).toEqual(answers);
+  });
+
   test('an invalid capability value is rejected before the service is invoked', async () => {
     const store = makeLoginAttemptStore();
     const { POST, create } = await loadRouteWith(store);

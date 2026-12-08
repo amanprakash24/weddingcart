@@ -69,6 +69,7 @@ export interface Vendor {
     slug: string;
     name: string;
     isPrimary: boolean;
+    details?: { label: string; value: string }[]; // the category's answered public questions (PR 6)
     // PR 4: the category's price as customers read it ("₹850 per plate", "Contact for a customised quotation"), null = not given.
     price?: string | null;
     included?: string[];

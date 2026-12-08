@@ -7,6 +7,8 @@ import { CheckCircle, ArrowLeft, Sparkles, Phone, Mail, MapPin, Briefcase, India
 import { Category } from '@/types';
 import { MAX_ADDITIONAL, MAX_CATEGORIES } from '@/lib/vendorCategories/limits';
 import CategoryPricingFields, { emptyPricing, pricingPayload, type PricingDraft } from '@/components/vendorCategories/CategoryPricingFields';
+import CategoryQuestionsFields, { answersPayload, type AnswersDraft } from '@/components/vendorCategories/CategoryQuestionsFields';
+import { questionsFor } from '@/lib/vendorCategories/questions';
 import VenueSectionFields, { emptyVenue, venuePayload, type VenueDraft } from '@/components/vendorCategories/VenueSectionFields';
 import { VENUE_SLUG } from '@/lib/vendorCategories/blocks';
 import { INDIAN_MOBILE_ERROR, normalizeIndianMobile } from '@/lib/indianPhone';
@@ -88,6 +90,7 @@ export default function VendorOnboardingClient() {
 
   // Each chosen category's price and packages (PR 4), keyed by category id.
   const [pricing, setPricing] = useState<Record<string, PricingDraft>>({});
+  const [answers, setAnswers] = useState<Record<string, AnswersDraft>>({}); // each chosen category's questions (PR 6)
   // The Venues section (PR 5): property, spaces, rooms, same-day capacity.
   const [venue, setVenue] = useState<VenueDraft>(emptyVenue);
   const chosenCategories = [form.category, ...form.additionalCategoryIds]
@@ -257,7 +260,7 @@ export default function VendorOnboardingClient() {
           ownerPhone,
           categoryBlocks: Object.fromEntries(chosenCategories.map((c) => [
             c.id,
-            { ...pricingPayload(pricing[c.id] ?? emptyPricing()), ...(c.slug === VENUE_SLUG && { venue: venuePayload(venue) }) },
+            { ...pricingPayload(pricing[c.id] ?? emptyPricing()), answers: answersPayload(c.slug ?? '', answers[c.id] ?? {}), ...(c.slug === VENUE_SLUG && { venue: venuePayload(venue) }) },
           ])),
           portfolioImages: images,
           ...(menus.length > 0 && { foodMenuImages: menus }),
@@ -501,6 +504,13 @@ export default function VendorOnboardingClient() {
                       value={pricing[c.id] ?? emptyPricing()}
                       onChange={(v) => setPricing((p) => ({ ...p, [c.id]: v }))}
                     />
+                    {questionsFor(c.slug ?? '').length > 0 && (
+                      <div className="mt-5 border-t border-gray-100 pt-4">
+                        <h4 className="mb-1 text-sm font-semibold text-gray-900">About your {c.name.toLowerCase()} service</h4>
+                        <p className="mb-3 text-xs text-gray-500">Optional, but couples decide faster with these answers.</p>
+                        <CategoryQuestionsFields slug={c.slug ?? ''} idPrefix={`q-${c.id}`} value={answers[c.id] ?? {}} onChange={(v) => setAnswers((a) => ({ ...a, [c.id]: v }))} />
+                      </div>
+                    )}
                     {c.slug === VENUE_SLUG && (
                       <div className="mt-5 border-t border-gray-100 pt-4">
                         <h4 className="mb-3 text-sm font-semibold text-gray-900">Your venue</h4>

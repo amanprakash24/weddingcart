@@ -1,4 +1,5 @@
 import { categoryRepository } from '@/repositories/category.repository';
+import { publicDetails } from '@/lib/vendorCategories/questions';
 import type { VendorWithRelations } from '@/repositories/vendor.repository';
 import type { Vendor, CategoryType } from '@/types';
 import { priceLine } from '@/lib/vendorCategories/pricing';
@@ -58,6 +59,7 @@ export function toLegacyVendor(vendor: VendorWithRelations, categorySlug: string
       notIncluded: c.notIncluded,
       extraCharges: c.extraCharges,
       customQuotes: c.customQuotes,
+      details: publicDetails(c.category.slug, c.answers), // answered public questions only (PR 6) — never the raw answers
     })),
   };
 }
