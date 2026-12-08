@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { readStored, removeStored, writeStored } from '@/lib/browserStorage';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { CheckCircle, ArrowLeft, Sparkles, Phone, Mail, MapPin, Briefcase, IndianRupee, Star, AtSign, Globe, ChevronDown, ImagePlus, X, Video } from 'lucide-react';
@@ -73,6 +74,25 @@ const EMPTY_FORM = {
   additionalCategoryIds: [] as string[],
 };
 
+// Save and resume (PR 7, decision 6): the form is kept as a draft on the vendor's own device only — nothing is sent until they
+// submit. Coming back offers "Continue where you left off"; submitting clears it. Uploaded photos are kept by their address.
+const DRAFT_KEY = 'ss-vendor-registration-draft-v1';
+const DRAFT_DAYS = 30;
+type Draft = {
+  savedAt: number; form: typeof EMPTY_FORM; images: [string, string, string]; menuImages: [string, string]; tourVideo: string;
+  pricing: Record<string, PricingDraft>; answers: Record<string, AnswersDraft>; venue: VenueDraft;
+};
+function readDraft(): Draft | null {
+  try {
+    const d = JSON.parse(readStored(DRAFT_KEY) ?? 'null') as Draft | null;
+    if (!d || typeof d.savedAt !== 'number' || Date.now() - d.savedAt > DRAFT_DAYS * 86_400_000) return null;
+    return d;
+  } catch {
+    return null;
+  }
+}
+const clearDraft = () => removeStored(DRAFT_KEY);
+
 export default function VendorOnboardingClient() {
   const [form, setForm]             = useState(EMPTY_FORM);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -93,6 +113,46 @@ export default function VendorOnboardingClient() {
   const [answers, setAnswers] = useState<Record<string, AnswersDraft>>({}); // each chosen category's questions (PR 6)
   // The Venues section (PR 5): property, spaces, rooms, same-day capacity.
   const [venue, setVenue] = useState<VenueDraft>(emptyVenue);
+  // null = not decided yet (a saved draft is on offer and must not be overwritten); true once the form may save.
+  const [offeredDraft, setOfferedDraft] = useState<Draft | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
+  useEffect(() => {
+    // Read after the first paint (the server has no storage), then offer it.
+    void Promise.resolve().then(() => {
+      const d = readDraft();
+      if (d) setOfferedDraft(d);
+      else setDraftReady(true);
+    });
+  }, []);
+  useEffect(() => {
+    if (!draftReady || submitted) return;
+    const touched = JSON.stringify(form) !== JSON.stringify(EMPTY_FORM) || images.some(Boolean) || menuImages.some(Boolean) || Boolean(tourVideo);
+    if (!touched) return;
+    const t = setTimeout(() => {
+      // Storage full or refused: the form still works, only the draft is not kept.
+      writeStored(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), form, images, menuImages, tourVideo, pricing, answers, venue } satisfies Draft));
+    }, 800);
+    return () => clearTimeout(t);
+  }, [draftReady, submitted, form, images, menuImages, tourVideo, pricing, answers, venue]);
+  const continueDraft = () => {
+    const d = offeredDraft;
+    if (!d) return;
+    setForm({ ...EMPTY_FORM, ...d.form });
+    setImages(d.images ?? ['', '', '']);
+    setMenuImages(d.menuImages ?? ['', '']);
+    setTourVideo(d.tourVideo ?? '');
+    setPricing(d.pricing ?? {});
+    setAnswers(d.answers ?? {});
+    if (d.venue) setVenue(d.venue);
+    setOfferedDraft(null);
+    setDraftReady(true);
+  };
+  const discardDraft = () => {
+    clearDraft();
+    setOfferedDraft(null);
+    setDraftReady(true);
+  };
+
   const chosenCategories = [form.category, ...form.additionalCategoryIds]
     .map((id) => categories.find((c) => c.id === id))
     .filter((c): c is Category => Boolean(c));
@@ -269,6 +329,7 @@ export default function VendorOnboardingClient() {
       });
       const data = await res.json();
       if (data.success) {
+        clearDraft();
         setSubmitted(true);
       } else {
         // A 400 carries `issues` naming the failing field(s); show them per
@@ -344,6 +405,14 @@ export default function VendorOnboardingClient() {
 
       {/* Form */}
       <div className="max-w-3xl mx-auto px-4 py-12">
+        {offeredDraft && (
+          <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <p className="flex-1">You started this form on {new Date(offeredDraft.savedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}. Continue where you left off?</p>
+            <button type="button" onClick={continueDraft} className="min-h-10 rounded-full bg-gray-900 px-4 text-xs font-semibold text-white">Continue</button>
+            <button type="button" onClick={discardDraft} className="min-h-10 rounded-full px-3 text-xs font-semibold text-amber-900">Start again</button>
+          </div>
+        )}
+        {draftReady && !offeredDraft && <p className="mb-2 text-right text-[11px] text-gray-400">Your answers are saved on this device as you type.</p>}
         <motion.form
           onSubmit={handleSubmit}
           className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 space-y-8"

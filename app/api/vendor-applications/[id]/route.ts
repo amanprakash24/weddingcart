@@ -57,9 +57,10 @@ async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: s
     if (!result) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
 
     // On the first approval the vendor's login code comes back once, beside the application — never inside it, never stored.
-    const { issuedLoginCode, existingLogin, ...application } = result;
+    // Request info (PR 7): the vendor's signed link comes back with it, for the team's WhatsApp message.
+    const { issuedLoginCode, existingLogin, resumePath, ...application } = result;
     return NextResponse.json(
-      { success: true, data: toResponseShape(application), ...(issuedLoginCode ? { loginCode: issuedLoginCode } : {}), ...(existingLogin ? { existingLogin: true } : {}) },
+      { success: true, data: toResponseShape(application), ...(issuedLoginCode ? { loginCode: issuedLoginCode } : {}), ...(existingLogin ? { existingLogin: true } : {}), ...(resumePath ? { resumePath } : {}) },
       { headers: noStore }
     );
   } catch (err) {
