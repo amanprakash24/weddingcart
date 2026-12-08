@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { readStored, removeStored, writeStored } from '@/lib/browserStorage';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { CheckCircle, ArrowLeft, Sparkles, Phone, Mail, MapPin, Briefcase, IndianRupee, Star, AtSign, Globe, ChevronDown, ImagePlus, X, Video } from 'lucide-react';
+import { CheckCircle, ArrowLeft, Phone, Mail, MapPin, Briefcase, IndianRupee, Star, AtSign, Globe, ChevronDown, ImagePlus, X, Video } from 'lucide-react';
 import { Category } from '@/types';
 import { MAX_ADDITIONAL, MAX_CATEGORIES } from '@/lib/vendorCategories/limits';
 import CategoryPricingFields, { emptyPricing, pricingPayload, type PricingDraft } from '@/components/vendorCategories/CategoryPricingFields';
@@ -378,38 +378,42 @@ export default function VendorOnboardingClient() {
     );
   }
 
+  // The three steps at the top of the form (8 Dec 2026 brief). The form stays one page; a step ticks once its required answers
+  // are in. "Categories & Services" points at the prices once a category is chosen (the categories themselves are chosen above).
+  const steps = [
+    { id: 'vr-business', label: 'Business Details', done: Boolean(form.businessName.trim() && form.category && form.city.trim()) },
+    { id: chosenCategories.length ? 'vr-services' : 'vr-business', label: 'Categories & Services', done: chosenCategories.length > 0 && chosenCategories.every((c) => Boolean(pricing[c.id]?.priceType)) },
+    { id: 'vr-contact', label: 'Portfolio & Contact', done: Boolean(form.ownerName.trim() && form.ownerPhone.trim() && form.ownerEmail.trim() && images.every(Boolean)) },
+  ];
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-rose-50">
-      {/* Header — the approved Growth Partner look: deep maroon, soft gold light, serif heading */}
-      <div className="relative overflow-hidden bg-[#1E0510] px-5 pb-14 pt-44 text-center sm:pb-20 sm:pt-36">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0"
-          style={{ backgroundImage: 'radial-gradient(ellipse 60% 70% at 50% 0%, rgba(197,164,109,0.22) 0%, transparent 70%), linear-gradient(135deg, #1E0510 0%, #3A0A1E 55%, #2A0614 100%)' }}
-        />
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-[#C5A46D]/60 to-transparent" />
-        <motion.div
-          className="relative z-10 mx-auto max-w-3xl"
-          initial="hidden"
-          animate="show"
-          variants={stagger(0.15, 0.1)}
-        >
-          <motion.div variants={fadeUp} className="inline-flex items-center gap-2 rounded-full border border-[#C5A46D]/45 bg-white/[0.06] px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-[#E9C98E] backdrop-blur-sm">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden /> Vendor Partnership
-          </motion.div>
-          <motion.h1 variants={fadeUp} className="mt-6 font-playfair text-[30px] leading-[1.15] text-white sm:text-5xl">
+    <div className="min-h-screen bg-[#FBF7F0]">
+      {/* Header (8 Dec 2026 brief): warm ivory, maroon serif heading, restrained gold. Compact, so the form starts high on a phone;
+          the top padding clears the fixed navbar. */}
+      <header className="relative overflow-hidden px-5 pb-8 pt-32 text-center sm:pb-10 sm:pt-36">
+        {/* One quiet wedding motif: a thin gold mandap arch behind the heading. */}
+        <svg aria-hidden viewBox="0 0 400 220" className="pointer-events-none absolute left-1/2 top-24 h-[220px] w-[400px] -translate-x-1/2 text-[#C5A46D] opacity-[0.18] sm:top-28 sm:h-[260px] sm:w-[480px]" fill="none" stroke="currentColor" strokeWidth="1.2">
+          <path d="M40 220V110C40 50 120 12 200 12s160 38 160 98v110" />
+          <path d="M70 220V116c0-48 62-80 130-80s130 32 130 80v104" />
+          <circle cx="200" cy="12" r="4" fill="currentColor" stroke="none" />
+        </svg>
+        <motion.div className="relative mx-auto max-w-2xl" initial="hidden" animate="show" variants={stagger(0.12, 0.05)}>
+          <motion.p variants={fadeUp} className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#9A7B3F]">
+            Shaadi Shopping · Vendor Partnership
+          </motion.p>
+          <motion.h1 variants={fadeUp} className="mt-3 font-playfair text-[30px] leading-[1.15] text-[#6E1434] sm:text-[44px]">
             <span className="block">Grow your business</span>
-            <span className="mt-1 block">with <span className="bg-gradient-to-r from-[#E9C98E] via-[#F3D9A4] to-[#C5A46D] bg-clip-text text-transparent">Shaadi Shopping</span></span>
+            <span className="block">with Shaadi Shopping</span>
           </motion.h1>
-          <motion.div variants={fadeUp} aria-hidden className="mx-auto mt-6 h-px w-16 bg-[#C5A46D]/70" />
-          <motion.p variants={fadeUp} className="mx-auto mt-6 max-w-xl text-[15px] leading-relaxed text-white/75 sm:text-base [text-wrap:balance]">
-            Reach thousands of couples planning their dream wedding. Fill in your details below and our team will onboard you.
+          <motion.div variants={fadeUp} aria-hidden className="mx-auto mt-4 h-px w-14 bg-[#C5A46D]" />
+          <motion.p variants={fadeUp} className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-[#5B4B44] [text-wrap:balance]">
+            Connect with couples planning their dream wedding and showcase your services to the right audience.
           </motion.p>
         </motion.div>
-      </div>
+      </header>
 
       {/* Form */}
-      <div className="max-w-3xl mx-auto px-4 py-12">
+      <div className="mx-auto max-w-3xl px-4 pb-14">
         {offeredDraft && (
           <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
             <p className="flex-1">You started this form on {new Date(offeredDraft.savedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}. Continue where you left off?</p>
@@ -417,16 +421,37 @@ export default function VendorOnboardingClient() {
             <button type="button" onClick={discardDraft} className="min-h-10 rounded-full px-3 text-xs font-semibold text-amber-900">Start again</button>
           </div>
         )}
-        {draftReady && !offeredDraft && <p className="mb-2 text-right text-[11px] text-gray-400">Your answers are saved on this device as you type.</p>}
         <motion.form
           onSubmit={handleSubmit}
-          className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 space-y-8"
+          className="space-y-8 rounded-3xl border border-[#EFE6D8] bg-white p-5 shadow-[0_8px_30px_rgba(110,20,52,0.06)] sm:p-8"
           initial="hidden"
           animate="show"
           variants={stagger(0.08, 0.2)}
         >
-          {/* Business Info */}
           <motion.div variants={fadeUp}>
+            <h2 className="font-playfair text-xl text-[#6E1434] sm:text-2xl">Join our wedding vendor network</h2>
+            {draftReady && !offeredDraft && <p className="mt-1 text-xs text-gray-400">Your answers are saved on this device as you type.</p>}
+            {/* Where you are in the form: each step ticks when its required answers are in; tap one to jump to it. */}
+            <ol className="mt-5 grid grid-cols-3 gap-2" aria-label="Form progress">
+              {steps.map((st, i) => {
+                const current = !st.done && steps.slice(0, i).every((x) => x.done);
+                return (
+                  <li key={st.label}>
+                    <a href={`#${st.id}`} aria-current={current ? 'step' : undefined} className="group block focus:outline-none">
+                      <span className={`block h-1 rounded-full ${st.done ? 'bg-[#C5A46D]' : current ? 'bg-[#6E1434]' : 'bg-[#EFE6D8]'}`} />
+                      <span className="mt-2 flex items-start gap-1.5 text-[11px] font-semibold leading-tight sm:text-xs">
+                        <span className={`mt-px inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] ${st.done ? 'bg-[#C5A46D] text-white' : current ? 'bg-[#6E1434] text-white' : 'bg-[#EFE6D8] text-[#9A8A7E]'}`}>{st.done ? '✓' : i + 1}</span>
+                        <span className={`${st.done || current ? 'text-[#3B1C26]' : 'text-[#9A8A7E]'} group-focus-visible:underline`}>{st.label}</span>
+                      </span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ol>
+          </motion.div>
+
+          {/* Business Info */}
+          <motion.div variants={fadeUp} id="vr-business" className="scroll-mt-28">
             <h2 className="text-lg font-bold text-gray-900 mb-5 flex items-center gap-2">
               <div className="w-7 h-7 bg-amber-100 rounded-lg flex items-center justify-center">
                 <Briefcase className="w-4 h-4 text-amber-600" />
@@ -559,7 +584,7 @@ export default function VendorOnboardingClient() {
 
           {/* Prices: one box per chosen category (vendor registration plan, PR 4) */}
           {chosenCategories.length > 0 && (
-            <motion.div variants={fadeUp}>
+            <motion.div variants={fadeUp} id="vr-services" className="scroll-mt-28">
               <h2 className="text-lg font-bold text-gray-900 mb-1 flex items-center gap-2">
                 <div className="w-7 h-7 bg-amber-100 rounded-lg flex items-center justify-center">
                   <IndianRupee className="w-4 h-4 text-amber-600" />
@@ -598,7 +623,7 @@ export default function VendorOnboardingClient() {
           )}
 
           {/* Contact Info */}
-          <motion.div variants={fadeUp}>
+          <motion.div variants={fadeUp} id="vr-contact" className="scroll-mt-28">
             <h2 className="text-lg font-bold text-gray-900 mb-5 flex items-center gap-2">
               <div className="w-7 h-7 bg-rose-100 rounded-lg flex items-center justify-center">
                 <Phone className="w-4 h-4 text-rose-500" />
