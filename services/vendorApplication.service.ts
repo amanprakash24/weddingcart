@@ -278,7 +278,7 @@ export const vendorApplicationService = {
         const rows = await tx.vendorCategory.findMany({ where: { vendorId: vendor.id }, select: { id: true, vendorId: true, isPrimary: true, categoryId: true } });
         for (const row of rows) {
           const block = blockFor(existing.categoryBlocks, row.categoryId);
-          if (block) await writeCategoryPricing(tx, row, block.pricing, block.packages);
+          if (block) await writeCategoryPricing(tx, row, block.pricing, block.packages, block.answers ?? undefined);
         }
       }
       // The listing's one Vivah OS business is made now (PR 5, decision 3), through the one find-or-create step; first sign-in later

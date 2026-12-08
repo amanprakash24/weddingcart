@@ -1,7 +1,7 @@
 /// <reference types="bun-types" />
 import { describe, expect, test } from 'bun:test';
 import { checkPackages, checkPricing, listingPriceCopy, packagePriceLine, priceLine, unitsFor, DEFAULT_UNITS, MAX_PACKAGES } from './pricing';
-import { blockFor, checkCategoryBlocks, keepBlocks } from './blocks';
+import { BLOCK_VERSION, blockFor, checkCategoryBlocks, keepBlocks } from './blocks';
 
 const own = (u: string) => u.startsWith('https://res.cloudinary.com/ours/');
 
@@ -82,7 +82,7 @@ describe('registration blocks (PR 4)', () => {
     const r = checkCategoryBlocks({ c1: { pricing: { priceType: 'FIXED', priceUnit: 'PER_PLATE', priceFrom: 900 } }, c2: { pricing: { priceType: 'FIXED', priceUnit: 'COMPLIMENTARY' } } }, chosen, own);
     expect(r.ok).toBe(true);
     const blocks = r.ok ? r.value : null;
-    expect(blockFor(blocks, 'c1')).toMatchObject({ version: 2, pricing: { priceFrom: 900 } });
+    expect(blockFor(blocks, 'c1')).toMatchObject({ version: BLOCK_VERSION, pricing: { priceFrom: 900 } });
     expect(Object.keys(keepBlocks(blocks, ['c2', 'c3']) ?? {})).toEqual(['c2']);
     expect(keepBlocks(blocks, ['c3'])).toBeNull();
     expect(blockFor(null, 'c1')).toBeNull();

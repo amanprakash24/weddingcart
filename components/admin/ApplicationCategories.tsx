@@ -6,6 +6,7 @@ import { MAX_ADDITIONAL, MAX_CATEGORIES } from '@/lib/vendorCategories/limits';
 import { canReviewMedia } from '@/lib/vendorApplication/media';
 import { statusFromWire } from '@/lib/vendorApplication/status';
 import { blockFor } from '@/lib/vendorCategories/blocks';
+import { answerText, completeness, questionsFor, readAnswers } from '@/lib/vendorCategories/questions';
 import { packagePriceLine, priceLine } from '@/lib/vendorCategories/pricing';
 import { PROPERTY_TYPES, ROOM_AUDIENCE, SPACE_KINDS, capacityLine, roomLine, sameDayLine, type Venue } from '@/lib/venue/property';
 
@@ -47,7 +48,7 @@ function VenueSummary({ venue }: { venue: Venue }) {
 // A registration's main and "also offer" categories, which the team can correct before approving (vendor registration plan,
 // PR 3). Same limit as the form (lib/vendorCategories/limits.ts); the change is recorded in the application's history.
 
-type Cat = { id: string; name: string };
+type Cat = { id: string; name: string; slug: string };
 
 export interface ApplicationCategoriesProps {
   id: string;
@@ -62,7 +63,7 @@ let cache: Promise<Cat[]> | null = null;
 const loadCategories = () =>
   (cache ??= fetch('/api/categories')
     .then((r) => r.json())
-    .then((d) => (d.success ? (d.data as { id?: string; _id?: string; name: string }[]).map((c) => ({ id: c.id ?? c._id ?? '', name: c.name })) : []))
+    .then((d) => (d.success ? (d.data as { id?: string; _id?: string; name: string; slug?: string }[]).map((c) => ({ id: c.id ?? c._id ?? '', name: c.name, slug: c.slug ?? '' })) : []))
     .catch(() => {
       cache = null;
       return [];
@@ -84,6 +85,7 @@ export default function ApplicationCategories({ id, status, categoryId, addition
   }, []);
 
   const name = (cid: string) => all.find((c) => c.id === cid)?.name ?? '…';
+  const slugOf = (cid: string) => all.find((c) => c.id === cid)?.slug ?? '';
   const extras = additionalCategoryIds.filter((c) => c !== categoryId);
 
   async function save() {
@@ -126,6 +128,7 @@ export default function ApplicationCategories({ id, status, categoryId, addition
                 {b.pricing.notIncluded.length > 0 && <> · not included: {b.pricing.notIncluded.join(', ')}</>}
                 {b.pricing.extraCharges.length > 0 && <> · extra: {b.pricing.extraCharges.join(', ')}</>}
                 {b.packages.length > 0 && <> · packages: {b.packages.map((p) => `${p.name} (${packagePriceLine(p)})`).join('; ')}</>}
+                <Answered slug={slugOf(cid)} answers={b.answers} />
                 {b.venue && <VenueSummary venue={b.venue} />}
               </li>
             );
@@ -159,5 +162,24 @@ export default function ApplicationCategories({ id, status, categoryId, addition
       )}
       {error && <p role="alert" className="mt-1 text-xs font-medium text-red-600">{error}</p>}
     </div>
+  );
+}
+
+// A category's question section for the team (PR 6): each answer, then a completeness mark — "Complete", or what is missing.
+// Team-only answers (licence numbers) are shown here, marked private.
+function Answered({ slug, answers }: { slug: string; answers: unknown }) {
+  const qs = questionsFor(slug);
+  if (!slug || qs.length === 0) return null;
+  const a = readAnswers(slug, answers);
+  const c = completeness(slug, answers);
+  return (
+    <span className="mt-0.5 block">
+      {qs.filter((q) => a[q.key] !== undefined).map((q) => (
+        <span key={q.key} className="mr-2 inline-block">{q.publicLabel ?? q.label}: <span className="text-gray-800">{answerText(q, a[q.key])}</span>{q.admin ? ' (private)' : ''}</span>
+      ))}
+      <span className={`inline-block rounded px-1.5 text-[10px] font-semibold ${c.answered === c.total ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>
+        {c.answered === c.total ? 'Details complete' : `Missing: ${c.missing.join(', ')}`}
+      </span>
+    </span>
   );
 }

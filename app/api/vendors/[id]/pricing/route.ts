@@ -42,6 +42,8 @@ const schema = z.object({
     )
     .max(20)
     .optional(),
+  // The category's question section (PR 6), checked in lib/vendorCategories/questions.ts. Left out = unchanged.
+  answers: z.record(z.string().max(40), z.unknown()).nullable().optional(),
 });
 
 async function team() {

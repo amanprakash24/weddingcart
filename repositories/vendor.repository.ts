@@ -17,6 +17,8 @@ const withRelations = {
       id: true, isPrimary: true, position: true, category: { select: { slug: true, name: true } },
       // Each category's own price and what it includes (PR 4) — published information, never a negotiated rate.
       priceType: true, priceUnit: true, priceFrom: true, priceTo: true, included: true, notIncluded: true, extraCharges: true, customQuotes: true,
+      // The question section's answers (PR 6): turned into public lines by the serializer, which leaves out team-only answers.
+      answers: true,
     },
     orderBy: [{ isPrimary: 'desc' }, { position: 'asc' }],
   },

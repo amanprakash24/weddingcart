@@ -618,6 +618,8 @@ model VendorCategory {
   notIncluded  String[]         @default([])
   extraCharges String[]         @default([])
   customQuotes Boolean          @default(false) // also makes custom quotations
+  // This category's short question section (PR 6, lib/vendorCategories/questions.ts): { key: answer }. Null = not answered yet.
+  answers      Json?
   packages     VendorPackage[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
