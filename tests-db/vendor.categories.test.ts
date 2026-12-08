@@ -111,6 +111,14 @@ dbDescribe('vendor categories (real database)', () => {
     const photo = `https://res.cloudinary.com/dbtest/image/upload/v1/shaadishopping/vendor-onboarding/${fx.runId}-cat.jpg`;
     const base = { businessName: `DBTEST Category Reg ${fx.runId}`, ownerName: 'DBTEST Owner', ownerPhone: phone, ownerEmail: '', category: cats[0].id, city: 'Patna', portfolioImages: [photo] };
     expect((await outcome(service.create({ ...base, additionalCategoryIds: [cats[1].id, cats[2].id, cats[3].id, cats[4].id] })))?.message).toContain('up to 4');
+    // Exactly 4 in total, the main one included, is accepted.
+    const four = await service.create({ ...base, ownerPhone: `${phone.slice(0, -2)}04`, additionalCategoryIds: [cats[1].id, cats[2].id, cats[3].id] });
+    applicationIds.push(four.id);
+    phones.push(`${phone.slice(0, -2)}04`);
+    expect([four.categoryId, ...four.additionalCategoryIds]).toHaveLength(4);
+    // The team's correction of a registration is held to 4 as well (no override there): going past it is done on the
+    // live listing, with a reason (test above).
+    expect((await outcome(service.setCategories(four.id, { primary: cats[0].id, additional: [cats[1].id, cats[2].id, cats[3].id, cats[4].id] }, staffId)))?.message).toContain('up to 4');
     const a = await service.create({ ...base, additionalCategoryIds: [cats[1].id, cats[0].id, cats[1].id] });
     applicationIds.push(a.id);
     expect(a.additionalCategoryIds).toEqual([cats[1].id]);
