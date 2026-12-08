@@ -76,6 +76,8 @@ export interface VenueSpaceDeps {
     business: Pick<typeof prisma.business, 'findUnique'>;
     // The halls' name history (PR 5b): read only, to show the name a date was booked under. Optional for tests that do not need it.
     venueSpaceName?: Pick<typeof prisma.venueSpaceName, 'findMany'>;
+    // A wedding's functions placed in a hall: such a hall is kept, never deleted. Optional for tests that do not need it.
+    weddingEvent?: Pick<typeof prisma.weddingEvent, 'count'>;
   };
   now: () => Date;
   // Runs fn while holding a database lock on one hall's date (a transaction-level advisory lock, the same as quotation numbers):
@@ -232,13 +234,23 @@ export function createVenueSpaceService(deps: VenueSpaceDeps = defaultDeps()) {
       return list();
     },
 
-    // A hall with slots is kept (taken out of use, so its bookings still read right); one without any is deleted.
+    // A hall with slots (bookings, holds, quoted halls, blocks) or a wedding function on it is kept — taken out of use, so its
+    // bookings still read right; one without any is deleted. The database refuses deleting a used hall too (migration
+    // 20261208650000), so a hold made between the count and the delete makes the hall go out of use instead of vanishing.
     async remove(spaceId: string): Promise<HallList> {
       const id = businessId();
-      const used = await deps.db.venueSlot.count({ where: { businessId: id, spaceId } });
-      const { count } = used > 0
-        ? await deps.db.venueSpace.updateMany({ where: { id: spaceId, businessId: id }, data: { active: false } })
-        : await deps.db.venueSpace.deleteMany({ where: { id: spaceId, businessId: id } });
+      const outOfUse = () => deps.db.venueSpace.updateMany({ where: { id: spaceId, businessId: id }, data: { active: false } });
+      const used = (await deps.db.venueSlot.count({ where: { businessId: id, spaceId } })) > 0 || (deps.db.weddingEvent ? (await deps.db.weddingEvent.count({ where: { venueSpaceId: spaceId } })) > 0 : false);
+      let count: number;
+      if (used) ({ count } = await outOfUse());
+      else {
+        try {
+          ({ count } = await deps.db.venueSpace.deleteMany({ where: { id: spaceId, businessId: id } }));
+        } catch (err) {
+          if (!String((err as Error)?.message ?? err).includes('take it out of use')) throw err;
+          ({ count } = await outOfUse());
+        }
+      }
       if (count === 0) throw new NotFoundError('Hall', spaceId);
       return list();
     },
