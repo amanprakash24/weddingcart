@@ -9,9 +9,15 @@ import { NotFoundError, DuplicateError, ConflictError, ValidationError, Forbidde
 import { slugify } from '@/lib/slug';
 import { ADMIN_ROLES, Role } from '@/lib/auth/roles';
 import { hashLoginCode, newLoginCode } from '@/services/vendorLoginCode.service';
-import type { ApplicationStatus, MediaReviewStatus, Prisma, WeddingEventType } from '@/generated/prisma/client';
+import { Prisma } from '@/generated/prisma/client';
+import type { ApplicationStatus, MediaReviewStatus, WeddingEventType } from '@/generated/prisma/client';
 import { checkStatusChange, restoreTarget, type StatusChangeInput } from '@/lib/vendorApplication/status';
 import { checkCategorySelection } from '@/lib/vendorCategories/limits';
+import { blockFor, checkCategoryBlocks, keepBlocks, type BlockInput } from '@/lib/vendorCategories/blocks';
+import { listingPriceCopy } from '@/lib/vendorCategories/pricing';
+import { isOnboardingImage } from '@/lib/onboardingUpload';
+import { cloudName } from '@/lib/onboardingVideo';
+import { writeCategoryPricing } from '@/services/vendorCategory.service';
 import { approvalBlocker, canReviewMedia, checkMediaAction, coverAfter, listingMedia, mediaFromSubmission, type MediaAction, type MediaItem } from '@/lib/vendorApplication/media';
 
 type Tx = Prisma.TransactionClient;
@@ -23,6 +29,7 @@ export interface VendorApplicationCreateData {
   ownerEmail: string;
   category: string; // real Category id — VendorOnboardingClient.tsx's <select> already submits categories[].id
   additionalCategoryIds?: string[]; // "Also offer" (PR 3): checked against lib/vendorCategories/limits.ts
+  categoryBlocks?: Record<string, BlockInput> | null; // each chosen category's price and packages (PR 4): lib/vendorCategories/blocks.ts
   city: string;
   priceMin?: number;
   priceMax?: number;
@@ -190,6 +197,13 @@ export const vendorApplicationService = {
     const category = await categoryRepository.findById(data.category);
     if (!category) throw new NotFoundError('Category', data.category);
     const selection = await checkCategories(prisma, data.category, data.additionalCategoryIds ?? []);
+    const chosen = await prisma.category.findMany({ where: { id: { in: [selection.primary, ...selection.additional] } }, select: { id: true, slug: true, name: true } });
+    const order = [selection.primary, ...selection.additional];
+    chosen.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+    const blocks = checkCategoryBlocks(data.categoryBlocks, chosen, (url) => isOnboardingImage(url, cloudName()));
+    if (!blocks.ok) throw new ValidationError(blocks.error);
+    // The old single price range now comes from the main category's price, when given (PR 4).
+    const mainPrice = listingPriceCopy(blocks.value?.[selection.primary]?.pricing);
 
     return vendorApplicationRepository.create({
       businessName: data.businessName,
@@ -198,9 +212,10 @@ export const vendorApplicationService = {
       ownerEmail: data.ownerEmail,
       category: { connect: { id: data.category } },
       additionalCategoryIds: selection.additional,
+      ...(blocks.value && { categoryBlocks: blocks.value as unknown as Prisma.InputJsonValue }),
       city: data.city,
-      priceMin: data.priceMin,
-      priceMax: data.priceMax,
+      priceMin: mainPrice?.priceMin ?? data.priceMin,
+      priceMax: mainPrice?.priceMax ?? data.priceMax,
       experience: data.experience,
       description: data.description,
       instagram: data.instagram,
@@ -255,6 +270,14 @@ export const vendorApplicationService = {
       await provisionVendorCapabilities(existing.capabilities, vendor.id, tx);
       // The primary category row is written by the database when the listing is created; the "also offer" ones are added here.
       await provisionVendorCategories(existing.additionalCategoryIds, existing.categoryId, vendor.id, tx);
+      // Each category's price and packages from the registration go onto its row (PR 4); the main one's also onto the listing.
+      if (existing.categoryBlocks) {
+        const rows = await tx.vendorCategory.findMany({ where: { vendorId: vendor.id }, select: { id: true, vendorId: true, isPrimary: true, categoryId: true } });
+        for (const row of rows) {
+          const block = blockFor(existing.categoryBlocks, row.categoryId);
+          if (block) await writeCategoryPricing(tx, row, block.pricing, block.packages);
+        }
+      }
       const updated = await vendorApplicationRepository.update(id, { vendor: { connect: { id: vendor.id } } }, tx);
       return issuedLoginCode ? { ...updated, issuedLoginCode } : { ...updated, existingLogin: true };
     });
@@ -328,7 +351,13 @@ export const vendorApplicationService = {
       if (check.primary === app.categoryId && check.additional.join() === app.additionalCategoryIds.join()) return (await vendorApplicationRepository.findById(id, tx))!;
       const names = new Map((await tx.category.findMany({ where: { id: { in: [check.primary, ...check.additional] } }, select: { id: true, name: true } })).map((c) => [c.id, c.name]));
       const summary = `Categories changed: ${names.get(check.primary)}${check.additional.length ? `; also ${check.additional.map((c) => names.get(c)).join(', ')}` : ''}`;
-      await tx.vendorApplication.update({ where: { id }, data: { categoryId: check.primary, additionalCategoryIds: check.additional } });
+      // Prices given for a category that is no longer chosen go with it; the others stay (PR 4).
+      const [blocksRow] = await tx.$queryRaw<{ categoryBlocks: unknown }[]>`SELECT "categoryBlocks" FROM "vendor_applications" WHERE "id" = ${id}`;
+      const kept = keepBlocks(blocksRow?.categoryBlocks, [check.primary, ...check.additional]);
+      await tx.vendorApplication.update({
+        where: { id },
+        data: { categoryId: check.primary, additionalCategoryIds: check.additional, categoryBlocks: kept ? (kept as unknown as Prisma.InputJsonValue) : Prisma.DbNull },
+      });
       await tx.vendorApplicationEvent.create({ data: { applicationId: id, kind: 'EDIT', fromStatus: null, toStatus: app.status, reason: null, message: summary, actorId, actorName: await actorNameOf(tx, actorId) } });
       return (await vendorApplicationRepository.findById(id, tx))!;
     });

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import type { BlockInput } from '@/lib/vendorCategories/blocks';
 import { z } from 'zod';
 import { vendorApplicationService } from '@/services/vendorApplication.service';
 import { toMediaWire } from '@/lib/vendorApplication/mediaWire';
@@ -67,6 +68,8 @@ const schema = z.object({
   coverImage: z.string().trim().url().optional().or(z.literal('')),
   portfolioImages: z.array(z.string().trim().url()).max(10).optional(),
   foodMenuImages: z.array(z.string().trim().url()).max(5).optional(),
+  // Each chosen category's price and packages (PR 4), keyed by category id; checked in lib/vendorCategories/blocks.ts.
+  categoryBlocks: z.record(z.string().max(64), z.object({ pricing: z.record(z.string(), z.unknown()).nullable().optional(), packages: z.array(z.record(z.string(), z.unknown())).max(20).optional() })).optional().nullable(),
   // The one tour video (25 Oct 2026): optional; when sent it must be a video our signature put in our storage (checked below).
   tourVideo: z.string().trim().max(500).optional(),
   // Which wedding functions this vendor/venue serves (docs/wedding-os/11-vivah-os-ux-architecture.md §15).
@@ -144,6 +147,7 @@ async function handlePOST(req: NextRequest) {
       ownerEmail: parsed.ownerEmail ?? '',
       category: parsed.category,
       additionalCategoryIds: parsed.additionalCategoryIds,
+      categoryBlocks: parsed.categoryBlocks as Record<string, BlockInput> | null | undefined,
       city: parsed.city,
       priceMin: parsed.priceMin,
       priceMax: parsed.priceMax,

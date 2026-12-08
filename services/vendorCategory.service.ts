@@ -1,6 +1,53 @@
 import { prisma } from '@/lib/prisma';
 import { NotFoundError, ValidationError } from '@/lib/errors';
 import { checkCategorySelection } from '@/lib/vendorCategories/limits';
+import { checkPackages, checkPricing, listingPriceCopy, type CategoryPackage, type PackageInput, type Pricing, type PricingInput } from '@/lib/vendorCategories/pricing';
+import { isOwnUpload } from '@/lib/venue/profile';
+import type { Prisma } from '@/generated/prisma/client';
+
+type Tx = Prisma.TransactionClient;
+
+// Package photos: an upload in our own Cloudinary account (any of our folders), never an address the browser merely claims.
+export const ownPackageImage = (url: string) => isOwnUpload(url, process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME ?? process.env.CLOUDINARY_CLOUD_NAME ?? '', 'shaadishopping');
+
+const PRICING_SELECT = {
+  id: true, categoryId: true, isPrimary: true, position: true,
+  priceType: true, priceUnit: true, priceFrom: true, priceTo: true, included: true, notIncluded: true, extraCharges: true, customQuotes: true,
+  category: { select: { slug: true, name: true } },
+  packages: {
+    orderBy: [{ price: 'asc' }, { id: 'asc' }],
+    select: { id: true, name: true, description: true, price: true, unit: true, features: true, notIncluded: true, extraCharges: true, conditions: true, image: true, isPopular: true, isPerPlate: true },
+  },
+} satisfies Prisma.VendorCategorySelect;
+
+// Writes one category's checked price and packages. Packages are matched by id and changed in place, so a booking or catalogue
+// item that points at a package keeps pointing at it; a removed package is deleted (bookings keep their own agreed price and
+// lose only the link, as before). The primary category's price is copied onto the listing (priceMin / priceMax / priceUnit).
+export async function writeCategoryPricing(
+  tx: Tx,
+  row: { id: string; vendorId: string; isPrimary: boolean },
+  pricing: Pricing,
+  packages: (CategoryPackage & { id?: string | null })[],
+) {
+  await tx.vendorCategory.update({ where: { id: row.id }, data: pricing });
+  const existing = await tx.vendorPackage.findMany({ where: { vendorId: row.vendorId, vendorCategoryId: row.id }, select: { id: true } });
+  const mine = new Set(existing.map((p) => p.id));
+  const keep = new Set(packages.map((p) => p.id).filter((id): id is string => Boolean(id && mine.has(id))));
+  const gone = existing.map((p) => p.id).filter((id) => !keep.has(id));
+  if (gone.length) await tx.vendorPackage.deleteMany({ where: { id: { in: gone } } });
+  for (const p of packages) {
+    const data = {
+      name: p.name, description: p.description, price: p.price, unit: p.unit, isPerPlate: p.unit === 'PER_PLATE',
+      features: p.included, notIncluded: p.notIncluded, extraCharges: p.extraCharges, conditions: p.conditions, image: p.image,
+    };
+    if (p.id && keep.has(p.id)) await tx.vendorPackage.update({ where: { id: p.id }, data });
+    else await tx.vendorPackage.create({ data: { ...data, vendorId: row.vendorId, vendorCategoryId: row.id } });
+  }
+  if (row.isPrimary) {
+    const copy = listingPriceCopy(pricing);
+    if (copy) await tx.vendor.update({ where: { id: row.vendorId }, data: copy });
+  }
+}
 
 // The categories a listing is found under (vendor registration plan, PR 3). The primary one is the listing's own category
 // (Vendor.categoryId, changed on the Vendors form as before); the database keeps its row in step. This sets the "also offers"
@@ -11,6 +58,28 @@ export const vendorCategoryService = {
       where: { vendorId },
       orderBy: [{ isPrimary: 'desc' }, { position: 'asc' }, { createdAt: 'asc' }],
       select: { id: true, categoryId: true, isPrimary: true, position: true, addedReason: true, addedByName: true, createdAt: true, category: { select: { slug: true, name: true } } },
+    });
+  },
+
+  // Every category's price and packages, primary first — the admin's "Pricing" editor and the vendor's own view.
+  async pricing(vendorId: string) {
+    return prisma.vendorCategory.findMany({ where: { vendorId }, orderBy: [{ isPrimary: 'desc' }, { position: 'asc' }, { createdAt: 'asc' }], select: PRICING_SELECT });
+  },
+
+  // The team sets one category's price and packages (vendor edits after approval are reviewed: plan PR 8).
+  async savePricing(vendorId: string, vendorCategoryId: string, input: { pricing: PricingInput; packages?: (PackageInput & { id?: string | null })[] }) {
+    return prisma.$transaction(async (tx) => {
+      const [locked] = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "vendors" WHERE "id" = ${vendorId} FOR UPDATE`;
+      if (!locked) throw new NotFoundError('Vendor', vendorId);
+      const row = await tx.vendorCategory.findFirst({ where: { id: vendorCategoryId, vendorId }, select: { id: true, vendorId: true, isPrimary: true, category: { select: { slug: true, name: true } } } });
+      if (!row) throw new NotFoundError('Category', vendorCategoryId);
+      const pricing = checkPricing(row.category.slug, row.category.name, input.pricing);
+      if (!pricing.ok) throw new ValidationError(pricing.error);
+      const pkgs = checkPackages(row.category.slug, row.category.name, input.packages ?? [], ownPackageImage);
+      if (!pkgs.ok) throw new ValidationError(pkgs.error);
+      const ids = (input.packages ?? []).filter((p) => p && (p.name ?? '').trim()).map((p) => p.id ?? null);
+      await writeCategoryPricing(tx, row, pricing.value, pkgs.value.map((p, i) => ({ ...p, id: ids[i] })));
+      return tx.vendorCategory.findMany({ where: { vendorId }, orderBy: [{ isPrimary: 'desc' }, { position: 'asc' }, { createdAt: 'asc' }], select: PRICING_SELECT });
     });
   },
 

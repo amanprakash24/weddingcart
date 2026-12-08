@@ -6,6 +6,7 @@ import { SHAADI_PHONE, shaadiWhatsAppLink } from '@/lib/shaadiContact';
 import { ONLINE_RATING_LABEL, VERIFIED_REVIEWS_LABEL, type PublicReview } from '@/lib/reviews/reviewView';
 import VenueEnquiryCard from './VenueEnquiryCard';
 import VenueGallery from './VenueGallery';
+import CategoryPrices from './CategoryPrices';
 import VenuePackageButton from './VenuePackageButton';
 import s from './venue.module.css';
 
@@ -166,6 +167,14 @@ export default function VenuePage({ view: v, vendor, verified }: { view: VenueVi
         </section>
       )}
 
+      {(vendor.categories ?? []).some((c) => c.price) && (
+        <div className={s.section}>
+          <div className={s.wrap} style={{ maxWidth: 900 }}>
+            <CategoryPrices vendor={vendor} />
+          </div>
+        </div>
+      )}
+
       {v.packages.length > 0 && (
         <section aria-labelledby="venue-packages" className={`${s.section} ${s.dark}`}>
           <div className={s.wrap} style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
@@ -181,6 +190,9 @@ export default function VenuePage({ view: v, vendor, verified }: { view: VenueVi
                     <p style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>{p.name}</p>
                     <p className={s.pkPrice}>{p.price}{p.unit && <span> {p.unit}</span>}</p>
                     {p.points.length > 0 && <ul className={s.pkPoints}>{p.points.map((pt) => <li key={pt}>{pt}</li>)}</ul>}
+                    {pkg?.notIncluded?.length ? <p style={{ margin: 0, fontSize: 12, color: '#D9CBB8' }}>Not included: {pkg.notIncluded.join(' · ')}</p> : null}
+                    {pkg?.extraCharges?.length ? <p style={{ margin: 0, fontSize: 12, color: '#D9CBB8' }}>Extra charges: {pkg.extraCharges.join(' · ')}</p> : null}
+                    {pkg?.conditions ? <p style={{ margin: 0, fontSize: 12, color: '#D9CBB8' }}>{pkg.conditions}</p> : null}
                     {pkg && <VenuePackageButton vendor={vendor} pkg={pkg} />}
                   </div>
                 );

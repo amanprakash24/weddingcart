@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import CategoryPrices, { PriceList } from '@/components/listing/CategoryPrices';
+import { UNIT_LABEL } from '@/lib/vendorCategories/pricing';
 import { Star, MapPin, ChevronLeft, ChevronRight, CheckCircle, Phone, Calendar, Users, X, ShoppingCart, ChevronRight as CR, Check, MessageCircle, Play } from 'lucide-react';
 
 const CITIES = ['Patna', 'Delhi', 'Mumbai', 'Jaipur', 'Bangalore', 'Chennai', 'Hyderabad', 'Kolkata', 'Udaipur', 'Goa'];
@@ -351,6 +353,8 @@ export default function VendorDetailClient({ id, verified = null }: Props) {
               </div>
             )}
 
+            <CategoryPrices vendor={vendor} className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm" />
+
             {/* Packages */}
             {vendor.packages.length > 0 && (() => {
               const isPerPlate = (pkg: Package) =>
@@ -389,8 +393,14 @@ export default function VendorDetailClient({ id, verified = null }: Props) {
                         <span className="text-sm font-medium text-gray-400 ml-1">/plate</span>
                       )}
                     </p>
+                    {!isPerPlate(pkg) && pkg.unit && pkg.unit !== 'PACKAGE' && (
+                      <p className="text-xs text-gray-400 mt-0.5">{UNIT_LABEL[pkg.unit]}</p>
+                    )}
                     {isPerPlate(pkg) && (
                       <p className="text-xs text-gray-400 mt-0.5">Final cost depends on guest count</p>
+                    )}
+                    {(vendor.categories?.length ?? 0) > 1 && pkg.categorySlug && (
+                      <p className="text-[11px] text-gray-500 mt-1">{vendor.categories?.find((c) => c.slug === pkg.categorySlug)?.name}</p>
                     )}
                   </div>
                   <ul className="space-y-2 mb-5">
@@ -401,6 +411,13 @@ export default function VendorDetailClient({ id, verified = null }: Props) {
                       </li>
                     ))}
                   </ul>
+                  {(pkg.notIncluded?.length || pkg.extraCharges?.length || pkg.conditions) ? (
+                    <div className="-mt-3 mb-4">
+                      <PriceList title="Not included" items={pkg.notIncluded} />
+                      <PriceList title="Extra charges" items={pkg.extraCharges} />
+                      {pkg.conditions && <p className="mt-2 text-xs text-gray-500">{pkg.conditions}</p>}
+                    </div>
+                  ) : null}
                   <button
                     onClick={() => handleAddToCart(pkg)}
                     className={`w-full py-2.5 rounded-xl font-semibold text-sm transition-all ${

@@ -2748,7 +2748,7 @@ Create a separate standalone invoice anyway?`)) return;
                       </div>
 
                       {/* What the vendor uploaded, each photo and the video approved or rejected on its own (PR 2) */}
-                      <ApplicationCategories id={a._id} status={a.status} categoryId={a.categoryId} additionalCategoryIds={a.additionalCategoryIds ?? []} onChanged={fetchAll} />
+                      <ApplicationCategories id={a._id} status={a.status} categoryId={a.categoryId} additionalCategoryIds={a.additionalCategoryIds ?? []} categoryBlocks={a.categoryBlocks} onChanged={fetchAll} />
                       <ApplicationMedia id={a._id} status={a.status} media={a.media ?? []} onChanged={fetchAll} />
 
                       {a.status === 'approved' && a.vendorId && (

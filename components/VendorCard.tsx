@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { UNIT_LABEL } from '@/lib/vendorCategories/pricing';
 import Image from 'next/image';
 import { Star, MapPin, ChevronRight } from 'lucide-react';
 import { Vendor } from '@/types';
@@ -23,8 +24,10 @@ const CATEGORY_NAMES: Record<string, string> = {
 // (e.g. ₹1,00,000 next to ₹850) — only labeled when the vendor has this explicitly set (admin-set,
 // never guessed), so existing vendors without it keep today's plain "Starting from ₹X" unchanged.
 const PRICE_UNIT_SUFFIX: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(UNIT_LABEL).map(([k, v]) => [k, ` ${v}`])),
   PER_PLATE: '/plate',
   PACKAGE: ' package',
+  COMPLIMENTARY: '',
 };
 
 export default function VendorCard({ vendor }: Props) {
