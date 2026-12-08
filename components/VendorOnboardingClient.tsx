@@ -380,24 +380,29 @@ export default function VendorOnboardingClient() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-rose-50">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-gray-950 to-gray-800 pt-36 pb-14 px-4 text-center relative overflow-hidden">
-        <div className="absolute inset-0 opacity-10"
-          style={{ backgroundImage: 'radial-gradient(circle at 20% 50%, #f59e0b 0%, transparent 50%), radial-gradient(circle at 80% 50%, #f43f5e 0%, transparent 50%)' }}
+      {/* Header — the approved Growth Partner look: deep maroon, soft gold light, serif heading */}
+      <div className="relative overflow-hidden bg-[#1E0510] px-5 pb-16 pt-36 text-center sm:pb-20">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          style={{ backgroundImage: 'radial-gradient(ellipse 60% 70% at 50% 0%, rgba(197,164,109,0.22) 0%, transparent 70%), linear-gradient(135deg, #1E0510 0%, #3A0A1E 55%, #2A0614 100%)' }}
         />
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-[#C5A46D]/60 to-transparent" />
         <motion.div
-          className="relative z-10 max-w-2xl mx-auto"
+          className="relative z-10 mx-auto max-w-3xl"
           initial="hidden"
           animate="show"
           variants={stagger(0.15, 0.1)}
         >
-          <motion.div variants={fadeUp} className="inline-flex items-center gap-2 bg-white/10 border border-white/20 text-white px-4 py-1.5 rounded-full text-sm mb-4">
-            <Sparkles className="w-4 h-4 text-amber-300" /> Vendor Partnership
+          <motion.div variants={fadeUp} className="inline-flex items-center gap-2 rounded-full border border-[#C5A46D]/45 bg-white/[0.06] px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-[#E9C98E] backdrop-blur-sm">
+            <Sparkles className="h-3.5 w-3.5" aria-hidden /> Vendor Partnership
           </motion.div>
-          <motion.h1 variants={fadeUp} className="text-3xl sm:text-4xl font-bold text-white mb-3 font-playfair">
-            Grow Your Business with <span className="text-amber-400">ShaadiShopping</span>
+          <motion.h1 variants={fadeUp} className="mt-6 font-playfair text-[34px] leading-[1.12] text-white sm:text-5xl">
+            Grow your business with
+            <span className="mt-1 block bg-gradient-to-r from-[#E9C98E] via-[#F3D9A4] to-[#C5A46D] bg-clip-text text-transparent">Shaadi Shopping</span>
           </motion.h1>
-          <motion.p variants={fadeUp} className="text-white/70 text-sm">
+          <motion.div variants={fadeUp} aria-hidden className="mx-auto mt-6 h-px w-16 bg-[#C5A46D]/70" />
+          <motion.p variants={fadeUp} className="mx-auto mt-6 max-w-xl text-[15px] leading-relaxed text-white/75 sm:text-base [text-wrap:balance]">
             Reach thousands of couples planning their dream wedding. Fill in your details below and our team will onboard you.
           </motion.p>
         </motion.div>
