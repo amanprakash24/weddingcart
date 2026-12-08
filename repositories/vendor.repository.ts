@@ -12,7 +12,14 @@ type Tx = Prisma.TransactionClient;
 const withRelations = {
   packages: true,
   faqs: true,
-  categories: { select: { isPrimary: true, position: true, category: { select: { slug: true, name: true } } }, orderBy: [{ isPrimary: 'desc' }, { position: 'asc' }] },
+  categories: {
+    select: {
+      id: true, isPrimary: true, position: true, category: { select: { slug: true, name: true } },
+      // Each category's own price and what it includes (PR 4) — published information, never a negotiated rate.
+      priceType: true, priceUnit: true, priceFrom: true, priceTo: true, included: true, notIncluded: true, extraCharges: true, customQuotes: true,
+    },
+    orderBy: [{ isPrimary: 'desc' }, { position: 'asc' }],
+  },
 } satisfies Prisma.VendorInclude;
 
 export type VendorWithRelations = Prisma.VendorGetPayload<{ include: typeof withRelations }>;

@@ -1,6 +1,7 @@
 import { categoryRepository } from '@/repositories/category.repository';
 import type { VendorWithRelations } from '@/repositories/vendor.repository';
 import type { Vendor, CategoryType } from '@/types';
+import { priceLine } from '@/lib/vendorCategories/pricing';
 
 // Public pages and their client components (VendorCard, VendorDetailClient,
 // VendorPortfolioClient, CityPageClient, CategoryPageClient) were all built
@@ -29,6 +30,11 @@ export function toLegacyVendor(vendor: VendorWithRelations, categorySlug: string
     description: vendor.description,
     features: vendor.features,
     packages: vendor.packages.map((p) => ({
+      categorySlug: (vendor.categories ?? []).find((c) => c.id === p.vendorCategoryId)?.category.slug,
+      unit: p.unit,
+      notIncluded: p.notIncluded,
+      extraCharges: p.extraCharges,
+      conditions: p.conditions || undefined,
       id: p.id,
       name: p.name,
       description: p.description,
@@ -43,7 +49,16 @@ export function toLegacyVendor(vendor: VendorWithRelations, categorySlug: string
     mapEmbedUrl: vendor.mapEmbedUrl || undefined,
     faqs: vendor.faqs.map((f) => ({ q: f.question, a: f.answer })),
     // Every category it is found under, primary first (PR 3).
-    categories: (vendor.categories ?? []).map((c) => ({ slug: c.category.slug, name: c.category.name, isPrimary: c.isPrimary })),
+    categories: (vendor.categories ?? []).map((c) => ({
+      slug: c.category.slug,
+      name: c.category.name,
+      isPrimary: c.isPrimary,
+      price: priceLine(c),
+      included: c.included,
+      notIncluded: c.notIncluded,
+      extraCharges: c.extraCharges,
+      customQuotes: c.customQuotes,
+    })),
   };
 }
 

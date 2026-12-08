@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useRef } from 'react';
 import ListingCategories from '@/components/admin/ListingCategories';
+import ListingPricing from '@/components/admin/ListingPricing';
+import { UNIT_LABEL } from '@/lib/vendorCategories/pricing';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -159,7 +161,8 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
         virtualTourVideo: form.virtualTourVideo,
         image: cleanImages[0] || '',
         images: cleanImages,
-        packages: builtPackages,
+        // An existing listing's packages are saved per category in "Prices by category" (PR 4), never from here.
+        ...(isEdit ? {} : { packages: builtPackages }),
         faqs: builtFaqs,
         ...(isEdit
           ? { category: categories.find((c) => c.id === form.category)?.slug || form.category }
@@ -323,8 +326,16 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
                 <label className={labelCls}>Price Unit <span className="text-gray-400 font-normal">(so customers don&apos;t misread ₹1,00,000 flat as 100x more than ₹1,000/plate)</span></label>
                 <select value={form.priceUnit} onChange={(e) => setForm({ ...form, priceUnit: e.target.value })} className={inputCls}>
                   {PRICE_UNITS.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
+                  {form.priceUnit && !PRICE_UNITS.some((u) => u.value === form.priceUnit) && form.priceUnit in UNIT_LABEL && (
+                    <option value={form.priceUnit}>{UNIT_LABEL[form.priceUnit as keyof typeof UNIT_LABEL]}</option>
+                  )}
                 </select>
               </div>
+              {isEdit && (
+                <p className="sm:col-span-2 -mt-2 text-xs text-gray-500">
+                  Once the main category has a price under &ldquo;Prices and packages&rdquo;, the starting price and unit here follow it.
+                </p>
+              )}
               <div>
                 <label className={labelCls}>Guest Capacity <span className="text-gray-400 font-normal">(if applicable)</span></label>
                 <input type="number" value={form.guestCapacity} onChange={(e) => setForm({ ...form, guestCapacity: e.target.value })}
@@ -387,7 +398,13 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
             </div>
           </section>
 
-          {/* SECTION 4 — Packages */}
+          {/* SECTION 4 — Packages. On an existing listing, every category's prices and packages are set in "Prices by category" (PR 4). */}
+          {isEdit && vendorId ? (
+            <section className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+              <h2 className="mb-3 text-base font-bold text-gray-900 flex items-center gap-1.5"><Tag className="w-4 h-4 text-amber-500" /> 4. Prices and packages</h2>
+              <ListingPricing vendorId={vendorId} />
+            </section>
+          ) : (
           <section className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-bold text-gray-900 flex items-center gap-1.5"><Tag className="w-4 h-4 text-amber-500" /> 4. Packages</h2>
@@ -441,6 +458,7 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
               ))}
             </div>
           </section>
+          )}
 
           {/* SECTION 5 — FAQs */}
           <section className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">

@@ -6,6 +6,7 @@ import { motion } from 'framer-motion';
 import { CheckCircle, ArrowLeft, Sparkles, Phone, Mail, MapPin, Briefcase, IndianRupee, Star, AtSign, Globe, ChevronDown, ImagePlus, X, Video } from 'lucide-react';
 import { Category } from '@/types';
 import { MAX_ADDITIONAL, MAX_CATEGORIES } from '@/lib/vendorCategories/limits';
+import CategoryPricingFields, { emptyPricing, pricingPayload, type PricingDraft } from '@/components/vendorCategories/CategoryPricingFields';
 import { INDIAN_MOBILE_ERROR, normalizeIndianMobile } from '@/lib/indianPhone';
 import { extractFieldErrors, summarizeFieldErrors, type FieldErrors } from '@/lib/apiFieldErrors';
 import { ONBOARDING_VIDEO_LIMITS } from '@/lib/onboardingUpload';
@@ -82,6 +83,12 @@ export default function VendorOnboardingClient() {
   const [tourVideo, setTourVideo]           = useState('');
   const [videoUploading, setVideoUploading] = useState(false);
   const [videoError, setVideoError]         = useState('');
+
+  // Each chosen category's price and packages (PR 4), keyed by category id.
+  const [pricing, setPricing] = useState<Record<string, PricingDraft>>({});
+  const chosenCategories = [form.category, ...form.additionalCategoryIds]
+    .map((id) => categories.find((c) => c.id === id))
+    .filter((c): c is Category => Boolean(c));
 
   const isVenue = categories.find((c) => c.id === form.category)?.name?.toLowerCase().includes('venue') ?? false;
 
@@ -210,6 +217,11 @@ export default function VendorOnboardingClient() {
       setError('Please wait — the tour video is still uploading.');
       return;
     }
+    const unpriced = chosenCategories.find((c) => !pricing[c.id]?.priceType);
+    if (unpriced) {
+      setError(`Please add your price for ${unpriced.name}.`);
+      return;
+    }
     if (images.some((url) => !url)) {
       setError(PHOTOS_MISSING);
       return;
@@ -224,8 +236,7 @@ export default function VendorOnboardingClient() {
         body: JSON.stringify({
           ...form,
           ownerPhone,
-          priceMin: Number(form.priceMin) || 0,
-          priceMax: Number(form.priceMax) || 0,
+          categoryBlocks: Object.fromEntries(chosenCategories.map((c) => [c.id, pricingPayload(pricing[c.id] ?? emptyPricing())])),
           portfolioImages: images,
           ...(menus.length > 0 && { foodMenuImages: menus }),
           ...(tourVideo && { tourVideo }),
@@ -434,36 +445,6 @@ export default function VendorOnboardingClient() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Starting Price (₹)</label>
-                <div className="relative">
-                  <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-                  <input
-                    type="number"
-                    min="0"
-                    value={form.priceMin}
-                    onChange={(e) => set('priceMin', e.target.value)}
-                    placeholder="e.g. 25000"
-                    className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-300"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Maximum Price (₹)</label>
-                <div className="relative">
-                  <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-                  <input
-                    type="number"
-                    min="0"
-                    value={form.priceMax}
-                    onChange={(e) => set('priceMax', e.target.value)}
-                    placeholder="e.g. 100000"
-                    className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-300"
-                  />
-                </div>
-              </div>
-
               <div className="sm:col-span-2">
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">About Your Business</label>
                 <textarea
@@ -476,6 +457,33 @@ export default function VendorOnboardingClient() {
               </div>
             </div>
           </motion.div>
+
+          {/* Prices: one box per chosen category (vendor registration plan, PR 4) */}
+          {chosenCategories.length > 0 && (
+            <motion.div variants={fadeUp}>
+              <h2 className="text-lg font-bold text-gray-900 mb-1 flex items-center gap-2">
+                <div className="w-7 h-7 bg-amber-100 rounded-lg flex items-center justify-center">
+                  <IndianRupee className="w-4 h-4 text-amber-600" />
+                </div>
+                Your prices
+              </h2>
+              <p className="mb-4 text-xs text-gray-500">Couples see these on your listing once approved. Choose &ldquo;Contact for a customised quotation&rdquo; if you do not publish a price.</p>
+              <div className="space-y-4">
+                {chosenCategories.map((c) => (
+                  <div key={c.id} className="rounded-2xl border border-gray-200 p-4">
+                    <h3 className="mb-3 text-sm font-semibold text-gray-900">{c.name}{c.id === form.category ? ' (main)' : ''}</h3>
+                    <CategoryPricingFields
+                      slug={c.slug ?? ""}
+                      name={c.name}
+                      idPrefix={`price-${c.id}`}
+                      value={pricing[c.id] ?? emptyPricing()}
+                      onChange={(v) => setPricing((p) => ({ ...p, [c.id]: v }))}
+                    />
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          )}
 
           {/* Contact Info */}
           <motion.div variants={fadeUp}>

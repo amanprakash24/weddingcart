@@ -37,7 +37,7 @@ export const PUBLIC_VENDOR_FIELDS = [
   'categories',
 ] as const;
 
-export const PUBLIC_PACKAGE_FIELDS = ['id', 'name', 'description', 'price', 'features', 'isPopular', 'isPerPlate', 'image'] as const;
+export const PUBLIC_PACKAGE_FIELDS = ['id', 'name', 'description', 'price', 'features', 'isPopular', 'isPerPlate', 'image', 'categorySlug', 'unit', 'notIncluded', 'extraCharges', 'conditions'] as const;
 export const PUBLIC_FAQ_FIELDS = ['id', 'question', 'answer', 'q', 'a'] as const;
 
 type PublicVendorKey = (typeof PUBLIC_VENDOR_FIELDS)[number];
@@ -66,7 +66,10 @@ function publicCategories(value: unknown): unknown {
   return value.map((row) => {
     const r = (row ?? {}) as Record<string, unknown>;
     const c = (r.category && typeof r.category === 'object' ? r.category : r) as Record<string, unknown>;
-    return { slug: c.slug, name: c.name, isPrimary: r.isPrimary === true };
+    // Published information only (PR 3, PR 4): never who added a category past the limit, or why.
+    const out: Record<string, unknown> = { slug: c.slug, name: c.name, isPrimary: r.isPrimary === true };
+    for (const k of ['price', 'included', 'notIncluded', 'extraCharges', 'customQuotes']) if (k in r) out[k] = r[k];
+    return out;
   });
 }
 

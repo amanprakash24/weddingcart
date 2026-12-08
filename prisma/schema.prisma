@@ -363,6 +363,30 @@ enum VendorStatus {
 enum VendorPriceUnit {
   PER_PLATE
   PACKAGE
+  // Vendor registration plan, PR 4 (8 Dec 2026): each category offers only the units that fit it (lib/vendorCategories/pricing.ts).
+  PER_EVENT
+  PER_DAY
+  PER_SHIFT
+  PER_ROOM_NIGHT
+  PER_PERSON
+  PER_HAND
+  PER_HOUR
+  PER_VEHICLE_DAY
+  PER_TRIP
+  PER_KM
+  PER_SETUP
+  PER_SERVICE
+  PER_PIECE
+  PER_GUARD_SHIFT
+  COMPLIMENTARY
+}
+
+// How a category's price reads (PR 4): one price, "from", a range, or "contact for a customised quotation" (no number).
+enum PriceType {
+  FIXED
+  STARTING_FROM
+  RANGE
+  ON_QUOTE
 }
 
 model Vendor {
@@ -482,6 +506,14 @@ model VendorPackage {
   isPopular     Boolean  @default(false)
   isPerPlate    Boolean  @default(false)
   image         String   @default("")
+  // PR 4: the category this package is for (existing packages: the listing's main category), its unit, and what a couple reads.
+  vendorCategoryId String?
+  vendorCategory   VendorCategory?  @relation(fields: [vendorCategoryId], references: [id], onDelete: SetNull)
+  unit             VendorPriceUnit?
+  notIncluded      String[]         @default([])
+  extraCharges     String[]         @default([])
+  conditions       String           @default("")
+  validUntil       DateTime?
 
   vendorBookings VendorBooking[] // Phase B
   catalogCopies  BusinessOffering[] // copied into the business's own price list (services/venueOffering.service.ts)
@@ -530,6 +562,10 @@ model VendorApplication {
   // "Also offer" (PR 3): up to 3 more categories besides `categoryId` (4 in total, lib/vendorCategories/limits.ts). Copied into
   // VendorCategory rows on approval.
   additionalCategoryIds String[]     @default([])
+  // One block per chosen category (PR 4 onwards): { [categoryId]: { version, pricing, packages } }, checked against the
+  // category's rules (lib/vendorCategories/pricing.ts). A draft only: approval copies it onto the listing's category rows.
+  // Null = an application from before (old format), approved as before.
+  categoryBlocks        Json?
   status          ApplicationStatus  @default(NEW)
   vendorId        String?            @unique
   vendor          Vendor?            @relation(fields: [vendorId], references: [id])
@@ -557,6 +593,18 @@ model VendorCategory {
   addedReason String? // why an admin went past the category limit
   addedById   String?
   addedByName String?
+  // This category's own price (PR 4) — the ONLY place a category's price is stored. Vendor.priceMin / priceMax / priceUnit are a
+  // read-only copy of the PRIMARY row's, rewritten on every save (services/vendorCategory.service.ts syncListingPrice).
+  // No priceType = not given yet: pages keep today's wording.
+  priceType    PriceType?
+  priceUnit    VendorPriceUnit?
+  priceFrom    Int?
+  priceTo      Int?
+  included     String[]         @default([])
+  notIncluded  String[]         @default([])
+  extraCharges String[]         @default([])
+  customQuotes Boolean          @default(false) // also makes custom quotations
+  packages     VendorPackage[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

@@ -1,3 +1,4 @@
+import { UNIT_LABEL } from '@/lib/vendorCategories/pricing';
 // The master venue page (/venues/[slug]) shows every venue the same way, built only from its saved listing.
 // This turns a listing into what the page shows: one set of rules for every venue, and anything missing is hidden or
 // shown as "Ask us", never blank and never made up. Pure; no database or browser code. (Founder-approved design,
@@ -23,7 +24,7 @@ export interface VenueListing {
   virtualTourVideo?: string | null;
   description?: string | null;
   features?: string[] | null;
-  packages?: { id: string; name: string; price: number; features?: string[] | null; isPerPlate?: boolean | null }[] | null;
+  packages?: { id: string; name: string; price: number; features?: string[] | null; isPerPlate?: boolean | null; unit?: string | null }[] | null;
   faqs?: { q: string; a: string }[] | null;
   mapEmbedUrl?: string | null;
 }
@@ -167,7 +168,7 @@ export function toVenueView(v: VenueListing): VenueView {
         id: p.id,
         name: p.name.trim(),
         price: p.price > 0 ? rupees(p.price) : ASK_US,
-        unit: p.price > 0 && pkgPerPlate ? '/ plate' : '',
+        unit: p.price <= 0 ? '' : pkgPerPlate ? '/ plate' : p.unit && p.unit !== 'PACKAGE' && p.unit in UNIT_LABEL ? UNIT_LABEL[p.unit as keyof typeof UNIT_LABEL] : '',
         points: (p.features ?? []).map((f) => f.trim()).filter((f) => f && !PRICE_LINE.test(f)),
       };
     });

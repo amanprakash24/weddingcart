@@ -5,6 +5,8 @@ import { Pencil } from 'lucide-react';
 import { MAX_ADDITIONAL, MAX_CATEGORIES } from '@/lib/vendorCategories/limits';
 import { canReviewMedia } from '@/lib/vendorApplication/media';
 import { statusFromWire } from '@/lib/vendorApplication/status';
+import { blockFor } from '@/lib/vendorCategories/blocks';
+import { packagePriceLine, priceLine } from '@/lib/vendorCategories/pricing';
 
 // A registration's main and "also offer" categories, which the team can correct before approving (vendor registration plan,
 // PR 3). Same limit as the form (lib/vendorCategories/limits.ts); the change is recorded in the application's history.
@@ -16,6 +18,7 @@ export interface ApplicationCategoriesProps {
   status: string;
   categoryId: string;
   additionalCategoryIds: string[];
+  categoryBlocks?: unknown; // each category's price and packages from the form (PR 4)
   onChanged: () => void | Promise<void>;
 }
 
@@ -29,7 +32,7 @@ const loadCategories = () =>
       return [];
     }));
 
-export default function ApplicationCategories({ id, status, categoryId, additionalCategoryIds, onChanged }: ApplicationCategoriesProps) {
+export default function ApplicationCategories({ id, status, categoryId, additionalCategoryIds, categoryBlocks, onChanged }: ApplicationCategoriesProps) {
   const [all, setAll] = useState<Cat[]>([]);
   const [editing, setEditing] = useState(false);
   const [primary, setPrimary] = useState(categoryId);
@@ -74,6 +77,24 @@ export default function ApplicationCategories({ id, status, categoryId, addition
           </button>
         )}
       </p>
+      {[categoryId, ...extras].some((cid) => blockFor(categoryBlocks, cid)) && (
+        <ul className="mt-1 space-y-1">
+          {[categoryId, ...extras].map((cid) => {
+            const b = blockFor(categoryBlocks, cid);
+            if (!b) return <li key={cid} className="text-gray-500">{name(cid)}: no price given</li>;
+            return (
+              <li key={cid} className="text-gray-600">
+                <span className="font-semibold text-gray-800">{name(cid)}:</span> {priceLine(b.pricing) ?? '—'}
+                {b.pricing.customQuotes && b.pricing.priceType !== 'ON_QUOTE' ? ' · also custom quotations' : ''}
+                {b.pricing.included.length > 0 && <> · includes {b.pricing.included.join(', ')}</>}
+                {b.pricing.notIncluded.length > 0 && <> · not included: {b.pricing.notIncluded.join(', ')}</>}
+                {b.pricing.extraCharges.length > 0 && <> · extra: {b.pricing.extraCharges.join(', ')}</>}
+                {b.packages.length > 0 && <> · packages: {b.packages.map((p) => `${p.name} (${packagePriceLine(p)})`).join('; ')}</>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {editing && (
         <div className="mt-2 rounded-xl border border-gray-200 bg-gray-50 p-3">
           <label htmlFor={`cat-${id}-main`} className="mb-1 block text-[11px] font-semibold text-gray-700">Main category</label>

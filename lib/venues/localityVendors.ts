@@ -45,3 +45,23 @@ export function toLocalityVenue(vendor: LocalityVendorRow, areaLabel: string): L
 export function toLocalityVenues(vendors: LocalityVendorRow[], areaLabel: string): LocalityVenue[] {
   return vendors.map((v) => toLocalityVenue(v, areaLabel));
 }
+
+// The area pages list every published listing that offers Venues (PR 4), not only those whose main category is Venues.
+// A listing whose main category is Venues reads exactly as before. One that offers Venues as an extra category is shown only
+// when that category has a per-plate price (the page shows per-plate figures; nothing is made up to fill them).
+type AreaVendor = Omit<LocalityVendorRow, 'priceMin' | 'priceMax'> & {
+  priceMin: number;
+  priceMax: number;
+  categories?: { isPrimary: boolean; category: { slug: string }; priceUnit?: string | null; priceFrom?: number | null; priceTo?: number | null }[];
+};
+
+export function areaVenueRows(vendors: readonly AreaVendor[]): LocalityVendorRow[] {
+  const out: LocalityVendorRow[] = [];
+  for (const v of vendors) {
+    const row = v.categories?.find((c) => c.category.slug === 'venue');
+    const base = { name: v.name, slug: v.slug, rating: v.rating, guestCapacity: v.guestCapacity, venueType: v.venueType, features: v.features, image: v.image };
+    if (!row || row.isPrimary) out.push({ ...base, priceMin: v.priceMin, priceMax: v.priceMax });
+    else if (row.priceUnit === 'PER_PLATE' && row.priceFrom != null && row.priceFrom > 0) out.push({ ...base, priceMin: row.priceFrom, priceMax: row.priceTo ?? row.priceFrom });
+  }
+  return out;
+}
