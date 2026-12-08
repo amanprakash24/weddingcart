@@ -149,6 +149,17 @@ dbDescribe('hall name history and the existing-venue tool (real database)', () =
     expect(JSON.stringify(await publicProperty.forListing(row))).toBe(publicBefore);
     expect(publicBefore).not.toContain('DBTEST Internal Only');
 
+    // A new public name for the same hall (the tool sends the hall's id): still one hall, internal name untouched.
+    const reread = await property.draft(vendorId);
+    const renamed = { ...reread.venue, spaces: (reread.venue.spaces ?? []).map((sp) => (sp.id === hall ? { ...sp, name: 'DBTEST Public Grand' } : sp)) };
+    await property.save(vendorId, renamed);
+    const afterPublic = await sys(() => app.prisma.venueSpace.findMany({ where: { businessId: scope.businessId } }));
+    expect(afterPublic).toHaveLength(2);
+    expect(afterPublic.find((h) => h.id === hall)!.publicName).toBe('DBTEST Public Grand');
+    // Saving the re-read draft again (public name now differs from the internal one): still two halls.
+    await property.save(vendorId, (await property.draft(vendorId)).venue);
+    expect(await sys(() => app.prisma.venueSpace.count({ where: { businessId: scope.businessId } }))).toBe(2);
+
     // Left off the list: hidden from the page, still in use in Venue OS with its dates.
     await property.save(vendorId, { ...input, spaces: [input.spaces[1]] });
     const hidden = await sys(() => app.prisma.venueSpace.findUniqueOrThrow({ where: { id: hall } }));

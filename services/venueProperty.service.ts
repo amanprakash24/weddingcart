@@ -33,7 +33,7 @@ export async function applyVenueSection(
     },
   });
 
-  const halls = await tx.venueSpace.findMany({ where: { businessId }, select: { id: true, name: true, sortOrder: true } });
+  const halls = await tx.venueSpace.findMany({ where: { businessId }, select: { id: true, name: true, publicName: true, sortOrder: true } });
   let nextOrder = halls.reduce((m, h) => Math.max(m, h.sortOrder), -1) + 1;
   for (const s of venue.spaces) {
     const publicPart = {
@@ -53,7 +53,13 @@ export async function applyVenueSection(
       priceFrom: s.pricing?.priceFrom ?? null,
       priceTo: s.pricing?.priceTo ?? null,
     };
-    const match = halls.find((h) => h.name.trim().toLowerCase() === s.name.toLowerCase());
+    // The hall itself when the space names it (only one of THIS business's halls can match), else by public name, else by the
+    // Venue OS name. Matching by name alone would add a second hall once a hall's public name differs from its internal one.
+    const key = s.name.toLowerCase();
+    const match =
+      (s.id ? halls.find((h) => h.id === s.id) : undefined) ??
+      halls.find((h) => (h.publicName ?? '').trim().toLowerCase() === key) ??
+      halls.find((h) => h.name.trim().toLowerCase() === key);
     if (match) {
       // An existing hall keeps its Venue OS name; its public name was already approved separately if it differs.
       await tx.venueSpace.update({ where: { id: match.id }, data: publicPart });
@@ -105,6 +111,7 @@ export const venuePropertyService = {
     const venue: VenueInput = {
       property: { propertyType: v.propertyType, facilities: v.facilities, parkingCars: v.parkingCars, powerBackup: v.powerBackup, alcoholAllowed: v.alcoholAllowed, outsideCaterers: v.outsideCaterers, outsideDecorators: v.outsideDecorators },
       spaces: halls.filter((h) => h.active && h.showPublicly).map((h) => ({
+        id: h.id,
         name: h.publicName ?? h.name, kind: h.spaceKind ?? 'HALL', indoor: h.indoor, seatedCapacity: h.seatedCapacity, floatingCapacity: h.floatingCapacity, areaSqft: h.areaSqft,
         airConditioned: h.airConditioned, amenities: h.amenities, suitsFunctions: h.suitsFunctions, photos: h.photos,
         pricing: h.priceType ? { priceType: h.priceType, priceUnit: h.priceUnit, priceFrom: h.priceFrom, priceTo: h.priceTo } : null,
@@ -129,8 +136,9 @@ export const venuePropertyService = {
       if (business.kind !== 'VENDOR') throw new ValidationError('This listing is linked to Shaadi Shopping itself.');
       await applyVenueSection(tx, { vendorId, businessId: business.id, venue: checked.value, approvedPhotos: own });
       const listed = new Set(checked.value.spaces.map((s) => s.name.toLowerCase()));
+      const listedIds = new Set(checked.value.spaces.map((s) => s.id).filter(Boolean));
       const halls = await tx.venueSpace.findMany({ where: { businessId: business.id }, select: { id: true, name: true, publicName: true } });
-      const hide = halls.filter((h) => !listed.has(h.name.trim().toLowerCase()) && !listed.has((h.publicName ?? '').trim().toLowerCase())).map((h) => h.id);
+      const hide = halls.filter((h) => !listedIds.has(h.id) && !listed.has(h.name.trim().toLowerCase()) && !listed.has((h.publicName ?? '').trim().toLowerCase())).map((h) => h.id);
       if (hide.length) await tx.venueSpace.updateMany({ where: { id: { in: hide } }, data: { showPublicly: false } });
       const roomNames = new Set(checked.value.rooms.map((r) => r.name.toLowerCase()));
       const rooms = await tx.venueRoomType.findMany({ where: { businessId: business.id }, select: { id: true, name: true } });
