@@ -25,7 +25,10 @@ const field = 'mt-1 w-full rounded-lg border border-[var(--color-border-default)
 
 export default function ListingScreen() {
   const [data, setData] = useState<Data | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null); // a send that failed: shown by the button, the form stays
+  // What was loaded, to send only the sections the vendor changed (a category with no price yet must not block an about-text change).
+  const [initial, setInitial] = useState<{ profile: string; pricing: Record<string, string>; answers: Record<string, string>; venue: string } | null>(null);
   const [version, setVersion] = useState(0);
   const [profile, setProfile] = useState({ name: '', description: '', address: '', city: '' });
   const [pricing, setPricing] = useState<Record<string, PricingDraft>>({});
@@ -41,21 +44,31 @@ export default function ListingScreen() {
       .then(async (r) => ({ ok: r.ok, body: await r.json().catch(() => ({})) }))
       .then(({ ok, body }) => {
         if (!live) return;
-        if (!ok || !body.success) return setError(body.error ?? 'Could not load your listing.');
+        if (!ok || !body.success) return setLoadError(body.error ?? 'Could not load your listing.');
         const d: Data = body.data;
         setData(d);
         if (d.listing) {
-          setProfile({ name: d.listing.name, description: d.listing.description, address: d.listing.address, city: d.listing.city });
-          setPricing(Object.fromEntries(d.listing.categories.map((c) => [c.id, draftFrom(c)])));
-          setAnswers(Object.fromEntries(d.listing.categories.map((c) => [c.id, answersDraft(c.answers)])));
-          setVenue(d.listing.venue ? draftFromInput(d.listing.venue.venue) : null);
+          const prof = { name: d.listing.name, description: d.listing.description, address: d.listing.address ?? '', city: d.listing.city };
+          const pr = Object.fromEntries(d.listing.categories.map((c) => [c.id, draftFrom(c)]));
+          const an = Object.fromEntries(d.listing.categories.map((c) => [c.id, answersDraft(c.answers)]));
+          const ve = d.listing.venue ? draftFromInput(d.listing.venue.venue) : null;
+          setProfile(prof);
+          setPricing(pr);
+          setAnswers(an);
+          setVenue(ve);
+          setInitial({
+            profile: JSON.stringify(prof),
+            pricing: Object.fromEntries(Object.entries(pr).map(([k, v]) => [k, JSON.stringify(v)])),
+            answers: Object.fromEntries(Object.entries(an).map(([k, v]) => [k, JSON.stringify(v)])),
+            venue: JSON.stringify(ve),
+          });
         }
       })
-      .catch(() => live && setError('Could not reach the server. Please try again.'));
+      .catch(() => live && setLoadError('Could not reach the server. Please try again.'));
     return () => { live = false; };
   }, [version]);
 
-  if (error) return <main className="mx-auto max-w-3xl p-4"><p role="alert" className="text-sm text-red-600">{error}</p></main>;
+  if (loadError) return <main className="mx-auto max-w-3xl p-4"><p role="alert" className="text-sm text-red-600">{loadError}</p></main>;
   if (!data) return <main className="mx-auto max-w-3xl p-4"><p className="text-sm text-[var(--color-text-muted)]">Loading…</p></main>;
   const l = data.listing;
   if (!l) return <main className="mx-auto max-w-3xl p-4"><p className="text-sm">This business has no public Shaadi Shopping listing yet.</p></main>;
@@ -65,14 +78,23 @@ export default function ListingScreen() {
     setBusy(true);
     setError(null);
     try {
-      const categories = Object.fromEntries(l.categories.map((c) => [c.id, { ...pricingPayload(pricing[c.id]), answers: answersPayload(c.category.slug, answers[c.id] ?? {}) }]));
+      // Only what changed: an untouched category (perhaps with no price yet) is not sent, so it cannot block the rest.
+      const changed = l.categories.filter((c) => JSON.stringify(pricing[c.id]) !== initial?.pricing[c.id] || JSON.stringify(answers[c.id] ?? {}) !== initial?.answers[c.id]);
+      const categories = Object.fromEntries(changed.map((c) => [c.id, { ...pricingPayload(pricing[c.id]), answers: answersPayload(c.category.slug, answers[c.id] ?? {}) }]));
+      const body = {
+        ...(JSON.stringify(profile) !== initial?.profile ? { profile } : {}),
+        ...(changed.length ? { categories } : {}),
+        ...(venue && JSON.stringify(venue) !== initial?.venue ? { venue: venuePayload(venue) } : {}),
+        note,
+      };
+      if (!body.profile && !body.categories && !body.venue) return setError('Nothing was changed.');
       const res = await fetch('/api/vendor-os/listing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profile, categories, ...(venue ? { venue: venuePayload(venue) } : {}), note }),
+        body: JSON.stringify(body),
       });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok || !body.success) return setError(body.error ?? 'Could not send. Please try again.');
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok || !out.success) return setError(out.error ?? 'Could not send. Please try again.');
       setSent(true);
       setNote('');
       setVersion((v) => v + 1);

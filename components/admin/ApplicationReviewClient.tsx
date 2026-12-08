@@ -80,13 +80,16 @@ export default function ApplicationReviewClient({ id }: { id: string }) {
         {data.ready && status !== 'APPROVED' && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">Nothing missing</span>}
         {a.listingPath && <Link href={a.listingPath} target="_blank" className="text-xs font-semibold text-amber-700 underline">Live listing</Link>}
       </header>
-      <p className="text-xs text-gray-500">Registered {new Date(a.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · {a.city}</p>
+      <p className="text-xs text-gray-500">{data.update ? 'Sent' : 'Registered'} {new Date(a.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · {a.city}</p>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
         <div className="space-y-4">
           {data.update && (
             <section className="rounded-2xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-950">
               <h2 className="font-semibold">Update to an existing listing</h2>
+              {['APPROVED', 'REJECTED', 'ARCHIVED'].includes(String(a.status).toUpperCase()) ? (
+                <p className="mt-0.5 text-xs">{String(a.status).toUpperCase() === 'APPROVED' ? `Approved — the listing is now version ${data.update.currentVersion ?? '—'}. Its versions are on the listing's Vendors form.` : 'Not applied — the live listing did not change.'}</p>
+              ) : (<>
               <p className="mt-0.5 text-xs">Couples keep seeing the live listing (version {data.update.currentVersion ?? '—'}) until you approve this. Only what changes:</p>
               {a.description && <p className="mt-2 rounded-lg bg-white/70 p-2 text-xs">Note from the vendor: {a.description}</p>}
               <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs">{data.update.lines.length ? data.update.lines.map((l) => <li key={l}>{l}</li>) : <li>Nothing differs from the live listing any more.</li>}</ul>
@@ -96,6 +99,7 @@ export default function ApplicationReviewClient({ id }: { id: string }) {
                   <span>This was sent against version {data.update.baseVersion ?? '—'}; the listing is now version {data.update.currentVersion}. The changes above are shown against the current version — tick to confirm you checked them before approving.</span>
                 </label>
               )}
+              </>)}
             </section>
           )}
 
@@ -160,6 +164,7 @@ export default function ApplicationReviewClient({ id }: { id: string }) {
               suggestedMessage={data.suggestedMessage}
               ownerPhone={a.ownerPhone}
               acceptNewer={seenNewer}
+              isUpdate={!!data.update}
               historyVersion={a.media.map((m) => m.status + (m.isCover ? '*' : '')).join() + '|' + a.categoryId + a.additionalCategoryIds.join()}
               onChanged={async (body) => {
                 if (body.loginCode) setFirstCode(body.loginCode);

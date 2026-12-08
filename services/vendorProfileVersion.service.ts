@@ -31,6 +31,8 @@ async function currentOf(db: Tx | typeof prisma, vendorId: string): Promise<Curr
     where: { id: vendorId },
     select: {
       name: true, description: true, address: true, city: true,
+      propertyType: true, facilities: true, parkingCars: true, powerBackup: true, alcoholAllowed: true, outsideCaterers: true, outsideDecorators: true,
+      sameDayWeddings: true, sameDayShifts: true, concurrentSpaces: true, combinableSpaces: true, venueRestrictions: true,
       categories: { orderBy: [{ isPrimary: 'desc' }, { position: 'asc' }], select: { id: true, priceType: true, priceUnit: true, priceFrom: true, priceTo: true, answers: true, category: { select: { slug: true, name: true } }, packages: { select: { id: true, name: true, price: true } } } },
       business: { select: { id: true, spaces: { select: { id: true, publicName: true, seatedCapacity: true, floatingCapacity: true, showPublicly: true } }, roomTypes: { select: { name: true, count: true, active: true } } } },
     },
@@ -41,6 +43,8 @@ async function currentOf(db: Tx | typeof prisma, vendorId: string): Promise<Curr
     categories: v.categories.map((c) => ({ id: c.id, name: c.category.name, pricing: c, packages: c.packages, answers: c.answers })),
     spaces: v.business?.spaces ?? [],
     rooms: v.business?.roomTypes ?? [],
+    property: { propertyType: v.propertyType, facilities: v.facilities, parkingCars: v.parkingCars, powerBackup: v.powerBackup, alcoholAllowed: v.alcoholAllowed, outsideCaterers: v.outsideCaterers, outsideDecorators: v.outsideDecorators },
+    sameDay: { weddings: v.sameDayWeddings, shifts: v.sameDayShifts, concurrent: v.concurrentSpaces, combinable: v.combinableSpaces, restrictions: v.venueRestrictions ?? '' },
     hasVenue: v.categories.some((c) => c.category.slug === VENUE_SLUG),
     rows: v.categories.map((c) => ({ id: c.id, slug: c.category.slug, name: c.category.name, packageIds: c.packages.map((p) => p.id) })),
     businessId: v.business?.id ?? null,
