@@ -381,7 +381,7 @@ export default function VendorOnboardingClient() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-rose-50">
       {/* Header — the approved Growth Partner look: deep maroon, soft gold light, serif heading */}
-      <div className="relative overflow-hidden bg-[#1E0510] px-5 pb-16 pt-36 text-center sm:pb-20">
+      <div className="relative overflow-hidden bg-[#1E0510] px-5 pb-14 pt-44 text-center sm:pb-20 sm:pt-36">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0"
@@ -397,9 +397,9 @@ export default function VendorOnboardingClient() {
           <motion.div variants={fadeUp} className="inline-flex items-center gap-2 rounded-full border border-[#C5A46D]/45 bg-white/[0.06] px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-[#E9C98E] backdrop-blur-sm">
             <Sparkles className="h-3.5 w-3.5" aria-hidden /> Vendor Partnership
           </motion.div>
-          <motion.h1 variants={fadeUp} className="mt-6 font-playfair text-[34px] leading-[1.12] text-white sm:text-5xl">
-            Grow your business with
-            <span className="mt-1 block bg-gradient-to-r from-[#E9C98E] via-[#F3D9A4] to-[#C5A46D] bg-clip-text text-transparent">Shaadi Shopping</span>
+          <motion.h1 variants={fadeUp} className="mt-6 font-playfair text-[30px] leading-[1.15] text-white sm:text-5xl">
+            <span className="block">Grow your business</span>
+            <span className="mt-1 block">with <span className="bg-gradient-to-r from-[#E9C98E] via-[#F3D9A4] to-[#C5A46D] bg-clip-text text-transparent">Shaadi Shopping</span></span>
           </motion.h1>
           <motion.div variants={fadeUp} aria-hidden className="mx-auto mt-6 h-px w-16 bg-[#C5A46D]/70" />
           <motion.p variants={fadeUp} className="mx-auto mt-6 max-w-xl text-[15px] leading-relaxed text-white/75 sm:text-base [text-wrap:balance]">
