@@ -22,7 +22,9 @@ dbDescribe('vendor application review history (real database)', () => {
   async function newApplication(n: number) {
     const ownerPhone = `94${fx.runId.replace(/\D/g, '').padEnd(6, '0').slice(0, 6)}${String(n).padStart(2, '0')}`;
     phones.push(ownerPhone);
-    const a = await service.create({ businessName: `DBTEST Registration ${fx.runId} ${n}`, ownerName: 'DBTEST Owner', ownerPhone, ownerEmail: '', category: categoryId, city: 'Patna' });
+    // One photo, approved, so an approval can make a listing (PR 2: a listing needs an approved photo).
+    const a = await service.create({ businessName: `DBTEST Registration ${fx.runId} ${n}`, ownerName: 'DBTEST Owner', ownerPhone, ownerEmail: '', category: categoryId, city: 'Patna', portfolioImages: [`https://res.cloudinary.com/dbtest/image/upload/v1/shaadishopping/vendor-onboarding/${fx.runId}-${n}.jpg`] });
+    await service.reviewMedia(a.id, { action: 'approve_all' }, staffId);
     applicationIds.push(a.id);
     return a;
   }
@@ -59,20 +61,20 @@ dbDescribe('vendor application review history (real database)', () => {
     await service.updateStatus(a.id, { to: 'REJECTED', reason: 'DBTEST photos are not of this venue' }, staffId);
     const row = await app.prisma.vendorApplication.findUniqueOrThrow({ where: { id: a.id } });
     expect(row.status).toBe('REJECTED');
-    const log = await events(a.id);
+    const log = (await events(a.id)).filter((e) => e.kind === 'STATUS');
     expect(log).toHaveLength(1);
     expect(log[0]).toMatchObject({ kind: 'STATUS', fromStatus: 'NEW', toStatus: 'REJECTED', reason: 'DBTEST photos are not of this venue', actorId: staffId, actorName: 'DBTEST Staff' });
   });
 
   test('the database refuses to change or delete a history row on its own', async () => {
-    const [row] = await events(applicationIds[0]);
+    const [row] = (await events(applicationIds[0])).filter((e) => e.kind === 'STATUS');
     const change = await outcome(app.prisma.vendorApplicationEvent.update({ where: { id: row.id }, data: { reason: 'rewritten' } }));
     expect(change?.message).toContain('append-only');
     const remove = await outcome(app.prisma.vendorApplicationEvent.delete({ where: { id: row.id } }));
     expect(remove?.message).toContain('append-only');
     const raw = await outcome(app.prisma.$executeRawUnsafe(`DELETE FROM "vendor_application_events" WHERE "id" = '${row.id}'`));
     expect(raw?.message).toContain('append-only');
-    expect((await events(applicationIds[0]))[0].reason).toBe('DBTEST photos are not of this venue');
+    expect((await events(applicationIds[0])).find((e) => e.id === row.id)?.reason).toBe('DBTEST photos are not of this venue');
   });
 
   test('two approvals at the same moment: one succeeds, one is told someone else changed it, and there is exactly one listing', async () => {
@@ -103,7 +105,7 @@ dbDescribe('vendor application review history (real database)', () => {
 
     await service.restore(approvedId, founderId);
     expect((await app.prisma.vendorApplication.findUniqueOrThrow({ where: { id: approvedId } })).status).toBe('APPROVED');
-    const log = await events(approvedId);
+    const log = (await events(approvedId)).filter((e) => e.kind !== 'MEDIA');
     expect(log.map((e) => [e.kind, e.toStatus])).toEqual([['STATUS', 'APPROVED'], ['STATUS', 'ARCHIVED'], ['RESTORED', 'APPROVED']]);
     expect(log[2].actorName).toBe('DBTEST Founder');
   });

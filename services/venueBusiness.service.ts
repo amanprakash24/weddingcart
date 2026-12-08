@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { listingMedia } from '@/lib/vendorApplication/media';
 import type { Scope } from '@/lib/ownership/scope';
 import { effectivePermissions, type MemberRole, type Permission } from '@/lib/auth/permissions';
 import { photosFromRegistration } from '@/lib/venue/profile';
@@ -57,11 +58,16 @@ export function createVenueBusinessService(deps: VenueBusinessDeps = defaultDeps
     if (!profile) return;
     let business = await deps.db.business.findUnique({ where: { vendorId: profile.vendorId }, select: { id: true, kind: true } });
     if (!business) {
-      const application = await deps.db.vendorApplication.findUnique({ where: { vendorId: profile.vendorId }, select: { status: true, portfolioImages: true, tourVideo: true } });
+      // Only what the team approved, one photo at a time (vendor registration plan, PR 2, 8 Dec 2026): the approved photos, the
+      // cover first, and the video only if approved. A rejected photo never reaches the profile (or the vendor's quotations).
+      const application = await deps.db.vendorApplication.findUnique({
+        where: { vendorId: profile.vendorId },
+        select: { status: true, media: { select: { id: true, kind: true, url: true, position: true, status: true, isCover: true } } },
+      });
       const approved = application?.status === 'APPROVED';
-      const photos = approved ? photosFromRegistration(application.portfolioImages, deps.cloudName(), ONBOARDING_UPLOAD_FOLDER) : [];
-      // The registration's tour video (25 Oct 2026) becomes the profile's video. Already approved: the admin watched it with the registration.
-      const video = approved && isOnboardingVideo(application.tourVideo, deps.cloudName()) ? { videoUrl: application.tourVideo, videoStatus: 'APPROVED' as const } : {};
+      const shown = approved ? listingMedia(application.media) : { images: [], video: null };
+      const photos = photosFromRegistration(shown.images, deps.cloudName(), ONBOARDING_UPLOAD_FOLDER);
+      const video = shown.video && isOnboardingVideo(shown.video, deps.cloudName()) ? { videoUrl: shown.video, videoStatus: 'APPROVED' as const } : {};
       try {
         business = await deps.db.business.create({
           data: { name: profile.vendor.name, kind: 'VENDOR', vendorId: profile.vendorId, ...video, ...(photos.length ? { photos: { create: photos.map((url) => ({ url })) } } : {}) },

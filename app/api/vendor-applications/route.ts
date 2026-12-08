@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { vendorApplicationService } from '@/services/vendorApplication.service';
+import { toMediaWire } from '@/lib/vendorApplication/mediaWire';
 import { requireAdmin } from '@/lib/adminAuth';
 import { handleApiError } from '@/lib/errors';
 import { isRequestRateLimited, recordRequest } from '@/lib/auth/rateLimit';
@@ -79,8 +80,8 @@ const schema = z.object({
 // name here rather than its slug. Shaping happens at the route boundary,
 // not in the repository/service.
 function toResponseShape(app: VendorApplicationWithCategory) {
-  const { category, ...rest } = app;
-  return { ...rest, _id: app.id, category: category.name, status: app.status.toLowerCase() };
+  const { category, media, ...rest } = app;
+  return { ...rest, _id: app.id, category: category.name, status: app.status.toLowerCase(), media: (media ?? []).map(toMediaWire) };
 }
 
 const PHOTO_ERROR = 'A photo did not upload properly. Please remove it and upload it again.';

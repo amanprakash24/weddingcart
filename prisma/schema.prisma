@@ -527,10 +527,48 @@ model VendorApplication {
   vendorId        String?            @unique
   vendor          Vendor?            @relation(fields: [vendorId], references: [id])
   events          VendorApplicationEvent[]
+  media           VendorApplicationMedia[]
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
 
   @@map("vendor_applications")
+}
+
+// What a registration uploaded, one row per photo, menu card and video, each with its own review (vendor registration plan, PR 2,
+// 8 Dec 2026). Approving the application publishes only the APPROVED photos (the cover first) and the video only if it was
+// approved; a rejected one stays visible to the team only. Menu cards are kept for the team and are never put on the listing.
+// The rules are lib/vendorApplication/media.ts. Rows from before this table were filled in by migration 20261208200000: those of an
+// already approved application are marked APPROVED (they are already public); the listing itself was not touched.
+enum ApplicationMediaKind {
+  PHOTO
+  MENU
+  VIDEO
+}
+
+enum MediaReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model VendorApplicationMedia {
+  id             String               @id @default(uuid())
+  applicationId  String
+  application    VendorApplication    @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  kind           ApplicationMediaKind
+  url            String // our own upload: the route refuses any other address
+  position       Int                  @default(0)
+  status         MediaReviewStatus    @default(PENDING)
+  reason         String? // why it was rejected
+  isCover        Boolean              @default(false) // at most one per application (partial unique index in the migration)
+  reviewedById   String?
+  reviewedByName String?
+  reviewedAt     DateTime?
+  createdAt      DateTime             @default(now())
+
+  @@unique([applicationId, kind, url])
+  @@index([applicationId, position])
+  @@map("vendor_application_media")
 }
 
 // The review history of one application (vendor registration plan, PR 1, 8 Dec 2026): who did what, when, and why. Append-only

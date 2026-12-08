@@ -13,7 +13,11 @@ let profiles: Record<string, { vendorId: string; vendor: { name: string } }>;
 let businesses: { id: string; vendorId: string | null; kind: Kind; name: string }[];
 let members: MemberRow[];
 let raceOnCreate = false;
-let applications: Record<string, { status: 'NEW' | 'APPROVED' | 'REJECTED'; portfolioImages: string[]; tourVideo?: string }>;
+type Media = { id: string; kind: 'PHOTO' | 'MENU' | 'VIDEO'; url: string; position: number; status: 'PENDING' | 'APPROVED' | 'REJECTED'; isCover: boolean };
+let applications: Record<string, { status: 'NEW' | 'APPROVED' | 'REJECTED'; media: Media[] }>;
+// The registration's media rows (PR 2): approved photos unless told otherwise, the first one the cover.
+const photos = (...urls: string[]): Media[] => urls.map((url, i) => ({ id: `m${i}`, kind: 'PHOTO', url, position: i + 1, status: 'APPROVED', isCover: i === 0 }));
+const video = (url: string, status: Media['status'] = 'APPROVED'): Media => ({ id: 'mv', kind: 'VIDEO', url, position: 0, status, isCover: false });
 const CLOUD = 'democloud';
 const regPhoto = (name: string) => `https://res.cloudinary.com/${CLOUD}/image/upload/v1/shaadishopping/vendor-onboarding/${name}.jpg`;
 
@@ -81,7 +85,7 @@ describe('a vendor’s owner — the link from before memberships still works', 
   });
 
   test('the new business starts with the photos from the approved registration — the profile does not ask for them again', async () => {
-    applications['v-kush'] = { status: 'APPROVED', portfolioImages: [regPhoto('a'), regPhoto('b'), regPhoto('c')] };
+    applications['v-kush'] = { status: 'APPROVED', media: photos(regPhoto('a'), regPhoto('b'), regPhoto('c')) };
     await service.scopeForVendorLogin('u-kush');
     expect((db.business.create.mock.calls[0] as unknown as [{ data: unknown }])[0].data).toEqual({
       name: 'Kush Travel', kind: 'VENDOR', vendorId: 'v-kush',
@@ -90,34 +94,48 @@ describe('a vendor’s owner — the link from before memberships still works', 
   });
 
   test('only our own registration uploads are carried; an application not approved carries none', async () => {
-    applications['v-kush'] = { status: 'APPROVED', portfolioImages: ['https://evil.example/x.jpg', regPhoto('a')] };
+    applications['v-kush'] = { status: 'APPROVED', media: photos('https://evil.example/x.jpg', regPhoto('a')) };
     await service.scopeForVendorLogin('u-kush');
     expect((db.business.create.mock.calls[0] as unknown as [{ data: { photos: unknown } }])[0].data.photos).toEqual({ create: [{ url: regPhoto('a') }] });
 
     businesses = businesses.filter((b) => b.vendorId !== 'v-kush');
     members = [];
     db.business.create.mockClear();
-    applications['v-kush'] = { status: 'REJECTED', portfolioImages: [regPhoto('a')] };
+    applications['v-kush'] = { status: 'REJECTED', media: photos(regPhoto('a')) };
     await service.scopeForVendorLogin('u-kush');
     expect((db.business.create.mock.calls[0] as unknown as [{ data: unknown }])[0].data).toEqual({ name: 'Kush Travel', kind: 'VENDOR', vendorId: 'v-kush' });
   });
 
   test('the registration tour video becomes the profile video, already approved; any other address is ignored', async () => {
     const tour = `https://res.cloudinary.com/${CLOUD}/video/upload/v1/shaadishopping/vendor-onboarding/tour-1.mp4`;
-    applications['v-kush'] = { status: 'APPROVED', portfolioImages: [], tourVideo: tour };
+    applications['v-kush'] = { status: 'APPROVED', media: [video(tour)] };
     await service.scopeForVendorLogin('u-kush');
     expect((db.business.create.mock.calls[0] as unknown as [{ data: unknown }])[0].data).toEqual({ name: 'Kush Travel', kind: 'VENDOR', vendorId: 'v-kush', videoUrl: tour, videoStatus: 'APPROVED' });
 
     businesses = businesses.filter((b) => b.vendorId !== 'v-kush');
     members = [];
     db.business.create.mockClear();
-    applications['v-kush'] = { status: 'APPROVED', portfolioImages: [], tourVideo: 'https://evil.example/v.mp4' };
+    applications['v-kush'] = { status: 'APPROVED', media: [video('https://evil.example/v.mp4')] };
     await service.scopeForVendorLogin('u-kush');
     expect((db.business.create.mock.calls[0] as unknown as [{ data: unknown }])[0].data).toEqual({ name: 'Kush Travel', kind: 'VENDOR', vendorId: 'v-kush' });
   });
 
+  test('only what the team approved is carried: a rejected or waiting photo, or a rejected video, never reaches the profile; the cover comes first', async () => {
+    const tour = `https://res.cloudinary.com/${CLOUD}/video/upload/v1/shaadishopping/vendor-onboarding/tour-1.mp4`;
+    const [a, b, c, d] = photos(regPhoto('a'), regPhoto('b'), regPhoto('c'), regPhoto('d'));
+    applications['v-kush'] = {
+      status: 'APPROVED',
+      media: [{ ...a, isCover: false, status: 'REJECTED' }, { ...b, isCover: false, status: 'PENDING' }, { ...c, isCover: false }, { ...d, isCover: true }, video(tour, 'REJECTED')],
+    };
+    await service.scopeForVendorLogin('u-kush');
+    expect((db.business.create.mock.calls[0] as unknown as [{ data: unknown }])[0].data).toEqual({
+      name: 'Kush Travel', kind: 'VENDOR', vendorId: 'v-kush',
+      photos: { create: [{ url: regPhoto('d') }, { url: regPhoto('c') }] },
+    });
+  });
+
   test('a business that already exists is never given photos again', async () => {
-    applications['v-a'] = { status: 'APPROVED', portfolioImages: [regPhoto('a')] };
+    applications['v-a'] = { status: 'APPROVED', media: photos(regPhoto('a')) };
     profiles['u-a'] = { vendorId: 'v-a', vendor: { name: 'Venue A' } };
     await service.scopeForVendorLogin('u-a');
     expect(db.business.create).not.toHaveBeenCalled();

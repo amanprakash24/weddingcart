@@ -22,12 +22,17 @@ function fakeApplication(overrides: Record<string, unknown> = {}) {
   };
 }
 
+// One registration photo as the approval reads it (PR 2).
+function approvedPhoto(url: string, overrides: Record<string, unknown> = {}) {
+  return { id: url, kind: 'PHOTO', url, position: 1, status: 'APPROVED', isCover: true, ...overrides };
+}
+
 type ExistingUser = { id: string; phone: string; loginCodeHash: string | null; roles: { role: string }[]; vendorProfile: { vendorId: string } | null };
 
 function makeMocks(
   application: ReturnType<typeof fakeApplication>,
   existingUser: ExistingUser | null = null,
-  { claimCount = 1, lastArchive = null as { fromStatus: string | null } | null } = {},
+  { claimCount = 1, lastArchive = null as { fromStatus: string | null } | null, media = [approvedPhoto('https://res.cloudinary.com/c/image/upload/v1/shaadishopping/vendor-onboarding/a.jpg')] as unknown[] } = {},
 ) {
   const vendorCapabilityCreateMany = mock(async (args: { data: unknown[] }) => ({ count: args.data.length }));
   const userFindUnique = mock(async () => existingUser);
@@ -48,6 +53,7 @@ function makeMocks(
     vendorCapability: { createMany: vendorCapabilityCreateMany },
     vendorApplication: { updateMany: vendorApplicationUpdateMany },
     vendorApplicationEvent: { create: eventCreate, findFirst: eventFindFirst },
+    vendorApplicationMedia: { findMany: mock(async () => media) },
   };
 
   const prismaMock = { $transaction: mock(async (fn: (transactionClient: typeof tx) => Promise<unknown>) => fn(tx)) };
@@ -257,5 +263,43 @@ describe('vendorApplicationService.restore — the founder only', () => {
   test('an application that is not archived cannot be restored', async () => {
     const mocks = makeMocks(fakeApplication({ status: 'REJECTED' }), founder);
     await expect((await loadServiceWith(mocks)).restore('app-1', 'founder-1')).rejects.toThrow('Only an archived application');
+  });
+});
+
+describe('vendorApplicationService.updateStatus — only approved media are published (PR 2, 8 Dec 2026)', () => {
+  const up = (n: string) => `https://res.cloudinary.com/c/image/upload/v1/shaadishopping/vendor-onboarding/${n}.jpg`;
+  const tour = 'https://res.cloudinary.com/c/video/upload/v1/shaadishopping/vendor-onboarding/tour.mp4';
+
+  test('the listing gets the approved photos, the cover first, and the video only if approved', async () => {
+    const media = [
+      approvedPhoto(up('a'), { position: 1, isCover: false, status: 'REJECTED' }),
+      approvedPhoto(up('b'), { position: 2, isCover: false }),
+      approvedPhoto(up('c'), { position: 3, isCover: true }),
+      { id: 'v', kind: 'VIDEO', url: tour, position: 0, status: 'REJECTED', isCover: false },
+      { id: 'm', kind: 'MENU', url: up('menu'), position: 1, status: 'PENDING', isCover: false },
+    ];
+    const mocks = makeMocks(fakeApplication(), null, { media });
+    const service = await loadServiceWith(mocks);
+    await service.updateStatus('app-1', { to: 'APPROVED' }, null);
+    const [data] = mocks.vendorCreate.mock.calls[0] as unknown as [Record<string, unknown>];
+    expect(data.image).toBe(up('c'));
+    expect(data.images).toEqual([up('c'), up('b')]);
+    expect(data).not.toHaveProperty('virtualTourVideo');
+  });
+
+  test('an approved video becomes the listing video', async () => {
+    const mocks = makeMocks(fakeApplication(), null, { media: [approvedPhoto(up('a')), { id: 'v', kind: 'VIDEO', url: tour, position: 0, status: 'APPROVED', isCover: false }] });
+    const service = await loadServiceWith(mocks);
+    await service.updateStatus('app-1', { to: 'APPROVED' }, null);
+    expect((mocks.vendorCreate.mock.calls[0] as unknown as [Record<string, unknown>])[0].virtualTourVideo).toBe(tour);
+  });
+
+  test('approval is refused while a photo is waiting, and when no photo is approved: no listing, the whole change rolls back', async () => {
+    for (const media of [[approvedPhoto(up('a')), approvedPhoto(up('b'), { status: 'PENDING', isCover: false })], [approvedPhoto(up('a'), { status: 'REJECTED' })], []]) {
+      const mocks = makeMocks(fakeApplication(), null, { media });
+      const service = await loadServiceWith(mocks);
+      await expect(service.updateStatus('app-1', { to: 'APPROVED' }, null)).rejects.toThrow(/still waiting|at least one photo/);
+      expect(mocks.vendorCreate).not.toHaveBeenCalled();
+    }
   });
 });

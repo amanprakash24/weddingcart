@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { vendorApplicationService } from '@/services/vendorApplication.service';
+import { toMediaWire } from '@/lib/vendorApplication/mediaWire';
 import { getSession } from '@/lib/auth/session';
 import { hasAdminRole } from '@/lib/auth/permissions';
 import { handleApiError } from '@/lib/errors';
@@ -14,8 +15,8 @@ import { statusFromWire } from '@/lib/vendorApplication/status';
 const noStore = { 'Cache-Control': 'no-store' };
 
 function toResponseShape(app: VendorApplicationWithCategory) {
-  const { category, ...rest } = app;
-  return { ...rest, _id: app.id, category: category.name, status: app.status.toLowerCase() };
+  const { category, media, ...rest } = app;
+  return { ...rest, _id: app.id, category: category.name, status: app.status.toLowerCase(), media: (media ?? []).map(toMediaWire) };
 }
 
 // The signed-in team member's id, or null.
