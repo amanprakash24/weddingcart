@@ -47,6 +47,8 @@ export default function VendorShell({ children }: { children: ReactNode }) {
   // "I have paid" claims from the business's own couples that wait to be checked — a mark on Enquiries, on every screen.
   const [toCheck, setToCheck] = useState(0);
   const onProfile = pathname.startsWith('/vendor/profile');
+  // Screens reached from the sidebar's footer links, not the tab bar: their own name, never "Today".
+  const footerLabel = onProfile ? 'Business profile' : pathname.startsWith('/vendor/listing') ? 'Public listing' : 'Today';
   const onLogin = pathname.startsWith('/vendor/login');
 
   useEffect(() => {
@@ -124,7 +126,7 @@ export default function VendorShell({ children }: { children: ReactNode }) {
   const phoneMore = shown(PHONE_MORE);
   const active = primary.find((item) => item.isActive(pathname));
   // The browser tab names the product: "Enquiries · Venue OS" (the pages' own titles cannot know whether this is a venue).
-  const tabTitle = ws === undefined || isLogin ? null : `${active?.label ?? (pathname.startsWith('/vendor/profile') ? 'Business profile' : 'Today')} · ${productName}`;
+  const tabTitle = ws === undefined || isLogin ? null : `${active?.label ?? footerLabel} · ${productName}`;
   useEffect(() => {
     if (tabTitle) document.title = tabTitle;
   }, [tabTitle]);
@@ -218,7 +220,7 @@ export default function VendorShell({ children }: { children: ReactNode }) {
           <VivahOsMark size={30} />
           <span className="flex min-w-0 flex-col leading-tight">
             <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-primary-text)]">{productName}</span>
-            <span className="truncate text-sm font-bold text-[var(--color-text-primary)]">{active?.label ?? 'Today'}{ws?.several ? ` · ${ws.name}` : ''}</span>
+            <span className="truncate text-sm font-bold text-[var(--color-text-primary)]">{active?.label ?? footerLabel}{ws?.several ? ` · ${ws.name}` : ''}</span>
           </span>
         </span>
         <button type="button" onClick={logout} aria-label="Log out" className="rounded-lg p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-bg-surface-muted)]">

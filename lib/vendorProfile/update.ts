@@ -92,7 +92,13 @@ export interface Current {
   categories: { id: string; name: string; pricing: Parameters<typeof priceLine>[0]; packages: { id: string; name: string; price: number }[]; answers: unknown }[];
   spaces: { id: string; publicName: string | null; seatedCapacity: number | null; floatingCapacity: number | null; showPublicly: boolean }[];
   rooms: { name: string; count: number; active: boolean }[];
+  // The listing's property and same-day answers now (the vendor's columns), to say only what differs.
+  property?: Record<string, unknown>;
+  sameDay?: Record<string, unknown>;
 }
+
+const same = (a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined, keys: string[]) =>
+  keys.every((k) => JSON.stringify(a?.[k] ?? null) === JSON.stringify(b?.[k] ?? null));
 
 const short = (s: string) => (s.length > 60 ? `${s.slice(0, 57)}…` : s);
 
@@ -134,7 +140,9 @@ export function changesOf(p: Proposed, cur: Current): string[] {
       else if (now.count !== r.count) lines.push(`${r.name}: ${now.count} → ${r.count} rooms`);
     }
     for (const r of cur.rooms.filter((x) => x.active && !p.venue!.rooms.some((y) => y.name.toLowerCase() === x.name.toLowerCase()))) lines.push(`Room type removed: ${r.name}`);
-    lines.push('Property and same-day details as sent');
+    const propKeys = ['propertyType', 'facilities', 'parkingCars', 'powerBackup', 'alcoholAllowed', 'outsideCaterers', 'outsideDecorators'];
+    if (!same(p.venue.property as unknown as Record<string, unknown>, cur.property, propKeys)) lines.push('Property details changed (type, facilities, parking or rules)');
+    if (!same(p.venue.sameDay as unknown as Record<string, unknown>, cur.sameDay, ['weddings', 'shifts', 'concurrent', 'combinable', 'restrictions'])) lines.push('Same-day wedding details changed');
   }
   return lines;
 }

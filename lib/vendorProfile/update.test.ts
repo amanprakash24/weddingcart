@@ -46,4 +46,12 @@ describe('vendor update requests (PR 8)', () => {
     if (!r.ok) throw new Error(r.error);
     expect(changesOf(r.value, cur)).toContain('Public hall name: “Royal Hall” → “Grand Hall”');
   });
+
+  test('property and same-day lines appear only when they differ from the live listing', () => {
+    const r = checkUpdate({ venue: { property: { propertyType: 'BANQUET' }, spaces: [{ id: 'h1', name: 'Royal Hall', kind: 'HALL', seatedCapacity: 300 }] } }, rows, true, none);
+    if (!r.ok) throw new Error(r.error);
+    const live = { ...cur, property: { ...r.value.venue!.property }, sameDay: { ...r.value.venue!.sameDay } };
+    expect(changesOf(r.value, live)).toEqual([]);
+    expect(changesOf(r.value, { ...live, property: { ...live.property, propertyType: 'HOTEL_BANQUET' } })).toEqual(['Property details changed (type, facilities, parking or rules)']);
+  });
 });

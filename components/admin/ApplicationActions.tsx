@@ -22,6 +22,7 @@ export interface ApplicationActionsProps {
   suggestedMessage?: string;
   ownerPhone?: string;
   acceptNewer?: boolean; // an update reviewed against the newer current version (PR 8)
+  isUpdate?: boolean; // a change to a live listing: "Approve update", not "Approve & List"
   onChanged: (answer: Answer) => void | Promise<void>;
 }
 
@@ -61,7 +62,7 @@ function historyLine(row: HistoryRow): string {
   return to === 'Approved' ? 'Approved and listed' : `Moved to ${to}`;
 }
 
-export default function ApplicationActions({ id, status, isFounder, historyVersion, suggestedMessage, ownerPhone, acceptNewer, onChanged }: ApplicationActionsProps) {
+export default function ApplicationActions({ id, status, isFounder, historyVersion, suggestedMessage, ownerPhone, acceptNewer, isUpdate, onChanged }: ApplicationActionsProps) {
   const current = statusFromWire(status) ?? 'NEW';
   const [open, setOpen] = useState<ApplicationStatus | null>(null);
   const [text, setText] = useState('');
@@ -170,7 +171,7 @@ export default function ApplicationActions({ id, status, isFounder, historyVersi
               onClick={() => choose(s)}
               className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border bg-white px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${b.tone} ${open === s ? 'ring-2 ring-offset-1 ring-indigo-200' : ''}`}
             >
-              <Icon className="h-3.5 w-3.5" aria-hidden /> {busy && b.needs === 'nothing' ? 'Saving…' : b.label}
+              <Icon className="h-3.5 w-3.5" aria-hidden /> {busy && b.needs === 'nothing' ? 'Saving…' : isUpdate && s === 'APPROVED' ? 'Approve update' : b.label}
             </button>
           );
         })}
