@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getToken } from 'next-auth/jwt';
 import { ADMIN_ROLES, Role } from '@/lib/auth/roles';
-import { isSessionCurrent } from '@/lib/auth/sessionVersion';
 
 // Milestone 4 (Authentication Transition): NextAuth JWT replaces the legacy
 // HMAC admin_session cookie. getToken() reads/verifies the JWT cookie
@@ -31,22 +30,12 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(new URL(portal.loginPath, req.url));
   }
 
-  // Logged out on another device, or the user no longer exists → back to login (proxy runs on Node.js in Next 16,
-  // so this one indexed lookup is fine). See lib/auth/sessionVersion.ts.
-  // If that lookup itself fails (the database cannot be reached), nothing is let through — but the person is not sent to the
-  // login page either, as if they had been logged out, and not left with a bare error: they get a plain "not reachable just
-  // now" screen (app/unavailable), on the same address, with a 503.
-  let current: boolean;
-  try {
-    current = await isSessionCurrent(token.sub, token.sv);
-  } catch (err) {
-    console.error('[proxy] sign-in check could not be made —', err instanceof Error ? err.name : 'error');
-    return NextResponse.rewrite(new URL('/unavailable', req.url), { status: 503 });
-  }
-  if (!current) {
-    return NextResponse.redirect(new URL(portal.loginPath, req.url));
-  }
-
+  // No database here (8 Dec 2026). This check only reads the signed cookie, so it is instant. Proxy is meant for quick
+  // "optimistic" checks and can run away from the app's region (node_modules/next/dist/docs/01-app/01-getting-started/16-proxy.md).
+  // It used to look up the user's sessionVersion too: that pulled the whole Prisma client into the proxy, and a cold start
+  // took ~10 s before any admin page opened (measured live). The full check — logged out on another device, user deleted —
+  // still runs wherever data is read: every API route (lib/auth/session.ts getSession) and every server page that reads data
+  // (requireRole / workingVendor). The portal shells send a refused person to the login page (AdminShell, VendorShell).
   return NextResponse.next();
 }
 

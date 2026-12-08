@@ -3,7 +3,9 @@ import { describe, test, expect, mock, beforeEach } from 'bun:test';
 import { NextRequest } from 'next/server';
 
 // End-to-end over the real session modules: login tokens on two "devices", logout on one,
-// then every protected check (getSession for APIs, proxy for pages) must reject both.
+// then every check that guards data (getSession for APIs and data-reading pages) must reject both. proxy.ts only reads the
+// cookie (no database since 8 Dec 2026 — a cold Prisma start there took ~10 s live), so a stale token still gets the empty page
+// frame, whose first data call is refused and sends the person to the login page.
 const users = new Map<string, number>();
 let fail = false;
 mock.module('@/lib/prisma', () => ({
@@ -70,8 +72,7 @@ describe('logout on one device logs the user out everywhere', () => {
     currentToken = phone;
     expect(await getSession()).toBeNull();
     expect(await requireRole(['SUPER_ADMIN'] as never)).toBeNull();
-    expect(await proxyAllows(phone)).toBe(false);
-    expect(await proxyAllows(laptop)).toBe(false);
+    expect(await getSession()).toBeNull();
   });
 
   test('only that user is logged out — another admin stays signed in', async () => {
@@ -98,19 +99,34 @@ describe('logout on one device logs the user out everywhere', () => {
   });
 });
 
+describe('the page sign-in check (proxy.ts) never reads the database', () => {
+  test('a signed-in admin page asks the database nothing', async () => {
+    const { prisma } = await import('@/lib/prisma');
+    const findUnique = prisma.user.findUnique as unknown as ReturnType<typeof mock>;
+    findUnique.mockClear();
+    expect(await proxyAllows(laptop)).toBe(true);
+    expect(findUnique).not.toHaveBeenCalled();
+  });
+
+  test('without a cookie, or without the right role, it still sends people to the login page', async () => {
+    currentToken = null;
+    expect((await proxy(req('/admin/crm'))).headers.get('location')).toBe('https://www.shaadishopping.com/admin/login');
+    currentToken = { sub: 'c-1', sv: 0, roles: ['CUSTOMER'] };
+    expect((await proxy(req('/admin/crm'))).headers.get('location')).toBe('https://www.shaadishopping.com/admin/login');
+  });
+});
+
 describe('stale tokens are rejected', () => {
   test('a token whose user no longer exists (the "ActivityLog not found" case) is treated as logged out', async () => {
     const ghost = { sub: 'user-from-deleted-db', sv: 0, roles: ['SUPER_ADMIN'] };
     currentToken = ghost;
     expect(await getSession()).toBeNull();
-    expect(await proxyAllows(ghost)).toBe(false);
   });
 
   test('a token issued before versions existed (no sv) must log in again', async () => {
     const old = { sub: 'admin-1', roles: ['SUPER_ADMIN'] } as unknown as typeof laptop;
     currentToken = old;
     expect(await getSession()).toBeNull();
-    expect(await proxyAllows(old)).toBe(false);
   });
 
   test('public pages are never affected', async () => {
