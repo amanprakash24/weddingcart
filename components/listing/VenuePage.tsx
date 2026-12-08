@@ -7,6 +7,8 @@ import { ONLINE_RATING_LABEL, VERIFIED_REVIEWS_LABEL, type PublicReview } from '
 import VenueEnquiryCard from './VenueEnquiryCard';
 import VenueGallery from './VenueGallery';
 import CategoryPrices from './CategoryPrices';
+import VenueProperty from './VenueProperty';
+import type { PublicVenueProperty } from '@/lib/venue/property';
 import VenuePackageButton from './VenuePackageButton';
 import s from './venue.module.css';
 
@@ -36,7 +38,7 @@ function Arch({ src, alt, className, priority }: { src?: string; alt: string; cl
   );
 }
 
-export default function VenuePage({ view: v, vendor, verified }: { view: VenueView; vendor: Vendor; verified: VerifiedReviews | null }) {
+export default function VenuePage({ view: v, vendor, verified, property }: { view: VenueView; vendor: Vendor; verified: VerifiedReviews | null; property?: PublicVenueProperty | null }) {
   const whatsapp = shaadiWhatsAppLink(`Hi, I am interested in ${v.name} for my wedding. Please help me with the date and price.`);
   const [p1, p2, p3] = [v.photos[0], v.photos[1] ?? v.photos[0], v.photos[2] ?? v.photos[1] ?? v.photos[0]];
   const pkgById = new Map(vendor.packages.map((p) => [p.id, p]));
@@ -123,7 +125,8 @@ export default function VenuePage({ view: v, vendor, verified }: { view: VenueVi
         </section>
       )}
 
-      {v.spaces.length > 0 && (
+      {/* Structured halls, lawns and rooms when the venue has them (PR 5); otherwise the spaces read from its listing text, as before */}
+      {property ? <VenueProperty property={property} venueName={v.name} /> : v.spaces.length > 0 && (
         <section aria-labelledby="venue-spaces" className={`${s.section} ${s.white}`}>
           <div className={s.wrap} style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
             <div>

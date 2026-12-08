@@ -4,16 +4,20 @@
 // - Blocks are keyed by category id; a block for a category the registration did not choose is refused.
 // - Every chosen category needs its price (the form asks for each one). An application sent without any blocks at all (an
 //   older copy of the form still open in a browser) is accepted as before, with no per-category prices.
-// - Version 1 = pricing + packages. Later PRs add their own keys to a block and raise the version.
+// - Version 1 = pricing + packages (PR 4); version 2 adds the Venues block's property, spaces, rooms and same-day capacity (PR 5).
 
 import { checkPackages, checkPricing, type CategoryPackage, type PackageInput, type Pricing, type PricingInput } from './pricing';
+import { checkVenue, type Venue, type VenueInput } from '@/lib/venue/property';
 
-export const BLOCK_VERSION = 1;
+// 1 = pricing + packages (PR 4); 2 = the Venues block also carries property, spaces, rooms and same-day capacity (PR 5).
+export const BLOCK_VERSION = 2;
+export const VENUE_SLUG = 'venue';
 
 export interface CategoryBlock {
   version: number;
   pricing: Pricing;
   packages: CategoryPackage[];
+  venue?: Venue; // the Venues category only
 }
 
 export type CategoryBlocks = Record<string, CategoryBlock>;
@@ -21,6 +25,7 @@ export type CategoryBlocks = Record<string, CategoryBlock>;
 export interface BlockInput {
   pricing?: PricingInput | null;
   packages?: PackageInput[] | null;
+  venue?: VenueInput | null;
 }
 
 type Cat = { id: string; slug: string; name: string };
@@ -42,7 +47,14 @@ export function checkCategoryBlocks(
     if (!pricing.ok) return pricing;
     const packages = checkPackages(cat.slug, cat.name, block.packages ?? [], isOwnImage);
     if (!packages.ok) return packages;
-    out[cat.id] = { version: BLOCK_VERSION, pricing: pricing.value, packages: packages.value };
+    // The Venues block also needs the property, at least one space, and any rooms (PR 5).
+    let venue: Venue | undefined;
+    if (cat.slug === VENUE_SLUG) {
+      const v = checkVenue(block.venue, isOwnImage);
+      if (!v.ok) return v;
+      venue = v.value;
+    }
+    out[cat.id] = { version: BLOCK_VERSION, pricing: pricing.value, packages: packages.value, ...(venue && { venue }) };
   }
   return { ok: true, value: out };
 }
@@ -64,4 +76,10 @@ export function keepBlocks(blocks: unknown, categoryIds: readonly string[]): Cat
     if (b) out[id] = b;
   }
   return Object.keys(out).length ? out : null;
+}
+
+// Every space photo in the blocks: they are reviewed one by one with the registration's other photos (PR 2), and only approved
+// ones reach a hall.
+export function spacePhotos(blocks: CategoryBlocks | null): string[] {
+  return [...new Set(Object.values(blocks ?? {}).flatMap((b) => b.venue?.spaces.flatMap((s) => s.photos) ?? []))];
 }

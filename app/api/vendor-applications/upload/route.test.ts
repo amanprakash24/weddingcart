@@ -147,29 +147,29 @@ describe('POST /api/vendor-applications/upload — strict file validation', () =
 });
 
 describe('POST /api/vendor-applications/upload — rate limiting', () => {
-  test('allows 20 uploads per IP per window, then rejects with 429', async () => {
+  test('allows 60 uploads per IP per window, then rejects with 429', async () => {
     const { POST, upload_stream } = await loadRouteWith();
 
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 60; i++) {
       expect((await POST(uploadRequest(jpegFile()))).status).toBe(200);
     }
     const blocked = await POST(uploadRequest(jpegFile()));
     expect(blocked.status).toBe(429);
     expect((await blocked.json()).success).toBe(false);
-    expect(upload_stream).toHaveBeenCalledTimes(20);
+    expect(upload_stream).toHaveBeenCalledTimes(60);
   });
 
   test('one IP exhausting its budget does not block another IP', async () => {
     const { POST } = await loadRouteWith();
-    for (let i = 0; i < 20; i++) await POST(uploadRequest(jpegFile(), { ip: '1.2.3.4' }));
+    for (let i = 0; i < 60; i++) await POST(uploadRequest(jpegFile(), { ip: '1.2.3.4' }));
     expect((await POST(uploadRequest(jpegFile(), { ip: '1.2.3.4' }))).status).toBe(429);
     expect((await POST(uploadRequest(jpegFile(), { ip: '9.9.9.9' }))).status).toBe(200);
   });
 
   test('counts invalid requests too, so malformed spam cannot dodge the limiter', async () => {
     const { POST, store } = await loadRouteWith();
-    for (let i = 0; i < 20; i++) await POST(uploadRequest(null));
-    expect(store.rows.filter((r) => r.identifier === 'onboarding-upload:1.2.3.4')).toHaveLength(20);
+    for (let i = 0; i < 60; i++) await POST(uploadRequest(null));
+    expect(store.rows.filter((r) => r.identifier === 'onboarding-upload:1.2.3.4')).toHaveLength(60);
     expect((await POST(uploadRequest(jpegFile()))).status).toBe(429);
   });
 

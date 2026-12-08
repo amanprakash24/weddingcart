@@ -426,6 +426,20 @@ model Vendor {
   // categories (photographers, makeup artists, ...) have neither.
   guestCapacity    Int?
   venueType        String?
+  // The venue's property and what it says it can run on one day (vendor registration plan, PR 5). Operating information only:
+  // the calendar, holds, clash checks and proposals never read these. Shown as a description, never as availability.
+  propertyType       String? // HOTEL_BANQUET | BANQUET_ROOMS | BANQUET | LAWN | RESORT | OTHER (lib/venue/property.ts)
+  facilities         String[] @default([])
+  parkingCars        Int?
+  powerBackup        Boolean?
+  alcoholAllowed     Boolean?
+  outsideCaterers    Boolean?
+  outsideDecorators  Boolean?
+  sameDayWeddings    String? // '1' | '2' | '3' | '4+' | 'DEPENDS'
+  sameDayShifts      String[] @default([])
+  concurrentSpaces   String[] @default([]) // "Royal Hall + Garden Lawn": spaces that can run at the same time
+  combinableSpaces   String[] @default([])
+  venueRestrictions  String   @default("")
   // Structured locality within `city` (e.g. "Danapur", "Boring Road") — deliberately separate from the
   // free-text `address` field, which mixes street address and locality together and can't be reliably
   // matched on ("near Boring Road" vs. actually on it — a real false-positive this was built to avoid).
@@ -2818,6 +2832,7 @@ model Business {
   clients               BusinessClient[]
   offerings             BusinessOffering[]
   spaces                VenueSpace[]
+  roomTypes             VenueRoomType[]
   slots                 VenueSlot[]
   quotations            Quotation[]
   bookings              Booking[]
@@ -2936,11 +2951,59 @@ model VenueSpace {
   active     Boolean     @default(true) // false = kept (its slots still show) but not offered for new ones
   slots      VenueSlot[]
   functions  WeddingEvent[] // couple / staff functions placed in this space (22 Nov 2026)
+  // The public side of a hall or lawn (vendor registration plan, PR 5, 8 Dec 2026). All optional; Venue OS reads halls with fixed
+  // field lists and never these. The public page reads ONLY these (publicName, never `name`), and only when showPublicly.
+  publicName       String?
+  showPublicly     Boolean          @default(false)
+  spaceKind        String? // HALL | LAWN | ROOFTOP | POOLSIDE | OPEN_AREA | OTHER (lib/venue/property.ts)
+  indoor           Boolean?
+  seatedCapacity   Int?
+  floatingCapacity Int?
+  areaSqft         Int?
+  airConditioned   Boolean?
+  amenities        String[]         @default([])
+  suitsFunctions   String[]         @default([])
+  photos           String[]         @default([]) // approved photos only
+  priceType        PriceType?
+  priceUnit        VendorPriceUnit?
+  priceFrom        Int?
+  priceTo          Int?
   createdAt  DateTime    @default(now())
   updatedAt  DateTime    @updatedAt
 
   @@unique([businessId, name])
   @@map("venue_spaces")
+}
+
+// Who a room type is for (PR 5): hotel rooms anyone can book, rooms only for the wedding's guests, or both.
+enum RoomAudience {
+  ANYONE
+  WEDDING_GUESTS
+  BOTH
+}
+
+// A kind of guest room a venue has (PR 5): "Deluxe, 10 rooms, 2 guests, AC". On the business, like its halls. Shown publicly in
+// a rooms block worded for who the rooms are for. Not booked through the calendar.
+model VenueRoomType {
+  id                     String       @id @default(uuid())
+  businessId             String
+  business               Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name                   String
+  count                  Int
+  guestsPerRoom          Int?
+  airConditioned         Boolean?
+  pricePerNight          Int? // null = not given (complimentary rooms have none)
+  audience               RoomAudience @default(ANYONE)
+  complimentary          Boolean      @default(false)
+  complimentaryCount     Int?
+  complimentaryCondition String       @default("")
+  sortOrder              Int          @default(0)
+  active                 Boolean      @default(true)
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+
+  @@unique([businessId, name])
+  @@map("venue_room_types")
 }
 
 // One hall on one date for one shift. consultationId set = reserved by that enquiry: booked once its booking is confirmed,

@@ -7,6 +7,42 @@ import { canReviewMedia } from '@/lib/vendorApplication/media';
 import { statusFromWire } from '@/lib/vendorApplication/status';
 import { blockFor } from '@/lib/vendorCategories/blocks';
 import { packagePriceLine, priceLine } from '@/lib/vendorCategories/pricing';
+import { PROPERTY_TYPES, ROOM_AUDIENCE, SPACE_KINDS, capacityLine, roomLine, sameDayLine, type Venue } from '@/lib/venue/property';
+
+// The venue section as the registration gave it (PR 5): property, each space, each room type, same-day capacity.
+function VenueSummary({ venue }: { venue: Venue }) {
+  const p = venue.property;
+  const yes = (v: boolean | null, label: string) => (v === null ? null : `${label}: ${v ? 'yes' : 'no'}`);
+  return (
+    <div className="mt-1 rounded-lg border border-gray-100 bg-gray-50 p-2">
+      <p>
+        <span className="font-semibold text-gray-800">{PROPERTY_TYPES[p.propertyType]}</span>
+        {[p.facilities.join(', '), p.parkingCars !== null ? `parking ${p.parkingCars} cars` : null, yes(p.powerBackup, 'power backup'), yes(p.alcoholAllowed, 'alcohol'), yes(p.outsideCaterers, 'outside caterers'), yes(p.outsideDecorators, 'outside decorators')]
+          .filter(Boolean)
+          .map((x) => ` · ${x}`)}
+      </p>
+      <ul className="mt-1 list-disc pl-4">
+        {venue.spaces.map((s) => (
+          <li key={s.name}>
+            <span className="font-medium text-gray-800">{s.name}</span> ({SPACE_KINDS[s.kind]}{s.indoor === null ? '' : s.indoor ? ', indoor' : ', outdoor'}{s.airConditioned ? ', AC' : ''})
+            {capacityLine(s) ? ` · ${capacityLine(s)}` : ''}{s.areaSqft ? ` · ${s.areaSqft.toLocaleString('en-IN')} sq ft` : ''}
+            {s.pricing ? ` · ${priceLine(s.pricing)}` : ''}{s.photos.length ? ` · ${s.photos.length} photo${s.photos.length === 1 ? '' : 's'}` : ''}
+          </li>
+        ))}
+      </ul>
+      {venue.rooms.length > 0 && (
+        <ul className="mt-1 list-disc pl-4">
+          {venue.rooms.map((r) => <li key={r.name}><span className="font-medium text-gray-800">{r.name}</span> ({ROOM_AUDIENCE[r.audience]}): {roomLine(r)}</li>)}
+        </ul>
+      )}
+      {(() => {
+        const line = sameDayLine({ sameDayWeddings: venue.sameDay.weddings, sameDayShifts: venue.sameDay.shifts });
+        const extra = [venue.sameDay.concurrent.length ? `together: ${venue.sameDay.concurrent.join('; ')}` : '', venue.sameDay.restrictions].filter(Boolean).join(' · ');
+        return line || extra ? <p className="mt-1">{line}{extra ? ` ${extra}` : ''}</p> : null;
+      })()}
+    </div>
+  );
+}
 
 // A registration's main and "also offer" categories, which the team can correct before approving (vendor registration plan,
 // PR 3). Same limit as the form (lib/vendorCategories/limits.ts); the change is recorded in the application's history.
@@ -90,6 +126,7 @@ export default function ApplicationCategories({ id, status, categoryId, addition
                 {b.pricing.notIncluded.length > 0 && <> · not included: {b.pricing.notIncluded.join(', ')}</>}
                 {b.pricing.extraCharges.length > 0 && <> · extra: {b.pricing.extraCharges.join(', ')}</>}
                 {b.packages.length > 0 && <> · packages: {b.packages.map((p) => `${p.name} (${packagePriceLine(p)})`).join('; ')}</>}
+                {b.venue && <VenueSummary venue={b.venue} />}
               </li>
             );
           })}
