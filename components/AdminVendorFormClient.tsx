@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import ListingCategories from '@/components/admin/ListingCategories';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -254,6 +255,8 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
                   {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </div>
+              {/* The categories this listing is also found under (PR 3): saved on their own */}
+              {vendorId && <ListingCategories vendorId={vendorId} categories={categories} />}
               <div>
                 <label className={labelCls}>City <span className="text-rose-500">*</span></label>
                 <select value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className={inputCls}>

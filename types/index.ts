@@ -58,6 +58,8 @@ export interface Vendor {
   address?: string;
   mapEmbedUrl?: string;
   faqs?: { q: string; a: string }[];
+  // Every category the listing is found under, primary first (vendor registration plan, PR 3).
+  categories?: { slug: string; name: string; isPrimary: boolean }[];
 }
 
 export interface Category {

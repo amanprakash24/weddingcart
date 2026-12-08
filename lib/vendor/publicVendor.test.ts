@@ -36,13 +36,17 @@ const row = {
   updatedAt: new Date('2026-01-02'),
   packages: [{ id: 'p1', legacyMongoId: 'm', vendorId: 'uuid-1', name: 'Gold', description: 'd', price: 900, features: [], isPopular: true, isPerPlate: true, image: '' }],
   faqs: [{ id: 'f1', legacyMongoId: 'm', vendorId: 'uuid-1', question: 'Parking?', answer: 'Yes' }],
+  categories: [
+    { isPrimary: true, position: 0, category: { slug: 'venue', name: 'Venues' } },
+    { isPrimary: false, position: 1, category: { slug: 'accommodation', name: 'Accommodation' } },
+  ],
 };
 
 describe('toPublicVendor — an allow-list', () => {
   test('keeps the public fields of a database row and nothing else', () => {
     const out = toPublicVendor(row) as Record<string, unknown>;
     expect(Object.keys(out).sort()).toEqual(
-      ['id', 'slug', 'name', 'categoryId', 'city', 'address', 'mapEmbedUrl', 'priceMin', 'priceMax', 'priceUnit', 'rating', 'reviewCount', 'image', 'images', 'virtualTourVideo', 'description', 'features', 'isFeatured', 'guestCapacity', 'venueType', 'area', 'packages', 'faqs'].sort()
+      ['id', 'slug', 'name', 'categoryId', 'city', 'address', 'mapEmbedUrl', 'priceMin', 'priceMax', 'priceUnit', 'rating', 'reviewCount', 'image', 'images', 'virtualTourVideo', 'description', 'features', 'isFeatured', 'guestCapacity', 'venueType', 'area', 'packages', 'faqs', 'categories'].sort()
     );
     for (const hidden of ['ownerName', 'ownerPhone', 'ownerEmail', 'legacyMongoId', 'defaultTerms', 'sortOrder', 'status', 'createdAt', 'updatedAt']) expect(out).not.toHaveProperty(hidden);
   });
@@ -64,6 +68,20 @@ describe('toPublicVendor — an allow-list', () => {
     const asObject = toPublicVendor({ ...row, category: { id: 'cat-1', slug: 'venue', name: 'Venues', commissionNote: 'x' } }) as { category: unknown };
     expect(asObject.category).toEqual({ id: 'cat-1', slug: 'venue', name: 'Venues' });
     expect((toPublicVendor({ ...row, category: 'venue' }) as { category: unknown }).category).toBe('venue');
+  });
+
+  test('categories (PR 3): only slug, name and which is the main one — never who added one past the limit, or why', () => {
+    const out = toPublicVendor({
+      ...row,
+      categories: [...row.categories, { isPrimary: false, position: 2, addedReason: 'Resort', addedByName: 'Team member', addedById: 'u1', category: { slug: 'catering', name: 'Catering', id: 'c3' } }],
+    }) as { categories: Record<string, unknown>[] };
+    expect(out.categories).toEqual([
+      { slug: 'venue', name: 'Venues', isPrimary: true },
+      { slug: 'accommodation', name: 'Accommodation', isPrimary: false },
+      { slug: 'catering', name: 'Catering', isPrimary: false },
+    ]);
+    expect(JSON.stringify(out)).not.toContain('Resort');
+    expect(JSON.stringify(out)).not.toContain('Team member');
   });
 
   test('does not change the original object', () => {

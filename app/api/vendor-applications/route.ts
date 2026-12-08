@@ -53,6 +53,8 @@ const schema = z.object({
     .refine((value) => /^[6-9]\d{9}$/.test(value), { message: INDIAN_MOBILE_ERROR }),
   ownerEmail: z.string().trim().email().optional().or(z.literal('')),
   category: z.string().trim().min(1),
+  // "Also offer" (PR 3): more category ids besides the main one; how many is checked by lib/vendorCategories/limits.ts.
+  additionalCategoryIds: z.array(z.string().trim().min(1)).max(20).optional(),
   city: z.string().trim().min(1),
   priceMin: z.coerce.number().int().min(0).optional(),
   priceMax: z.coerce.number().int().min(0).optional(),
@@ -141,6 +143,7 @@ async function handlePOST(req: NextRequest) {
       ownerPhone: parsed.ownerPhone,
       ownerEmail: parsed.ownerEmail ?? '',
       category: parsed.category,
+      additionalCategoryIds: parsed.additionalCategoryIds,
       city: parsed.city,
       priceMin: parsed.priceMin,
       priceMax: parsed.priceMax,

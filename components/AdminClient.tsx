@@ -7,6 +7,7 @@ import VendorLoginCode from '@/components/admin/VendorLoginCode';
 import ProfileMediaReview from '@/components/admin/ProfileMediaReview';
 import ApplicationActions from '@/components/admin/ApplicationActions';
 import ApplicationMedia from '@/components/admin/ApplicationMedia';
+import ApplicationCategories from '@/components/admin/ApplicationCategories';
 import { STATUS_LABEL, statusFromWire } from '@/lib/vendorApplication/status';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { SS_PLANNING } from '@/lib/planning/ssPlanning';
@@ -2747,6 +2748,7 @@ Create a separate standalone invoice anyway?`)) return;
                       </div>
 
                       {/* What the vendor uploaded, each photo and the video approved or rejected on its own (PR 2) */}
+                      <ApplicationCategories id={a._id} status={a.status} categoryId={a.categoryId} additionalCategoryIds={a.additionalCategoryIds ?? []} onChanged={fetchAll} />
                       <ApplicationMedia id={a._id} status={a.status} media={a.media ?? []} onChanged={fetchAll} />
 
                       {a.status === 'approved' && a.vendorId && (
@@ -2759,7 +2761,7 @@ Create a separate standalone invoice anyway?`)) return;
                     id={a._id}
                     status={a.status}
                     isFounder={role === 'super_admin'}
-                    historyVersion={(a.media ?? []).map((m: { status: string; isCover: boolean }) => m.status + (m.isCover ? '*' : '')).join()}
+                    historyVersion={(a.media ?? []).map((m: { status: string; isCover: boolean }) => m.status + (m.isCover ? '*' : '')).join() + '|' + a.categoryId + (a.additionalCategoryIds ?? []).join()}
                     onChanged={async (body) => {
                       if (body.loginCode) setFreshCodes((cur) => ({ ...cur, [a._id]: body.loginCode! }));
                       if (body.existingLogin) setExistingLogins((cur) => new Set(cur).add(a._id));

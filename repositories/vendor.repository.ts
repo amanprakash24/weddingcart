@@ -7,7 +7,13 @@ type Tx = Prisma.TransactionClient;
 // Includes packages/faqs by default — every current Mongo vendor read
 // (list + detail) embeds these subdocuments, so callers get the same shape
 // without having to remember to ask for the relation.
-const withRelations = { packages: true, faqs: true } satisfies Prisma.VendorInclude;
+// categories (PR 3): every category the listing is found under, primary first — only what a page shows (never the admin's
+// reason for going past the limit).
+const withRelations = {
+  packages: true,
+  faqs: true,
+  categories: { select: { isPrimary: true, position: true, category: { select: { slug: true, name: true } } }, orderBy: [{ isPrimary: 'desc' }, { position: 'asc' }] },
+} satisfies Prisma.VendorInclude;
 
 export type VendorWithRelations = Prisma.VendorGetPayload<{ include: typeof withRelations }>;
 
