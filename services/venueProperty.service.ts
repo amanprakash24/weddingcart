@@ -1,4 +1,5 @@
 import type { Prisma } from '@/generated/prisma/client';
+import { recordVersion } from '@/services/profileVersionRecord';
 import type { Venue } from '@/lib/venue/property';
 import { prisma } from '@/lib/prisma';
 import { NotFoundError, ValidationError } from '@/lib/errors';
@@ -125,7 +126,7 @@ export const venuePropertyService = {
   // The team confirms the venue section. One transaction: the listing's one business (found or made), its halls matched by name and
   // never duplicated, rooms matched by name. Space photos are chosen from the listing's own photos only (already published). A hall
   // left off the list stops showing publicly (it stays in Venue OS as it is); a room type left off is taken out of use.
-  async save(vendorId: string, input: VenueInput) {
+  async save(vendorId: string, input: VenueInput, actorId: string | null = null) {
     return prisma.$transaction(async (tx) => {
       const [v] = await tx.$queryRaw<{ id: string; name: string; image: string; images: string[] }[]>`SELECT "id", "name", "image", "images" FROM "vendors" WHERE "id" = ${vendorId} FOR UPDATE`;
       if (!v) throw new NotFoundError('Vendor', vendorId);
@@ -144,6 +145,7 @@ export const venuePropertyService = {
       const rooms = await tx.venueRoomType.findMany({ where: { businessId: business.id }, select: { id: true, name: true } });
       const off = rooms.filter((r) => !roomNames.has(r.name.trim().toLowerCase())).map((r) => r.id);
       if (off.length) await tx.venueRoomType.updateMany({ where: { id: { in: off } }, data: { active: false } });
+      await recordVersion(tx, vendorId, { reason: 'Property, halls and rooms edited by the team', actorId });
       return { businessId: business.id, created: business.created };
     });
   },

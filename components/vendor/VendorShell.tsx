@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
-import { ArrowLeftRight, LogOut, MoreHorizontal, Store, X } from 'lucide-react';
+import { ArrowLeftRight, LogOut, MoreHorizontal, Store, X, Globe } from 'lucide-react';
 import { canSeeScreen, screenOf, type WorkspaceView } from '@/lib/auth/workspaceView';
 import { PHONE_BAR, PHONE_MORE, PRIMARY, TO_CHECK_CHANGED } from './vendorNav';
 import VivahOsLogo, { VivahOsMark } from '@/components/vivah-os/VivahOsLogo';
@@ -194,6 +194,9 @@ export default function VendorShell({ children }: { children: ReactNode }) {
           <p className="px-2 pb-1 text-[11px] text-[#94A3B8]">{productName}</p>
           <Link href="/vendor/profile" className="flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm text-[#CBD5E1] hover:bg-white/[0.06] hover:text-white">
             <Store className="h-4 w-4" aria-hidden /> Business profile
+          </Link>
+          <Link href="/vendor/listing" className="flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm text-[#CBD5E1] hover:bg-white/[0.06] hover:text-white">
+            <Globe className="h-4 w-4" aria-hidden /> Public listing
           </Link>
           {ws?.several && (
             <a href="/workspace" className="flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm text-[#CBD5E1] hover:bg-white/[0.06] hover:text-white">

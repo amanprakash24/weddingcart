@@ -2694,6 +2694,7 @@ Create a separate standalone invoice anyway?`)) return;
                           : a.status === 'archived' ? 'bg-gray-100 text-gray-600'
                           : 'bg-red-100 text-red-600'
                         }`}>{STATUS_LABEL[statusFromWire(a.status) ?? 'NEW']}</span>
+                        {a.kind === 'UPDATE' && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700">Update to an existing listing</span>}
                         {a.status === 'approved' && a.vendorId && (
                           <Link
                             href={`/vendors/${a.vendorId}`}

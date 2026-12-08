@@ -20,6 +20,7 @@ import { cloudName } from '@/lib/onboardingVideo';
 import { writeCategoryPricing } from '@/services/vendorCategory.service';
 import { findOrCreateListingBusiness } from '@/services/listingBusiness';
 import { applyVenueSection } from '@/services/venueProperty.service';
+import { applyUpdate, recordVersion } from '@/services/vendorProfileVersion.service';
 import type { Venue } from '@/lib/venue/property';
 import { readyToApprove, reviewSections, suggestedMessage } from '@/lib/vendorApplication/review';
 import { readResumeToken, resumeExpiry, resumePath, resumeToken } from '@/lib/vendorApplication/resumeToken';
@@ -247,7 +248,7 @@ export const vendorApplicationService = {
   // number already had a sign-in of its own (its code is never replaced).
   async updateStatus(
     id: string,
-    input: StatusChangeInput,
+    input: StatusChangeInput & { acceptNewer?: boolean },
     actorId: string | null,
   ): Promise<(VendorApplicationWithCategory & { issuedLoginCode?: string; existingLogin?: boolean; resumePath?: string }) | null> {
     const existing = await vendorApplicationRepository.findById(id);
@@ -269,6 +270,16 @@ export const vendorApplicationService = {
           console.error('vendor resume link could not be signed:', err);
           return updated;
         }
+      }
+      // A vendor's update to their live listing (PR 8): applied and recorded as the next version, in this same transaction. If
+      // another update was approved since this one was made, the team must have seen it against the current version first.
+      if (check.to === 'APPROVED' && existing.kind === 'UPDATE') {
+        const [row] = await tx.$queryRaw<{ profileVersion: number | null }[]>`SELECT "profileVersion" FROM "vendors" WHERE "id" = ${existing.listingId} FOR UPDATE`;
+        if (row && row.profileVersion !== existing.baseVersion && !input.acceptNewer) {
+          throw new ConflictError('The listing changed since this update was sent. Review it against the current version, then approve again.');
+        }
+        await applyUpdate(tx, existing, actorId);
+        return (await vendorApplicationRepository.findById(id, tx))!;
       }
       if (check.to !== 'APPROVED' || existing.vendorId) {
         return (await vendorApplicationRepository.findById(id, tx))!;
@@ -306,6 +317,8 @@ export const vendorApplicationService = {
         await applyVenueSection(tx, { vendorId: vendor.id, businessId: business.id, venue: venueBlock, approvedPhotos });
       }
       const updated = await vendorApplicationRepository.update(id, { vendor: { connect: { id: vendor.id } } }, tx);
+      // Version 1 of the new listing's public profile (PR 8).
+      await recordVersion(tx, vendor.id, { reason: 'Registration approved', actorId, sourceApplicationId: id });
       return issuedLoginCode ? { ...updated, issuedLoginCode } : { ...updated, existingLogin: true };
     });
   },

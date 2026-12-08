@@ -459,6 +459,10 @@ model Vendor {
   // database trigger) plus additional ones. Category pages and search read these.
   categories    VendorCategory[]
   application   VendorApplication?
+  // PR 8: the approved public profile versions (append-only) and the current one; vendors' proposed updates.
+  profileVersion  Int?
+  profileVersions VendorProfileVersion[]
+  updateRequests  VendorApplication[] @relation("ListingUpdates")
   vendorProfile VendorProfile? // Phase B — replaces the old direct User.vendorId link
   bookingItems  BookingItem[]
   enquiries     Enquiry[]
@@ -583,6 +587,13 @@ model VendorApplication {
   status          ApplicationStatus  @default(NEW)
   vendorId        String?            @unique
   vendor          Vendor?            @relation(fields: [vendorId], references: [id])
+  // PR 8: NEW = a registration; UPDATE = a vendor's proposed change to their live listing (listingId), based on version baseVersion,
+  // holding only the proposed changes (`proposed`, lib/vendorProfile/update.ts). It changes nothing until approved.
+  kind            String             @default("NEW")
+  listingId       String?
+  listing         Vendor?            @relation("ListingUpdates", fields: [listingId], references: [id], onDelete: SetNull)
+  baseVersion     Int?
+  proposed        Json?
   events          VendorApplicationEvent[]
   media           VendorApplicationMedia[]
   createdAt       DateTime           @default(now())
@@ -596,6 +607,24 @@ model VendorApplication {
 // changes, and refuses to remove or demote it while the listing exists. The others are "also offers". Up to 4 in total including
 // the primary; an admin may go past that with a recorded reason (addedReason / addedBy*). Later PRs add this category's own
 // pricing and answers to the row.
+// Every approved public state of a listing (vendor registration plan, PR 8). Append-only (a trigger refuses changes). `snapshot` is
+// built by the database function vendor_profile_snapshot() — the one definition of the public profile.
+model VendorProfileVersion {
+  id                  String   @id @default(uuid())
+  vendorId            String
+  vendor              Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  version             Int
+  snapshot            Json
+  reason              String
+  sourceApplicationId String?
+  approvedById        String?
+  approvedByName      String?
+  createdAt           DateTime @default(now())
+
+  @@unique([vendorId, version])
+  @@map("vendor_profile_versions")
+}
+
 model VendorCategory {
   id          String   @id @default(uuid())
   vendorId    String

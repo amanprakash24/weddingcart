@@ -1,4 +1,5 @@
 import { vendorRepository } from '@/repositories/vendor.repository';
+import { recordVersion } from '@/services/profileVersionRecord';
 import { listingPriceCopy } from '@/lib/vendorCategories/pricing';
 import { categoryRepository } from '@/repositories/category.repository';
 import { prisma } from '@/lib/prisma';
@@ -229,6 +230,8 @@ export const vendorService = {
         }
       }
 
+      // Every public state is a version (PR 8); an edit that changes nothing public adds none.
+      await recordVersion(tx, id, { reason: 'Edited by the team (Vendors form)' });
       return vendor;
     });
   },

@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { recordVersion } from '@/services/profileVersionRecord';
 import { NotFoundError, ValidationError } from '@/lib/errors';
 import { checkCategorySelection } from '@/lib/vendorCategories/limits';
 import { checkPackages, checkPricing, listingPriceCopy, type CategoryPackage, type PackageInput, type Pricing, type PricingInput } from '@/lib/vendorCategories/pricing';
@@ -69,7 +70,7 @@ export const vendorCategoryService = {
   },
 
   // The team sets one category's price and packages (vendor edits after approval are reviewed: plan PR 8).
-  async savePricing(vendorId: string, vendorCategoryId: string, input: { pricing: PricingInput; packages?: (PackageInput & { id?: string | null })[]; answers?: unknown }) {
+  async savePricing(vendorId: string, vendorCategoryId: string, input: { pricing: PricingInput; packages?: (PackageInput & { id?: string | null })[]; answers?: unknown }, actorId?: string | null) {
     return prisma.$transaction(async (tx) => {
       const [locked] = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "vendors" WHERE "id" = ${vendorId} FOR UPDATE`;
       if (!locked) throw new NotFoundError('Vendor', vendorId);
@@ -83,6 +84,7 @@ export const vendorCategoryService = {
       if (answers && !answers.ok) throw new ValidationError(answers.error);
       const ids = (input.packages ?? []).filter((p) => p && (p.name ?? '').trim()).map((p) => p.id ?? null);
       await writeCategoryPricing(tx, row, pricing.value, pkgs.value.map((p, i) => ({ ...p, id: ids[i] })), answers?.ok ? answers.value : undefined);
+      await recordVersion(tx, vendorId, { reason: `Prices edited by the team (${row.category.name})`, actorId: actorId ?? null });
       return tx.vendorCategory.findMany({ where: { vendorId }, orderBy: [{ isPrimary: 'desc' }, { position: 'asc' }, { createdAt: 'asc' }], select: PRICING_SELECT });
     });
   },
@@ -115,6 +117,7 @@ export const vendorCategoryService = {
       for (const [i, categoryId] of check.additional.entries()) {
         await tx.vendorCategory.updateMany({ where: { vendorId, categoryId, isPrimary: false }, data: { position: i + 1 } });
       }
+      await recordVersion(tx, vendorId, { reason: 'Categories edited by the team', actorId });
       return tx.vendorCategory.findMany({
         where: { vendorId },
         orderBy: [{ isPrimary: 'desc' }, { position: 'asc' }],
