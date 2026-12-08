@@ -48,6 +48,7 @@ export interface PropertyInput {
   outsideDecorators?: boolean | null;
 }
 export interface SpaceInput {
+  id?: string | null; // an existing hall being edited (the team's tool, a vendor's update): matched only within the same business
   name?: string | null;
   kind?: string | null;
   indoor?: boolean | null;
@@ -95,6 +96,7 @@ export interface Property {
   outsideDecorators: boolean | null;
 }
 export interface Space {
+  id?: string; // see SpaceInput.id
   name: string;
   kind: SpaceKind;
   indoor: boolean | null;
@@ -189,6 +191,7 @@ export function checkVenue(input: VenueInput | null | undefined, isOwnImage: (ur
       pricing = r.value;
     }
     spaces.push({
+      ...(typeof s.id === 'string' && s.id.length > 0 && s.id.length <= 64 ? { id: s.id } : {}),
       name, kind: s.kind as SpaceKind, indoor: bool(s.indoor), seatedCapacity: seated, floatingCapacity: floating, areaSqft: area,
       airConditioned: bool(s.airConditioned), amenities: lines(s.amenities), suitsFunctions: lines(s.suitsFunctions), photos, pricing,
     });
