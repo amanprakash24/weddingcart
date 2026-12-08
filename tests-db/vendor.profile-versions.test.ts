@@ -183,4 +183,66 @@ dbDescribe('approved profile versions (real database)', () => {
     const viewer = { ...scope, role: 'EMPLOYEE', permissions: [] } as typeof scope;
     expect((await outcome(runInScope(viewer, () => listing.submit({ profile: { description: 'DBTEST by employee' } }, ownerId))))?.message).toContain('owner or a manager');
   });
+
+  test('taking things off the page is immediate (approved plan): each makes a version; hidden packages survive a reviewed price change; bookings are untouched', async () => {
+    const { vendorRepository } = await import('@/repositories/vendor.repository');
+    const { venueSpaceService } = await import('@/services/venueSpace.service');
+    const row = await rowOf();
+    await sys(() => app.prisma.vendorCategory.update({ where: { id: row }, data: { priceType: 'STARTING_FROM', priceUnit: 'PER_PLATE', priceFrom: 900, priceTo: null } }));
+    const [gold, silver] = await sys(() => Promise.all([
+      app.prisma.vendorPackage.create({ data: { vendorId, vendorCategoryId: row, name: 'DBTEST Gold', description: 'x', price: 1500, unit: 'PER_PLATE', isPerPlate: true } }),
+      app.prisma.vendorPackage.create({ data: { vendorId, vendorCategoryId: row, name: 'DBTEST Silver', description: 'x', price: 1100, unit: 'PER_PLATE', isPerPlate: true } }),
+    ]));
+    await sys(() => app.prisma.vendor.update({ where: { id: vendorId }, data: { images: ['https://example.test/a.jpg', 'https://example.test/b.jpg'] } }));
+    await sys(() => app.prisma.venueSpace.update({ where: { id: hall }, data: { photos: ['https://example.test/h1.jpg', 'https://example.test/h2.jpg'] } }));
+    const room = await sys(() => app.prisma.venueRoomType.create({ data: { businessId: scope.businessId, name: 'DBTEST Deluxe', count: 8, sortOrder: 0 } }));
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + 70 * 86_400_000));
+    const enquiry = (await inV(async () => (await import('@/services/venueEnquiry.service')).venueEnquiryService.create({ name: 'DBTEST Now Couple', phone: '9811100098', weddingDate: day, guestCount: '100', channel: 'PHONE' }, ownerId))) as { id: string };
+    await inV(() => venueSpaceService.reserve(enquiry.id, { spaceId: hall, date: day, shift: 'DAY' }, ownerId));
+    const slotsBefore = await sys(() => app.prisma.venueSlot.findMany({ where: { spaceId: hall }, orderBy: { id: 'asc' } }));
+    const v0 = (await live()).profileVersion!;
+    const pub = () => vendorRepository.findBySlug(`dbtest-versions-${fx.runId}`);
+
+    // Hide a package: off the public read at once, kept in the database, a new version.
+    expect((await inV(() => listing.now({ kind: 'hidePackage', packageId: gold.id }, ownerId))).version).toBe(v0 + 1);
+    expect((await pub())!.packages.map((p) => p.name)).toEqual(['DBTEST Silver']);
+    // A reviewed price change for the category (sent without the hidden package) keeps the hidden one.
+    const id = await request({ categories: { [row]: { pricing: { priceType: 'STARTING_FROM', priceUnit: 'PER_PLATE', priceFrom: 950 }, packages: [{ id: silver.id, name: 'DBTEST Silver', description: 'x', price: 1100, unit: 'PER_PLATE' }] } } });
+    await applications.updateStatus(id, { to: 'APPROVED' }, staffId);
+    expect(await sys(() => app.prisma.vendorPackage.findUnique({ where: { id: gold.id }, select: { hidden: true } }))).toEqual({ hidden: true });
+    // Show it again.
+    await inV(() => listing.now({ kind: 'showPackage', packageId: gold.id }, ownerId));
+    expect((await pub())!.packages.map((p) => p.name).sort()).toEqual(['DBTEST Gold', 'DBTEST Silver']);
+
+    // Cover and photo removal (only the listing's own photos; never the last one).
+    await inV(() => listing.now({ kind: 'setCover', url: 'https://example.test/b.jpg' }, ownerId));
+    expect((await pub())!.image).toBe('https://example.test/b.jpg');
+    await inV(() => listing.now({ kind: 'removePhoto', url: 'https://example.test/a.jpg' }, ownerId));
+    expect((await pub())!.images).toEqual(['https://example.test/b.jpg']);
+    expect((await outcome(inV(() => listing.now({ kind: 'removePhoto', url: 'https://example.test/b.jpg' }, ownerId))))?.message).toContain('at least one photo');
+    expect((await outcome(inV(() => listing.now({ kind: 'setCover', url: 'https://elsewhere.example/x.jpg' }, ownerId))))?.message).toContain('not on your listing');
+
+    // Hall photo, hall off the page (kept with its booking), room type out of use.
+    await inV(() => listing.now({ kind: 'removeHallPhoto', spaceId: hall, url: 'https://example.test/h1.jpg' }, ownerId));
+    await inV(() => listing.now({ kind: 'hideHall', spaceId: hall }, ownerId));
+    await inV(() => listing.now({ kind: 'removeRoom', roomId: room.id }, ownerId));
+    const h = await sys(() => app.prisma.venueSpace.findUniqueOrThrow({ where: { id: hall } }));
+    expect([h.photos, h.showPublicly, h.active]).toEqual([['https://example.test/h2.jpg'], false, true]);
+    expect((await sys(() => app.prisma.venueRoomType.findUniqueOrThrow({ where: { id: room.id } }))).active).toBe(false);
+    expect(await sys(() => app.prisma.venueSlot.findMany({ where: { spaceId: hall }, orderBy: { id: 'asc' } }))).toEqual(slotsBefore);
+
+    // "Contact for a quotation": no number left on the category, its packages or the listing's card price.
+    await inV(() => listing.now({ kind: 'quoteOnly', categoryId: row }, ownerId));
+    const after = (await pub())!;
+    expect([after.priceMin, after.priceMax, after.packages.length]).toEqual([0, 0, 0]);
+    expect(after.categories.find((c) => c.isPrimary)!.priceType).toBe('ON_QUOTE');
+
+    // Every change is its own version, recorded with a reason.
+    const rows = await sys(() => app.prisma.vendorProfileVersion.findMany({ where: { vendorId, version: { gt: v0 } }, orderBy: { version: 'asc' }, select: { reason: true } }));
+    expect(rows.length).toBe(9);
+    // Someone else's package, hall or room is never found; an employee cannot do it.
+    expect((await outcome(inV(() => listing.now({ kind: 'hidePackage', packageId: 'not-mine' }, ownerId))))?.message).toBeTruthy();
+    const viewer = { ...scope, role: 'EMPLOYEE', permissions: [] } as typeof scope;
+    expect((await outcome(runInScope(viewer, () => listing.now({ kind: 'hidePackage', packageId: gold.id }, ownerId))))?.message).toContain('owner or a manager');
+  });
 });

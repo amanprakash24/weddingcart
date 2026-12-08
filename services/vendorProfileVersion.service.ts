@@ -33,7 +33,7 @@ async function currentOf(db: Tx | typeof prisma, vendorId: string): Promise<Curr
       name: true, description: true, address: true, city: true,
       propertyType: true, facilities: true, parkingCars: true, powerBackup: true, alcoholAllowed: true, outsideCaterers: true, outsideDecorators: true,
       sameDayWeddings: true, sameDayShifts: true, concurrentSpaces: true, combinableSpaces: true, venueRestrictions: true,
-      categories: { orderBy: [{ isPrimary: 'desc' }, { position: 'asc' }], select: { id: true, priceType: true, priceUnit: true, priceFrom: true, priceTo: true, answers: true, category: { select: { slug: true, name: true } }, packages: { select: { id: true, name: true, price: true } } } },
+      categories: { orderBy: [{ isPrimary: 'desc' }, { position: 'asc' }], select: { id: true, priceType: true, priceUnit: true, priceFrom: true, priceTo: true, answers: true, category: { select: { slug: true, name: true } }, packages: { where: { hidden: false }, select: { id: true, name: true, price: true } } } },
       business: { select: { id: true, spaces: { select: { id: true, publicName: true, seatedCapacity: true, floatingCapacity: true, showPublicly: true } }, roomTypes: { select: { name: true, count: true, active: true } } } },
     },
   });
@@ -147,7 +147,7 @@ export const vendorProfileVersionService = {
       if (gone.length) await tx.vendorPackage.deleteMany({ where: { id: { in: gone } } });
       for (const p of snap.packages) {
         const vendorCategoryId = rows.find((x) => x.categoryId === p.categoryId)?.id ?? null;
-        const data = { name: p.name, description: p.description, price: p.price, unit: p.unit as never, isPerPlate: p.isPerPlate, features: p.features, notIncluded: p.notIncluded, extraCharges: p.extraCharges, conditions: p.conditions, image: p.image, isPopular: p.isPopular, vendorCategoryId };
+        const data = { name: p.name, description: p.description, price: p.price, unit: p.unit as never, isPerPlate: p.isPerPlate, features: p.features, notIncluded: p.notIncluded, extraCharges: p.extraCharges, conditions: p.conditions, image: p.image, isPopular: p.isPopular, hidden: p.hidden ?? false, vendorCategoryId };
         if (existing.some((e) => e.id === p.id)) await tx.vendorPackage.update({ where: { id: p.id }, data });
         else await tx.vendorPackage.create({ data: { ...data, vendorId } });
       }
@@ -173,10 +173,18 @@ export const vendorProfileVersionService = {
   },
 };
 
+export type NowAction =
+  | { kind: 'hidePackage' | 'showPackage'; packageId: string }
+  | { kind: 'quoteOnly'; categoryId: string }
+  | { kind: 'removePhoto' | 'setCover'; url: string }
+  | { kind: 'removeHallPhoto'; spaceId: string; url: string }
+  | { kind: 'hideHall'; spaceId: string }
+  | { kind: 'removeRoom'; roomId: string };
+
 type Snapshot = {
   vendor: Record<string, never> & { name: string; city: string; address: string; area: string | null; description: string; features: string[]; image: string; images: string[]; virtualTourVideo: string; priceMin: number; priceMax: number; priceUnit: string | null; guestCapacity: number | null; venueType: string | null };
   categories: { categoryId: string; priceType: string | null; priceUnit: string | null; priceFrom: number | null; priceTo: number | null; included: string[]; notIncluded: string[]; extraCharges: string[]; customQuotes: boolean; answers: Prisma.InputJsonValue | null }[];
-  packages: { id: string; categoryId: string | null; name: string; description: string; price: number; unit: string | null; isPerPlate: boolean; features: string[]; notIncluded: string[]; extraCharges: string[]; conditions: string; image: string; isPopular: boolean }[];
+  packages: { id: string; categoryId: string | null; name: string; description: string; price: number; unit: string | null; isPerPlate: boolean; features: string[]; notIncluded: string[]; extraCharges: string[]; conditions: string; image: string; isPopular: boolean; hidden?: boolean }[];
   spaces: { id: string; [k: string]: unknown }[];
   rooms: { name: string; [k: string]: unknown }[];
 };
@@ -200,7 +208,7 @@ export const vendorListingService = {
           select: {
             id: true, isPrimary: true, priceType: true, priceUnit: true, priceFrom: true, priceTo: true, included: true, notIncluded: true, extraCharges: true, customQuotes: true, answers: true,
             category: { select: { slug: true, name: true } },
-            packages: { orderBy: [{ price: 'asc' }, { id: 'asc' }], select: { id: true, name: true, description: true, price: true, unit: true, features: true, notIncluded: true, extraCharges: true, conditions: true, isPerPlate: true } },
+            packages: { orderBy: [{ price: 'asc' }, { id: 'asc' }], select: { id: true, name: true, description: true, price: true, unit: true, features: true, notIncluded: true, extraCharges: true, conditions: true, isPerPlate: true, hidden: true } },
           },
         },
       },
@@ -219,12 +227,110 @@ export const vendorListingService = {
     const { venuePropertyService } = await import('@/services/venueProperty.service');
     const isVenue = v.categories.some((c) => c.category.slug === VENUE_SLUG);
     const venue = isVenue ? await venuePropertyService.draft(vendorId) : null;
+    // What the immediate controls act on: halls on the page (with their photos) and room types in use.
+    const own = await prisma.business.findUnique({
+      where: { vendorId },
+      select: {
+        spaces: { where: { showPublicly: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], select: { id: true, name: true, publicName: true, photos: true } },
+        roomTypes: { where: { active: true }, orderBy: { sortOrder: 'asc' }, select: { id: true, name: true, count: true } },
+      },
+    });
     return {
+      onPage: { halls: own?.spaces.map((h) => ({ id: h.id, name: h.publicName ?? h.name, photos: h.photos })) ?? [], rooms: own?.roomTypes ?? [] },
       listing: { ...v, path: `/${v.category.slug === VENUE_SLUG ? 'venues' : 'vendors'}/${v.slug}`, venue: venue ? { venue: venue.venue, photoChoices: venue.photoChoices } : null },
       canEdit: can(effectiveScope(), 'settings'),
       pending,
       recent: recent.map((r) => ({ id: r.id, status: r.status, at: r.updatedAt, reason: r.events[0]?.reason ?? null })),
     };
+  },
+
+  // Taking something OFF the public page is immediate (the approved plan): hide or show a package, show "Contact for a quotation"
+  // instead of a category's prices, remove a photo (listing or hall), choose the cover from the listing's photos, take a hall off
+  // the page, remove a room type. Nothing here can add or change what couples read beyond showing approved content again, so no
+  // review is needed; each still makes a new version, so the team sees what changed and a pending update made before it is
+  // flagged as made against an older version. Owner or manager only; always this business's own listing.
+  async now(action: NowAction, actorId: string | null) {
+    if (!can(effectiveScope(), 'settings')) throw new ForbiddenError('Only the owner or a manager can change the public listing.');
+    const business = await prisma.business.findUnique({ where: { id: ownBusinessId() }, select: { id: true, vendorId: true } });
+    if (!business?.vendorId) throw new NotFoundError('Listing', 'current');
+    const vendorId = business.vendorId;
+    const businessIdNow = business.id;
+    const version = await prisma.$transaction(async (tx) => {
+      const [locked] = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "vendors" WHERE "id" = ${vendorId} FOR UPDATE`;
+      if (!locked) throw new NotFoundError('Listing', vendorId);
+      const pkg = async (id: unknown) => {
+        const p = typeof id === 'string' ? await tx.vendorPackage.findFirst({ where: { id, vendorId }, select: { id: true, name: true } }) : null;
+        if (!p) throw new NotFoundError('Package', String(id));
+        return p;
+      };
+      const hall = async (id: unknown) => {
+        const h = typeof id === 'string' ? await tx.venueSpace.findFirst({ where: { id, businessId: businessIdNow }, select: { id: true, name: true, publicName: true, photos: true } }) : null;
+        if (!h) throw new NotFoundError('Hall', String(id));
+        return h;
+      };
+      let reason: string;
+      switch (action?.kind) {
+        case 'hidePackage':
+        case 'showPackage': {
+          const p = await pkg(action.packageId);
+          await tx.vendorPackage.update({ where: { id: p.id }, data: { hidden: action.kind === 'hidePackage' } });
+          reason = `${action.kind === 'hidePackage' ? 'Package hidden' : 'Package shown again'} by the vendor: ${p.name}`;
+          break;
+        }
+        case 'quoteOnly': {
+          const row = typeof action.categoryId === 'string' ? await tx.vendorCategory.findFirst({ where: { id: action.categoryId, vendorId }, select: { id: true, isPrimary: true, category: { select: { name: true } } } }) : null;
+          if (!row) throw new NotFoundError('Category', String(action.categoryId));
+          // No number shows for this category any more: its price and its packages' prices. Prices come back only through review.
+          await tx.vendorCategory.update({ where: { id: row.id }, data: { priceType: 'ON_QUOTE', priceUnit: null, priceFrom: null, priceTo: null, customQuotes: true } });
+          await tx.vendorPackage.updateMany({ where: { vendorId, vendorCategoryId: row.id }, data: { hidden: true } });
+          if (row.isPrimary) await tx.vendor.update({ where: { id: vendorId }, data: { priceMin: 0, priceMax: 0, priceUnit: null } }); // "Price on request" on cards
+          reason = `${row.category.name}: “Contact for a customised quotation” shown by the vendor`;
+          break;
+        }
+        case 'removePhoto':
+        case 'setCover': {
+          const v = await tx.vendor.findUniqueOrThrow({ where: { id: vendorId }, select: { image: true, images: true } });
+          const url = typeof action.url === 'string' ? action.url : '';
+          const all = [...new Set([v.image, ...v.images].filter(Boolean))];
+          if (!all.includes(url)) throw new ValidationError('That photo is not on your listing.');
+          if (action.kind === 'setCover') {
+            await tx.vendor.update({ where: { id: vendorId }, data: { image: url, images: [url, ...v.images.filter((x) => x !== url)] } });
+            reason = 'Cover photo chosen by the vendor';
+          } else {
+            const left = all.filter((x) => x !== url);
+            if (left.length === 0) throw new ValidationError('Your listing needs at least one photo. Add another on Business profile first.');
+            await tx.vendor.update({ where: { id: vendorId }, data: { image: v.image === url ? left[0] : v.image, images: v.images.filter((x) => x !== url) } });
+            reason = 'Photo removed by the vendor';
+          }
+          break;
+        }
+        case 'removeHallPhoto': {
+          const h = await hall(action.spaceId);
+          if (typeof action.url !== 'string' || !h.photos.includes(action.url)) throw new ValidationError('That photo is not on this hall.');
+          await tx.venueSpace.update({ where: { id: h.id }, data: { photos: h.photos.filter((x) => x !== action.url) } });
+          reason = `Photo removed from ${h.publicName ?? h.name} by the vendor`;
+          break;
+        }
+        case 'hideHall': {
+          const h = await hall(action.spaceId);
+          // Off the public page only: the hall stays in Venue OS with every booking, hold and quoted date.
+          await tx.venueSpace.update({ where: { id: h.id }, data: { showPublicly: false } });
+          reason = `${h.publicName ?? h.name} taken off the page by the vendor`;
+          break;
+        }
+        case 'removeRoom': {
+          const r = typeof action.roomId === 'string' ? await tx.venueRoomType.findFirst({ where: { id: action.roomId, businessId: businessIdNow }, select: { id: true, name: true } }) : null;
+          if (!r) throw new NotFoundError('Room type', String(action.roomId));
+          await tx.venueRoomType.update({ where: { id: r.id }, data: { active: false } });
+          reason = `Room type removed by the vendor: ${r.name}`;
+          break;
+        }
+        default:
+          throw new ValidationError('Unknown change.');
+      }
+      return recordVersion(tx, vendorId, { reason, actorId });
+    });
+    return { version };
   },
 
   // The vendor sends a change for review. Checked now (and again at approval); nothing on the listing changes until approved.

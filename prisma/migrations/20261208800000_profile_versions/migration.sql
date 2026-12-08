@@ -7,6 +7,10 @@
 --    version, so a version always has the same shape. Bookings, enquiries, quotations, invoices and work orders are not part of it
 --    and are never touched by a version.
 
+-- A vendor hides a package from the public page at once (approved plan: "Hide a package" is immediate). Hidden packages
+-- stay with the listing (the vendor's own quotation tools still offer them) and can be shown again. Rollback: drop the column.
+ALTER TABLE "vendor_packages" ADD COLUMN "hidden" BOOLEAN NOT NULL DEFAULT false;
+
 ALTER TABLE "vendor_applications"
   ADD COLUMN "kind" TEXT NOT NULL DEFAULT 'NEW',
   ADD COLUMN "listingId" TEXT,
@@ -68,7 +72,7 @@ CREATE OR REPLACE FUNCTION vendor_profile_snapshot(vid TEXT) RETURNS JSONB AS $$
     'packages', COALESCE((SELECT jsonb_agg(jsonb_build_object(
       'id', p."id", 'categoryId', vc."categoryId", 'name', p."name", 'description', p."description", 'price', p."price", 'unit', p."unit",
       'isPerPlate', p."isPerPlate", 'features', to_jsonb(p."features"), 'notIncluded', to_jsonb(p."notIncluded"), 'extraCharges', to_jsonb(p."extraCharges"),
-      'conditions', p."conditions", 'image', p."image", 'isPopular', p."isPopular"
+      'conditions', p."conditions", 'image', p."image", 'isPopular', p."isPopular", 'hidden', p."hidden"
     ) ORDER BY p."price", p."id") FROM "vendor_packages" p LEFT JOIN "vendor_categories" vc ON vc."id" = p."vendorCategoryId" WHERE p."vendorId" = vid), '[]'::jsonb),
     'spaces', COALESCE((SELECT jsonb_agg(jsonb_build_object(
       'id', s."id", 'publicName', s."publicName", 'showPublicly', s."showPublicly", 'spaceKind', s."spaceKind", 'indoor', s."indoor",

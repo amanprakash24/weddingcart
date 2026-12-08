@@ -522,6 +522,7 @@ model VendorPackage {
   price         Int
   features      String[] @default([])
   isPopular     Boolean  @default(false)
+  hidden      Boolean @default(false) // hidden from the public page by the vendor at once (PR 8); kept, can be shown again
   isPerPlate    Boolean  @default(false)
   image         String   @default("")
   // PR 4: the category this package is for (existing packages: the listing's main category), its unit, and what a couple reads.

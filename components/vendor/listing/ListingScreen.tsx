@@ -7,14 +7,19 @@ import CategoryQuestionsFields, { answersDraft, answersPayload, type AnswersDraf
 import VenueSectionFields, { draftFromInput, venuePayload, type VenueDraft } from '@/components/vendorCategories/VenueSectionFields';
 import { priceLine } from '@/lib/vendorCategories/pricing';
 import { questionsFor } from '@/lib/vendorCategories/questions';
+import { missingForPage } from '@/lib/venue/property';
 
 // "Your public listing" in Vendor OS (vendor registration plan, PR 8). Couples always see the last approved version: a change made
 // here is sent to Shaadi Shopping for review and shows only once approved. Running the business (team, calendar, quotations, your
 // own prices in quotations) stays immediate on the other screens. Photos are added on Business profile and reviewed there.
+// Taking something OFF the page is immediate (the approved plan): "On your page now" hides a package, shows "Contact for a quotation"
+// instead of prices, removes a photo, chooses the cover, takes a hall off the page or removes a room type — each asks once more first.
 
-type Row = Parameters<typeof draftFrom>[0] & { id: string; isPrimary: boolean; answers: unknown; category: { slug: string; name: string }; packages: NonNullable<Parameters<typeof draftFrom>[0]['packages']> };
+type Row = Omit<Parameters<typeof draftFrom>[0], 'packages'> & { id: string; isPrimary: boolean; answers: unknown; category: { slug: string; name: string }; packages: (NonNullable<Parameters<typeof draftFrom>[0]['packages']>[number] & { hidden?: boolean })[] };
+type NowBody = Record<string, string>;
 type Data = {
-  listing: null | { name: string; description: string; address: string; city: string; profileVersion: number | null; path: string; categories: Row[]; venue: { venue: Parameters<typeof draftFromInput>[0]; photoChoices: string[] } | null };
+  listing: null | { name: string; description: string; address: string; city: string; profileVersion: number | null; path: string; image: string; images: string[]; categories: Row[]; venue: { venue: Parameters<typeof draftFromInput>[0]; photoChoices: string[] } | null };
+  onPage?: { halls: { id: string; name: string; photos: string[] }[]; rooms: { id: string; name: string; count: number }[] };
   canEdit: boolean;
   pending: { id: string; status: string; createdAt: string }[];
   recent?: { id: string; status: string; at: string; reason: string | null }[];
@@ -37,6 +42,10 @@ export default function ListingScreen() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  // Immediate changes: the control waiting for its second tap, the one being saved, and what happened.
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [nowBusy, setNowBusy] = useState<string | null>(null);
+  const [nowNote, setNowNote] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -49,7 +58,7 @@ export default function ListingScreen() {
         setData(d);
         if (d.listing) {
           const prof = { name: d.listing.name, description: d.listing.description, address: d.listing.address ?? '', city: d.listing.city };
-          const pr = Object.fromEntries(d.listing.categories.map((c) => [c.id, draftFrom(c)]));
+          const pr = Object.fromEntries(d.listing.categories.map((c) => [c.id, draftFrom({ ...c, packages: c.packages.filter((p) => !p.hidden) })]));
           const an = Object.fromEntries(d.listing.categories.map((c) => [c.id, answersDraft(c.answers)]));
           const ve = d.listing.venue ? draftFromInput(d.listing.venue.venue) : null;
           setProfile(prof);
@@ -106,6 +115,37 @@ export default function ListingScreen() {
     }
   }
 
+  // One immediate change: the first tap asks, the second does it. Reloads the screen so every section shows the live listing.
+  async function nowAction(key: string, body: NowBody, done: string) {
+    if (confirming !== key) return setConfirming(key);
+    setConfirming(null);
+    setNowBusy(key);
+    setNowNote(null);
+    try {
+      const res = await fetch('/api/vendor-os/listing/now', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok || !out.success) return setNowNote({ ok: false, text: out.error ?? 'Could not change it. Please try again.' });
+      setNowNote({ ok: true, text: `${done} Couples see it now (version ${out.data?.version ?? ''}).` });
+      setVersion((v) => v + 1);
+    } catch {
+      setNowNote({ ok: false, text: 'Could not reach the server. Please try again.' });
+    } finally {
+      setNowBusy(null);
+    }
+  }
+  const nowButton = (key: string, label: string, body: NowBody, done: string, danger = true) => (
+    <button
+      type="button"
+      disabled={Boolean(nowBusy) || !data.canEdit}
+      onClick={() => nowAction(key, body, done)}
+      className={`min-h-9 shrink-0 rounded-full border px-3 text-xs font-semibold disabled:opacity-40 ${confirming === key ? 'border-red-600 bg-red-600 text-white' : danger ? 'border-red-200 text-red-700' : 'border-[var(--color-border-default)]'}`}
+    >
+      {nowBusy === key ? 'Saving…' : confirming === key ? 'Tap again to confirm' : label}
+    </button>
+  );
+  const photos = [...new Set([l.image, ...(l.images ?? [])].filter(Boolean))];
+  const missing = l.venue ? missingForPage(l.venue.venue) : [];
+
   const ro = !data.canEdit;
   return (
     <main className="mx-auto max-w-3xl space-y-4 px-3 py-4 sm:px-6">
@@ -125,8 +165,97 @@ export default function ListingScreen() {
       {(data.recent ?? []).filter((r) => r.status === 'REJECTED').slice(0, 1).map((r) => (
         <p key={r.id} className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Your change of {new Date(r.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} was not approved{r.reason ? `: ${r.reason}` : '.'}</p>
       ))}
+      {missing.length > 0 && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="font-semibold">Your page is missing:</p>
+          <ul className="mt-1 list-disc pl-5">{missing.map((m) => <li key={m}>{m}</li>)}</ul>
+          <p className="mt-1 text-xs">Fill these in under “Property, halls and rooms” below and send them for review. Nothing is shown for them until approved; your bookings and calendar do not change.</p>
+        </div>
+      )}
       {ro && <p className="rounded-xl bg-[var(--color-surface-muted,#f8fafc)] p-3 text-sm">Only the owner or a manager can send changes to the public listing.</p>}
 
+      <section className={card} aria-labelledby="now-h">
+        <h2 id="now-h" className="text-base font-semibold">On your page now</h2>
+        <p className="mt-1 text-xs text-[var(--color-text-muted)]">Taking something off your page happens at once, without review. Adding or changing anything goes through review below.</p>
+        {nowNote && <p role={nowNote.ok ? 'status' : 'alert'} className={`mt-2 rounded-lg p-2 text-sm ${nowNote.ok ? 'bg-emerald-50 text-emerald-900' : 'bg-red-50 text-red-700'}`}>{nowNote.text}</p>}
+
+        {photos.length > 0 && (
+          <div className="mt-3">
+            <h3 className="text-sm font-semibold">Photos</h3>
+            <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {photos.map((url, i) => (
+                <li key={url} className="rounded-xl border border-[var(--color-border-default)] p-1.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={url} alt={i === 0 ? 'Cover photo' : `Photo ${i + 1}`} className="aspect-[4/3] w-full rounded-lg object-cover" />
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                    {i === 0 ? <span className="px-1 text-xs font-semibold text-emerald-800">Cover</span> : nowButton(`cover:${url}`, 'Make cover', { kind: 'setCover', url }, 'Cover photo changed.', false)}
+                    {photos.length > 1 && nowButton(`photo:${url}`, 'Remove', { kind: 'removePhoto', url }, 'Photo removed.')}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {l.categories.map((c) => (
+          <div key={c.id} className="mt-4 border-t border-[var(--color-border-default)] pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold">{c.category.name}: {priceLine(c) ?? 'no price shown'}</h3>
+              {c.priceType !== 'ON_QUOTE' && nowButton(`quote:${c.id}`, 'Show “Contact for a quotation” instead', { kind: 'quoteOnly', categoryId: c.id }, `${c.category.name} now shows “Contact for a customised quotation”.`)}
+            </div>
+            {c.packages.length > 0 && (
+              <ul className="mt-2 space-y-1.5">
+                {c.packages.map((p) => (
+                  <li key={p.id} className="flex items-center justify-between gap-2 text-sm">
+                    <span className={p.hidden ? 'text-[var(--color-text-muted)] line-through' : ''}>{p.name} · ₹{p.price.toLocaleString('en-IN')}{p.hidden ? ' (hidden)' : ''}</span>
+                    {p.hidden
+                      ? nowButton(`show:${p.id}`, 'Show again', { kind: 'showPackage', packageId: p.id }, `${p.name} is back on your page.`, false)
+                      : nowButton(`hide:${p.id}`, 'Hide', { kind: 'hidePackage', packageId: p.id }, `${p.name} is hidden.`)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ))}
+
+        {(data.onPage?.halls.length ?? 0) > 0 && (
+          <div className="mt-4 border-t border-[var(--color-border-default)] pt-3">
+            <h3 className="text-sm font-semibold">Halls and lawns on the page</h3>
+            <p className="text-xs text-[var(--color-text-muted)]">Taking one off the page keeps it in Venue OS with every booking, hold and quotation.</p>
+            <ul className="mt-2 space-y-2">
+              {data.onPage!.halls.map((h) => (
+                <li key={h.id} className="rounded-xl border border-[var(--color-border-default)] p-2">
+                  <div className="flex items-center justify-between gap-2 text-sm"><span className="font-medium">{h.name}</span>{nowButton(`hall:${h.id}`, 'Take off the page', { kind: 'hideHall', spaceId: h.id }, `${h.name} is off your page.`)}</div>
+                  {h.photos.length > 0 && (
+                    <ul className="mt-2 flex gap-2 overflow-x-auto">
+                      {h.photos.map((url) => (
+                        <li key={url} className="w-28 shrink-0">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={url} alt={`${h.name} photo`} className="aspect-[4/3] w-full rounded-lg object-cover" />
+                          <div className="mt-1">{nowButton(`hallphoto:${h.id}:${url}`, 'Remove', { kind: 'removeHallPhoto', spaceId: h.id, url }, `Photo removed from ${h.name}.`)}</div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {(data.onPage?.rooms.length ?? 0) > 0 && (
+          <div className="mt-4 border-t border-[var(--color-border-default)] pt-3">
+            <h3 className="text-sm font-semibold">Room types</h3>
+            <ul className="mt-2 space-y-1.5">
+              {data.onPage!.rooms.map((r) => (
+                <li key={r.id} className="flex items-center justify-between gap-2 text-sm"><span>{r.name} · {r.count}</span>{nowButton(`room:${r.id}`, 'Remove', { kind: 'removeRoom', roomId: r.id }, `${r.name} is removed.`)}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      <h2 className="pt-2 text-base font-semibold">Changes that need review</h2>
       <fieldset disabled={ro} className="space-y-4">
         <section className={card}>
           <h2 className="text-base font-semibold">About</h2>
