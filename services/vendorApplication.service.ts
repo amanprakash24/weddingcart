@@ -11,7 +11,8 @@ import { ADMIN_ROLES, Role } from '@/lib/auth/roles';
 import { hashLoginCode, newLoginCode } from '@/services/vendorLoginCode.service';
 import type { ApplicationStatus, MediaReviewStatus, Prisma, WeddingEventType } from '@/generated/prisma/client';
 import { checkStatusChange, restoreTarget, type StatusChangeInput } from '@/lib/vendorApplication/status';
-import { approvalBlocker, checkMediaAction, coverAfter, listingMedia, mediaFromSubmission, type MediaAction, type MediaItem } from '@/lib/vendorApplication/media';
+import { checkCategorySelection } from '@/lib/vendorCategories/limits';
+import { approvalBlocker, canReviewMedia, checkMediaAction, coverAfter, listingMedia, mediaFromSubmission, type MediaAction, type MediaItem } from '@/lib/vendorApplication/media';
 
 type Tx = Prisma.TransactionClient;
 
@@ -21,6 +22,7 @@ export interface VendorApplicationCreateData {
   ownerPhone: string;
   ownerEmail: string;
   category: string; // real Category id — VendorOnboardingClient.tsx's <select> already submits categories[].id
+  additionalCategoryIds?: string[]; // "Also offer" (PR 3): checked against lib/vendorCategories/limits.ts
   city: string;
   priceMin?: number;
   priceMax?: number;
@@ -150,6 +152,25 @@ async function provisionVendorCapabilities(capabilities: WeddingEventType[], ven
   });
 }
 
+// The registration's "also offer" categories become the listing's additional category rows (PR 3). Categories removed since the
+// registration are skipped rather than failing the approval.
+async function provisionVendorCategories(additional: string[], primary: string, vendorId: string, tx: Tx) {
+  const wanted = [...new Set(additional)].filter((c) => c !== primary);
+  if (wanted.length === 0) return;
+  const existing = new Set((await tx.category.findMany({ where: { id: { in: wanted } }, select: { id: true } })).map((c) => c.id));
+  const rows = wanted.filter((c) => existing.has(c)).map((categoryId, i) => ({ vendorId, categoryId, position: i + 1 }));
+  if (rows.length) await tx.vendorCategory.createMany({ data: rows, skipDuplicates: true });
+}
+
+// A main + "also offer" choice against the categories that exist and the limit (no admin override on an application).
+async function checkCategories(db: Tx | typeof prisma, primary: string, additional: string[]) {
+  const ids = [primary, ...additional];
+  const known = new Set((await db.category.findMany({ where: { id: { in: ids } }, select: { id: true } })).map((c) => c.id));
+  const check = checkCategorySelection({ primary, additional }, known);
+  if (!check.ok) throw new ValidationError(check.error);
+  return check;
+}
+
 export const vendorApplicationService = {
   // Archived applications are left out unless asked for by status or with includeArchived (the admin screen's Archived filter).
   async list(params: { status?: ApplicationStatus; includeArchived?: boolean }) {
@@ -168,6 +189,7 @@ export const vendorApplicationService = {
   async create(data: VendorApplicationCreateData) {
     const category = await categoryRepository.findById(data.category);
     if (!category) throw new NotFoundError('Category', data.category);
+    const selection = await checkCategories(prisma, data.category, data.additionalCategoryIds ?? []);
 
     return vendorApplicationRepository.create({
       businessName: data.businessName,
@@ -175,6 +197,7 @@ export const vendorApplicationService = {
       ownerPhone: data.ownerPhone,
       ownerEmail: data.ownerEmail,
       category: { connect: { id: data.category } },
+      additionalCategoryIds: selection.additional,
       city: data.city,
       priceMin: data.priceMin,
       priceMax: data.priceMax,
@@ -230,6 +253,8 @@ export const vendorApplicationService = {
       const vendor = await approveVendorApplication(existing, media, tx);
       const issuedLoginCode = await provisionVendorAccount(existing.ownerPhone, vendor.id, tx);
       await provisionVendorCapabilities(existing.capabilities, vendor.id, tx);
+      // The primary category row is written by the database when the listing is created; the "also offer" ones are added here.
+      await provisionVendorCategories(existing.additionalCategoryIds, existing.categoryId, vendor.id, tx);
       const updated = await vendorApplicationRepository.update(id, { vendor: { connect: { id: vendor.id } } }, tx);
       return issuedLoginCode ? { ...updated, issuedLoginCode } : { ...updated, existingLogin: true };
     });
@@ -287,6 +312,25 @@ export const vendorApplicationService = {
         data: { applicationId: id, kind: 'MEDIA', fromStatus: null, toStatus: app.status, reason: check.reason, message: check.summary, actorId, actorName },
       });
       return tx.vendorApplicationMedia.findMany({ where: { applicationId: id }, orderBy: [{ position: 'asc' }, { id: 'asc' }] });
+    });
+  },
+
+  // The team corrects a registration's main and "also offer" categories before approving it (PR 3). Same rules as the form;
+  // recorded in the history. Locked once approved or archived (the listing's categories are changed on the Vendors screen).
+  async setCategories(id: string, input: { primary: string; additional: string[] }, actorId: string | null) {
+    return prisma.$transaction(async (tx) => {
+      const [app] = await tx.$queryRaw<{ status: ApplicationStatus; categoryId: string; additionalCategoryIds: string[] }[]>`SELECT "status", "categoryId", "additionalCategoryIds" FROM "vendor_applications" WHERE "id" = ${id} FOR UPDATE`;
+      if (!app) return null;
+      if (!canReviewMedia(app.status)) {
+        throw new ValidationError(app.status === 'ARCHIVED' ? 'This application is archived.' : 'This application is approved. Change the listing’s categories from the Vendors screen.');
+      }
+      const check = await checkCategories(tx, input.primary, input.additional);
+      if (check.primary === app.categoryId && check.additional.join() === app.additionalCategoryIds.join()) return (await vendorApplicationRepository.findById(id, tx))!;
+      const names = new Map((await tx.category.findMany({ where: { id: { in: [check.primary, ...check.additional] } }, select: { id: true, name: true } })).map((c) => [c.id, c.name]));
+      const summary = `Categories changed: ${names.get(check.primary)}${check.additional.length ? `; also ${check.additional.map((c) => names.get(c)).join(', ')}` : ''}`;
+      await tx.vendorApplication.update({ where: { id }, data: { categoryId: check.primary, additionalCategoryIds: check.additional } });
+      await tx.vendorApplicationEvent.create({ data: { applicationId: id, kind: 'EDIT', fromStatus: null, toStatus: app.status, reason: null, message: summary, actorId, actorName: await actorNameOf(tx, actorId) } });
+      return (await vendorApplicationRepository.findById(id, tx))!;
     });
   },
 

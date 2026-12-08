@@ -165,7 +165,7 @@ interface CategoryMeta {
 async function getInitialVendors(slug: string): Promise<Vendor[]> {
   try {
     const { data } = await vendorRepository.findMany({
-      where: { status: 'PUBLISHED', category: { slug } },
+      where: { status: 'PUBLISHED', categories: { some: { category: { slug } } } }, // primary or "also offers" (PR 3)
       orderBy: [{ sortOrder: 'asc' }, { isFeatured: 'desc' }, { rating: 'desc' }],
       take: 6,
     });

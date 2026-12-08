@@ -69,7 +69,8 @@ export interface VendorCreateData {
 function buildWhere(params: VendorSearchParams): Prisma.VendorWhereInput {
   const where: Prisma.VendorWhereInput = {};
 
-  if (params.category) where.category = { slug: params.category };
+  // Primary or "also offers" (PR 3): every listing has a category row for its primary category, kept in step by the database.
+  if (params.category) where.categories = { some: { category: { slug: params.category } } };
   if (params.city) where.city = params.city;
   if (params.featured) where.isFeatured = true;
   // No status asked for (the team's "all"): every vendor except the archived ones (7 Dec 2026) — only asking for ARCHIVED shows them.

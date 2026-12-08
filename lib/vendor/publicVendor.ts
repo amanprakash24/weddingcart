@@ -34,6 +34,7 @@ export const PUBLIC_VENDOR_FIELDS = [
   'area',
   'packages',
   'faqs',
+  'categories',
 ] as const;
 
 export const PUBLIC_PACKAGE_FIELDS = ['id', 'name', 'description', 'price', 'features', 'isPopular', 'isPerPlate', 'image'] as const;
@@ -58,8 +59,20 @@ function publicCategory(value: unknown): unknown {
   return value;
 }
 
+// Every category the listing is found under (PR 3) as { slug, name, isPrimary } — from the database row ({ isPrimary, category })
+// or the page shape (already flat). Nothing else of the category row leaves (an admin's reason, who added it, later its prices).
+function publicCategories(value: unknown): unknown {
+  if (!Array.isArray(value)) return value;
+  return value.map((row) => {
+    const r = (row ?? {}) as Record<string, unknown>;
+    const c = (r.category && typeof r.category === 'object' ? r.category : r) as Record<string, unknown>;
+    return { slug: c.slug, name: c.name, isPrimary: r.isPrimary === true };
+  });
+}
+
 export function toPublicVendor<T extends object>(vendor: T): Pick<T, Extract<keyof T, PublicVendorKey>> {
   const out = pick(vendor, PUBLIC_VENDOR_FIELDS);
+  if ('categories' in out) out.categories = publicCategories(out.categories);
   if ('packages' in out) out.packages = pickList(out.packages, PUBLIC_PACKAGE_FIELDS);
   if ('faqs' in out) out.faqs = pickList(out.faqs, PUBLIC_FAQ_FIELDS);
   if ('category' in out) out.category = publicCategory(out.category);

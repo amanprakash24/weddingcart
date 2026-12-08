@@ -215,6 +215,18 @@ export default function VendorDetailClient({ id, verified = null }: Props) {
                 {vendor.name}
                 <span className="block text-sm sm:text-base font-normal text-white/80 mt-1">{categoryLabel} in {vendor.city}</span>
               </h1>
+              {/* Every other category this vendor offers (PR 3), each linking to that category's page */}
+              {(vendor.categories ?? []).some((c) => !c.isPrimary) && (
+                <p className="mb-2 text-xs sm:text-sm text-white/85">
+                  Also offers:{' '}
+                  {(vendor.categories ?? []).filter((c) => !c.isPrimary).map((c, i) => (
+                    <span key={c.slug}>
+                      {i > 0 && ', '}
+                      <Link href={`/cities/${citySlug}/${c.slug}`} className="underline underline-offset-2 hover:text-white">{c.name}</Link>
+                    </span>
+                  ))}
+                </p>
+              )}
               <div className="flex items-center gap-4 text-white/80 text-sm">
                 <div className="flex items-center gap-1.5">
                   <MapPin className="w-4 h-4 text-rose-300" />

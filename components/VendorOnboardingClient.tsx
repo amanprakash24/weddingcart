@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { CheckCircle, ArrowLeft, Sparkles, Phone, Mail, MapPin, Briefcase, IndianRupee, Star, AtSign, Globe, ChevronDown, ImagePlus, X, Video } from 'lucide-react';
 import { Category } from '@/types';
+import { MAX_ADDITIONAL, MAX_CATEGORIES } from '@/lib/vendorCategories/limits';
 import { INDIAN_MOBILE_ERROR, normalizeIndianMobile } from '@/lib/indianPhone';
 import { extractFieldErrors, summarizeFieldErrors, type FieldErrors } from '@/lib/apiFieldErrors';
 import { ONBOARDING_VIDEO_LIMITS } from '@/lib/onboardingUpload';
@@ -19,7 +20,8 @@ const FIELD_LABELS: Record<string, string> = {
   ownerName: 'Owner name',
   ownerPhone: 'Phone number',
   ownerEmail: 'Email address',
-  category: 'Category',
+  category: 'Main category',
+  additionalCategoryIds: 'Also offer',
   city: 'City',
   priceMin: 'Minimum price',
   priceMax: 'Maximum price',
@@ -62,6 +64,8 @@ const EMPTY_FORM = {
   instagram:    '',
   website:      '',
   capabilities: [] as string[],
+  // "Also offer" (PR 3): other categories besides the main one — 4 in total at most (lib/vendorCategories/limits.ts).
+  additionalCategoryIds: [] as string[],
 };
 
 export default function VendorOnboardingClient() {
@@ -92,6 +96,13 @@ export default function VendorOnboardingClient() {
     // Editing a field clears its own error so the message doesn't linger.
     setFieldErrors((prev) => (prev[key] ? Object.fromEntries(Object.entries(prev).filter(([k]) => k !== key)) : prev));
   };
+  const toggleAdditional = (id: string) =>
+    setForm((f) => ({
+      ...f,
+      additionalCategoryIds: f.additionalCategoryIds.includes(id)
+        ? f.additionalCategoryIds.filter((c) => c !== id)
+        : f.additionalCategoryIds.length >= MAX_ADDITIONAL ? f.additionalCategoryIds : [...f.additionalCategoryIds, id],
+    }));
   const toggleCapability = (value: string) =>
     setForm((f) => ({ ...f, capabilities: f.capabilities.includes(value) ? f.capabilities.filter((c) => c !== value) : [...f.capabilities, value] }));
 
@@ -325,12 +336,17 @@ export default function VendorOnboardingClient() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Category <span className="text-rose-500">*</span></label>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Main category <span className="text-rose-500">*</span></label>
                 <div className="relative">
                   <select
                     required
                     value={form.category}
-                    onChange={(e) => set('category', e.target.value)}
+                    onChange={(e) => {
+                      const main = e.target.value;
+                      set('category', main);
+                      // The main category is never also an "also offer" one.
+                      setForm((f) => ({ ...f, additionalCategoryIds: f.additionalCategoryIds.filter((c) => c !== main) }));
+                    }}
                     className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-300 appearance-none bg-white"
                   >
                     <option value="">Select category</option>
@@ -341,6 +357,27 @@ export default function VendorOnboardingClient() {
                   <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                 </div>
               </div>
+
+              {form.category && categories.length > 1 && (
+                <fieldset className="sm:col-span-2">
+                  <legend className="block text-sm font-medium text-gray-700 mb-1">Also offer <span className="font-normal text-gray-400">(optional)</span></legend>
+                  <p className="mb-2 text-xs text-gray-500">
+                    For example, a hotel with a banquet hall can also offer Accommodation. Up to {MAX_ADDITIONAL} more, {MAX_CATEGORIES} in total.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {categories.filter((c) => c.id !== form.category).map((c) => {
+                      const on = form.additionalCategoryIds.includes(c.id);
+                      const full = !on && form.additionalCategoryIds.length >= MAX_ADDITIONAL;
+                      return (
+                        <label key={c.id} className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium ${on ? 'border-amber-400 bg-amber-50 text-amber-800' : 'border-gray-200 bg-white text-gray-600'} ${full ? 'cursor-not-allowed opacity-50' : ''}`}>
+                          <input type="checkbox" className="h-3.5 w-3.5 accent-amber-500" checked={on} disabled={full} onChange={() => toggleAdditional(c.id)} />
+                          {c.name}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              )}
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">City <span className="text-rose-500">*</span></label>

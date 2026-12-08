@@ -104,7 +104,7 @@ export const coupleVendorsService = {
     const w = await prisma.wedding.findUnique({ where: { id: weddingId }, select: { city: true } });
     if (!w) throw new NotFoundError('Wedding', weddingId);
     const select = { id: true, slug: true, name: true, city: true, area: true, priceMin: true, priceMax: true, priceUnit: true, rating: true, reviewCount: true, image: true, category: { select: { name: true, slug: true } } } as const;
-    const base = { status: 'PUBLISHED' as const, category: { slug: categorySlug } };
+    const base = { status: 'PUBLISHED' as const, categories: { some: { category: { slug: categorySlug } } } }; // primary or "also offers" (PR 3)
     const order = [{ isFeatured: 'desc' as const }, { sortOrder: 'asc' as const }, { rating: 'desc' as const }];
     const inCity = await prisma.vendor.findMany({ where: { ...base, city: { equals: w.city, mode: 'insensitive' } }, select, orderBy: order, take: 24 });
     if (inCity.length > 0) return { city: w.city, inCity: true, vendors: inCity };
@@ -112,7 +112,7 @@ export const coupleVendorsService = {
   },
 
   async categories() {
-    return prisma.category.findMany({ where: { vendors: { some: { status: 'PUBLISHED' } } }, select: { slug: true, name: true }, orderBy: { name: 'asc' } });
+    return prisma.category.findMany({ where: { vendorLinks: { some: { vendor: { status: 'PUBLISHED' } } } }, select: { slug: true, name: true }, orderBy: { name: 'asc' } });
   },
 
   // ---------- "Ask for a quote" ----------

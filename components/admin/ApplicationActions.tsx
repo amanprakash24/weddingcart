@@ -43,7 +43,7 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'nume
 
 function historyLine(row: HistoryRow): string {
   const to = STATUS_LABEL[statusFromWire(row.toStatus) ?? 'NEW'];
-  if (row.kind === 'MEDIA') return row.message ?? 'Photos reviewed'; // "Photo 2 rejected", "Approved 3 photos and the video"
+  if (row.kind === 'MEDIA' || row.kind === 'EDIT') return row.message ?? 'Changed by the team'; // "Photo 2 rejected", "Approved 3 photos and the video"
   if (row.kind === 'RECORDED') return `${to} when review history began`;
   if (row.kind === 'RESTORED') return `Restored to ${to}`;
   return to === 'Approved' ? 'Approved and listed' : `Moved to ${to}`;
@@ -233,7 +233,7 @@ export default function ApplicationActions({ id, status, isFounder, historyVersi
                   <p className="font-semibold text-gray-800">{historyLine(row)}</p>
                   <p className="text-gray-400">{when(row.createdAt)} · {row.actorName ?? 'Recorded by the system'}</p>
                   {row.reason && row.kind !== 'RECORDED' && <p className="mt-0.5 text-gray-600">Reason: {row.reason}</p>}
-                  {row.message && row.kind !== 'MEDIA' && <p className="mt-0.5 whitespace-pre-wrap text-gray-600">Message to vendor: {row.message}</p>}
+                  {row.message && row.kind !== 'MEDIA' && row.kind !== 'EDIT' && <p className="mt-0.5 whitespace-pre-wrap text-gray-600">Message to vendor: {row.message}</p>}
                 </li>
               ))}
             </ol>

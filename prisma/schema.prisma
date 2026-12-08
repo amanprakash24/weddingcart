@@ -338,6 +338,7 @@ model Category {
   updatedAt     DateTime @updatedAt
 
   vendors            Vendor[]
+  vendorLinks        VendorCategory[] // every listing offering this category, primary or additional (PR 3)
   vendorApplications VendorApplication[]
   commissionRates    CommissionRate[] // Phase B — nullable-categoryId rows are the global default rate
   consultationSelections ConsultationVendorSelection[]
@@ -416,6 +417,9 @@ model Vendor {
 
   packages      VendorPackage[]
   faqs          VendorFaq[]
+  // Every category this listing is found under (vendor registration plan, PR 3): the primary one (= categoryId, kept in step by a
+  // database trigger) plus additional ones. Category pages and search read these.
+  categories    VendorCategory[]
   application   VendorApplication?
   vendorProfile VendorProfile? // Phase B — replaces the old direct User.vendorId link
   bookingItems  BookingItem[]
@@ -523,6 +527,9 @@ model VendorApplication {
   // VendorCapability row on. Copied into real VendorCapability rows on Vendor when the application is
   // approved (vendorApplication.service.ts) — never left to just disappear at approval.
   capabilities    WeddingEventType[] @default([])
+  // "Also offer" (PR 3): up to 3 more categories besides `categoryId` (4 in total, lib/vendorCategories/limits.ts). Copied into
+  // VendorCategory rows on approval.
+  additionalCategoryIds String[]     @default([])
   status          ApplicationStatus  @default(NEW)
   vendorId        String?            @unique
   vendor          Vendor?            @relation(fields: [vendorId], references: [id])
@@ -532,6 +539,30 @@ model VendorApplication {
   updatedAt       DateTime           @updatedAt
 
   @@map("vendor_applications")
+}
+
+// One category a listing is found under (vendor registration plan, PR 3, 8 Dec 2026). Exactly one row per listing is the primary:
+// it always equals Vendor.categoryId — a trigger (migration 20261208300000) writes it when a listing is created or its category
+// changes, and refuses to remove or demote it while the listing exists. The others are "also offers". Up to 4 in total including
+// the primary; an admin may go past that with a recorded reason (addedReason / addedBy*). Later PRs add this category's own
+// pricing and answers to the row.
+model VendorCategory {
+  id          String   @id @default(uuid())
+  vendorId    String
+  vendor      Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id])
+  isPrimary   Boolean  @default(false)
+  position    Int      @default(0)
+  addedReason String? // why an admin went past the category limit
+  addedById   String?
+  addedByName String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([vendorId, categoryId])
+  @@index([categoryId])
+  @@map("vendor_categories")
 }
 
 // What a registration uploaded, one row per photo, menu card and video, each with its own review (vendor registration plan, PR 2,
