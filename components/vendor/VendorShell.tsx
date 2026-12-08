@@ -53,7 +53,11 @@ export default function VendorShell({ children }: { children: ReactNode }) {
     if (onLogin) return;
     let live = true;
     fetch('/api/vendor-os/profile')
-      .then((r) => r.json())
+      .then((r) => {
+        // Signed out on another device (or the account is gone): proxy.ts only checks the cookie, so the refusal shows up here.
+        if (r.status === 401 && live) window.location.replace('/vendor/login');
+        return r.json();
+      })
       .then((b) => {
         if (!live) return;
         // A member of several businesses who has not said which one they are working in.
