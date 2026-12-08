@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { recordVersion } from '@/services/profileVersionRecord';
 import { NotFoundError, ValidationError } from '@/lib/errors';
 import { checkCategorySelection } from '@/lib/vendorCategories/limits';
 import { checkPackages, checkPricing, listingPriceCopy, type CategoryPackage, type PackageInput, type Pricing, type PricingInput } from '@/lib/vendorCategories/pricing';
@@ -16,6 +17,7 @@ const PRICING_SELECT = {
   priceType: true, priceUnit: true, priceFrom: true, priceTo: true, included: true, notIncluded: true, extraCharges: true, customQuotes: true, answers: true,
   category: { select: { slug: true, name: true } },
   packages: {
+    where: { hidden: false }, // hidden by the vendor (PR 8): kept by every save, shown again only by the vendor
     orderBy: [{ price: 'asc' }, { id: 'asc' }],
     select: { id: true, name: true, description: true, price: true, unit: true, features: true, notIncluded: true, extraCharges: true, conditions: true, image: true, isPopular: true, isPerPlate: true },
   },
@@ -32,10 +34,11 @@ export async function writeCategoryPricing(
   answers?: Answers | null, // undefined = leave the answers as they are; null = clear them
 ) {
   await tx.vendorCategory.update({ where: { id: row.id }, data: { ...pricing, ...(answers !== undefined && { answers: answers ?? Prisma.DbNull }) } });
-  const existing = await tx.vendorPackage.findMany({ where: { vendorId: row.vendorId, vendorCategoryId: row.id }, select: { id: true } });
+  const existing = await tx.vendorPackage.findMany({ where: { vendorId: row.vendorId, vendorCategoryId: row.id }, select: { id: true, hidden: true } });
   const mine = new Set(existing.map((p) => p.id));
   const keep = new Set(packages.map((p) => p.id).filter((id): id is string => Boolean(id && mine.has(id))));
-  const gone = existing.map((p) => p.id).filter((id) => !keep.has(id));
+  // A package the vendor hid (PR 8) is not on the forms that send this list, so leaving it off never deletes it.
+  const gone = existing.filter((p) => !p.hidden && !keep.has(p.id)).map((p) => p.id);
   if (gone.length) await tx.vendorPackage.deleteMany({ where: { id: { in: gone } } });
   for (const p of packages) {
     const data = {
@@ -69,7 +72,7 @@ export const vendorCategoryService = {
   },
 
   // The team sets one category's price and packages (vendor edits after approval are reviewed: plan PR 8).
-  async savePricing(vendorId: string, vendorCategoryId: string, input: { pricing: PricingInput; packages?: (PackageInput & { id?: string | null })[]; answers?: unknown }) {
+  async savePricing(vendorId: string, vendorCategoryId: string, input: { pricing: PricingInput; packages?: (PackageInput & { id?: string | null })[]; answers?: unknown }, actorId?: string | null) {
     return prisma.$transaction(async (tx) => {
       const [locked] = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "vendors" WHERE "id" = ${vendorId} FOR UPDATE`;
       if (!locked) throw new NotFoundError('Vendor', vendorId);
@@ -83,6 +86,7 @@ export const vendorCategoryService = {
       if (answers && !answers.ok) throw new ValidationError(answers.error);
       const ids = (input.packages ?? []).filter((p) => p && (p.name ?? '').trim()).map((p) => p.id ?? null);
       await writeCategoryPricing(tx, row, pricing.value, pkgs.value.map((p, i) => ({ ...p, id: ids[i] })), answers?.ok ? answers.value : undefined);
+      await recordVersion(tx, vendorId, { reason: `Prices edited by the team (${row.category.name})`, actorId: actorId ?? null });
       return tx.vendorCategory.findMany({ where: { vendorId }, orderBy: [{ isPrimary: 'desc' }, { position: 'asc' }, { createdAt: 'asc' }], select: PRICING_SELECT });
     });
   },
@@ -115,6 +119,7 @@ export const vendorCategoryService = {
       for (const [i, categoryId] of check.additional.entries()) {
         await tx.vendorCategory.updateMany({ where: { vendorId, categoryId, isPrimary: false }, data: { position: i + 1 } });
       }
+      await recordVersion(tx, vendorId, { reason: 'Categories edited by the team', actorId });
       return tx.vendorCategory.findMany({
         where: { vendorId },
         orderBy: [{ isPrimary: 'desc' }, { position: 'asc' }],

@@ -62,12 +62,13 @@ async function handleGET(_req: NextRequest, { params }: { params: Promise<{ id: 
 }
 
 async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await team())) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401, headers: noStore });
+  const user = await team();
+  if (!user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401, headers: noStore });
   try {
     const { id } = await params;
     const parsed = schema.safeParse(await readJsonBody(req));
     if (!parsed.success) return NextResponse.json({ success: false, error: 'Please check the prices and try again.' }, { status: 400, headers: noStore });
-    const rows = await vendorCategoryService.savePricing(id, parsed.data.vendorCategoryId, parsed.data);
+    const rows = await vendorCategoryService.savePricing(id, parsed.data.vendorCategoryId, parsed.data, user.id ?? null);
     try {
       revalidatePath('/cities/[city]/[category]', 'page');
       revalidatePath('/categories/[slug]', 'page');

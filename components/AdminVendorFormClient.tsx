@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import ListingCategories from '@/components/admin/ListingCategories';
 import ListingPricing from '@/components/admin/ListingPricing';
 import ListingProperty from '@/components/admin/ListingProperty';
+import ListingVersions from '@/components/admin/ListingVersions';
 import { UNIT_LABEL } from '@/lib/vendorCategories/pricing';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -410,6 +411,12 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
             <section className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
               <h2 className="mb-3 text-base font-bold text-gray-900 flex items-center gap-1.5"><Tag className="w-4 h-4 text-amber-500" /> Property, halls and rooms</h2>
               <ListingProperty vendorId={vendorId} />
+            </section>
+          ) : null}
+          {isEdit && vendorId ? (
+            <section className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+              <h2 className="mb-3 text-base font-bold text-gray-900 flex items-center gap-1.5"><Tag className="w-4 h-4 text-amber-500" /> Public versions</h2>
+              <ListingVersions vendorId={vendorId} />
             </section>
           ) : null}
           {!isEdit && (

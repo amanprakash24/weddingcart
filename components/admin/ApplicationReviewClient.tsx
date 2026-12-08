@@ -20,8 +20,9 @@ type Review = {
   application: {
     id: string; status: string; businessName: string; ownerName: string; ownerPhone: string; ownerEmail: string; city: string; experience: string;
     description: string; instagram: string; website: string; capabilities: string[]; categoryId: string; additionalCategoryIds: string[];
-    categoryBlocks: unknown; media: MediaWire[]; vendorId: string | null; listingPath: string | null; createdAt: string;
+    categoryBlocks: unknown; media: MediaWire[]; vendorId: string | null; listingPath: string | null; createdAt: string; kind: string;
   };
+  update: { lines: string[]; stale: boolean; currentVersion: number | null; baseVersion: number | null } | null;
   categories: { id: string; slug: string; name: string }[];
   sections: ReviewSection[];
   ready: boolean;
@@ -41,6 +42,7 @@ export default function ApplicationReviewClient({ id }: { id: string }) {
   const [isFounder, setIsFounder] = useState(false);
   const [firstCode, setFirstCode] = useState<string | undefined>();
   const [existingLogin, setExistingLogin] = useState(false);
+  const [seenNewer, setSeenNewer] = useState(false);
 
   const [version, setVersion] = useState(0);
   const load = useCallback(() => setVersion((v) => v + 1), []);
@@ -78,11 +80,30 @@ export default function ApplicationReviewClient({ id }: { id: string }) {
         {data.ready && status !== 'APPROVED' && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">Nothing missing</span>}
         {a.listingPath && <Link href={a.listingPath} target="_blank" className="text-xs font-semibold text-amber-700 underline">Live listing</Link>}
       </header>
-      <p className="text-xs text-gray-500">Registered {new Date(a.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · {a.city}</p>
+      <p className="text-xs text-gray-500">{data.update ? 'Sent' : 'Registered'} {new Date(a.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · {a.city}</p>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
         <div className="space-y-4">
-          <section aria-label="What to check" className="grid gap-2 sm:grid-cols-2">
+          {data.update && (
+            <section className="rounded-2xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-950">
+              <h2 className="font-semibold">Update to an existing listing</h2>
+              {['APPROVED', 'REJECTED', 'ARCHIVED'].includes(String(a.status).toUpperCase()) ? (
+                <p className="mt-0.5 text-xs">{String(a.status).toUpperCase() === 'APPROVED' ? `Approved — the listing is now version ${data.update.currentVersion ?? '—'}. Its versions are on the listing's Vendors form.` : 'Not applied — the live listing did not change.'}</p>
+              ) : (<>
+              <p className="mt-0.5 text-xs">Couples keep seeing the live listing (version {data.update.currentVersion ?? '—'}) until you approve this. Only what changes:</p>
+              {a.description && <p className="mt-2 rounded-lg bg-white/70 p-2 text-xs">Note from the vendor: {a.description}</p>}
+              <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs">{data.update.lines.length ? data.update.lines.map((l) => <li key={l}>{l}</li>) : <li>Nothing differs from the live listing any more.</li>}</ul>
+              {data.update.stale && (
+                <label className="mt-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
+                  <input type="checkbox" checked={seenNewer} onChange={(e) => setSeenNewer(e.target.checked)} className="mt-0.5 h-4 w-4" />
+                  <span>This was sent against version {data.update.baseVersion ?? '—'}; the listing is now version {data.update.currentVersion}. The changes above are shown against the current version — tick to confirm you checked them before approving.</span>
+                </label>
+              )}
+              </>)}
+            </section>
+          )}
+
+          {data.sections.length > 0 && <section aria-label="What to check" className="grid gap-2 sm:grid-cols-2">
             {data.sections.map((s) => {
               const m = MARK[s.mark];
               return (
@@ -94,9 +115,9 @@ export default function ApplicationReviewClient({ id }: { id: string }) {
                 </div>
               );
             })}
-          </section>
+          </section>}
 
-          <section className="rounded-2xl border border-gray-200 bg-white p-4 text-xs text-gray-700">
+          {!data.update && <section className="rounded-2xl border border-gray-200 bg-white p-4 text-xs text-gray-700">
             <h2 className="mb-2 text-sm font-semibold text-gray-900">Business details</h2>
             <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
               <div><dt className="inline font-semibold">Owner: </dt><dd className="inline">{a.ownerName}</dd></div>
@@ -111,12 +132,12 @@ export default function ApplicationReviewClient({ id }: { id: string }) {
             <div className="mt-3 border-t border-gray-100 pt-2">
               <ApplicationCategories id={a.id} status={a.status} categoryId={a.categoryId} additionalCategoryIds={a.additionalCategoryIds} categoryBlocks={a.categoryBlocks} onChanged={load} />
             </div>
-          </section>
+          </section>}
 
-          <section className="rounded-2xl border border-gray-200 bg-white p-4">
+          {!data.update && <section className="rounded-2xl border border-gray-200 bg-white p-4">
             <h2 className="mb-1 text-sm font-semibold text-gray-900">Photos and video</h2>
             <ApplicationMedia id={a.id} status={a.status} media={a.media} onChanged={load} />
-          </section>
+          </section>}
 
           {data.resume && (
             <section className={`rounded-2xl border p-4 text-xs ${data.resume.expired ? 'border-red-200 bg-red-50 text-red-800' : 'border-sky-200 bg-sky-50 text-sky-900'}`}>
@@ -142,6 +163,8 @@ export default function ApplicationReviewClient({ id }: { id: string }) {
               isFounder={isFounder}
               suggestedMessage={data.suggestedMessage}
               ownerPhone={a.ownerPhone}
+              acceptNewer={seenNewer}
+              isUpdate={!!data.update}
               historyVersion={a.media.map((m) => m.status + (m.isCover ? '*' : '')).join() + '|' + a.categoryId + a.additionalCategoryIds.join()}
               onChanged={async (body) => {
                 if (body.loginCode) setFirstCode(body.loginCode);
@@ -152,9 +175,11 @@ export default function ApplicationReviewClient({ id }: { id: string }) {
           </section>
         </div>
 
-        <aside aria-label="Public preview" className="lg:sticky lg:top-4 lg:self-start">
-          <ApplicationPreview app={a} categories={data.categories} />
-        </aside>
+        {!data.update && (
+          <aside aria-label="Public preview" className="lg:sticky lg:top-4 lg:self-start">
+            <ApplicationPreview app={a} categories={data.categories} />
+          </aside>
+        )}
       </div>
     </main>
   );

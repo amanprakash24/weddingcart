@@ -28,12 +28,13 @@ async function handleGET(_req: NextRequest, { params }: { params: Promise<{ id: 
 }
 
 async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await team())) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401, headers: noStore });
+  const user = await team();
+  if (!user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401, headers: noStore });
   try {
     const { id } = await params;
     const body = await readJsonBody(req);
     if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ success: false, error: 'Please check the venue details.' }, { status: 400, headers: noStore });
-    const saved = await venuePropertyService.save(id, body as VenueInput);
+    const saved = await venuePropertyService.save(id, body as VenueInput, user.id ?? null);
     try {
       revalidatePath('/venues/[slug]', 'page');
     } catch (err) {

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { vendorProfileVersionService } from '@/services/vendorProfileVersion.service';
 import { getSession } from '@/lib/auth/session';
 import { hasAdminRole } from '@/lib/auth/permissions';
 import { handleApiError } from '@/lib/errors';
@@ -19,6 +20,8 @@ async function handleGET(_req: NextRequest, { params }: { params: Promise<{ id: 
     const r = await vendorApplicationService.review(id);
     if (!r) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404, headers: noStore });
     const { app } = r;
+    // A vendor's update to their live listing (PR 8): only what changes, against the current version.
+    const update = app.kind === 'UPDATE' ? { ...(await vendorProfileVersionService.changes(app)), baseVersion: app.baseVersion } : null;
     return NextResponse.json({
       success: true,
       data: {
@@ -27,11 +30,12 @@ async function handleGET(_req: NextRequest, { params }: { params: Promise<{ id: 
           city: app.city, experience: app.experience, description: app.description, instagram: app.instagram, website: app.website,
           capabilities: app.capabilities, categoryId: app.categoryId, additionalCategoryIds: app.additionalCategoryIds, categoryBlocks: app.categoryBlocks,
           media: app.media.map(toMediaWire), vendorId: app.vendorId, listingPath: app.vendor ? `/${app.vendor.category.slug === 'venue' ? 'venues' : 'vendors'}/${app.vendor.slug}` : null,
-          createdAt: app.createdAt,
+          createdAt: app.createdAt, kind: app.kind,
         },
+        update,
         categories: r.categories,
-        sections: r.sections,
-        ready: r.ready,
+        sections: update ? [] : r.sections,
+        ready: update ? true : r.ready,
         suggestedMessage: r.suggestedMessage,
         resume: r.resume,
         history: r.history.map((e) => ({ ...e, fromStatus: e.fromStatus?.toLowerCase() ?? null, toStatus: e.toStatus.toLowerCase() })),

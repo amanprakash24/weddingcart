@@ -58,6 +58,10 @@ function makeMocks(
     vendorApplicationMedia: { findMany: mock(async () => media) },
     // The listing's one business, made at approval (PR 5).
     business: { findUnique: businessFindUnique, create: businessCreate },
+    // Version 1 of the new listing's public profile (PR 8): the row lock and the snapshot query, then the version row.
+    $queryRaw: mock(async () => [{ id: 'vendor-1', snapshot: { vendor: {} } }]),
+    vendorProfileVersion: { findFirst: mock(async () => null), create: mock(async () => ({})) },
+    vendor: { update: mock(async () => ({})) },
   };
 
   const prismaMock = { $transaction: mock(async (fn: (transactionClient: typeof tx) => Promise<unknown>) => fn(tx)) };

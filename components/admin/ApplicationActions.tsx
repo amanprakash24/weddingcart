@@ -21,6 +21,8 @@ export interface ApplicationActionsProps {
   // The review page (PR 7): the message Request info starts from, and the vendor's mobile for the WhatsApp button.
   suggestedMessage?: string;
   ownerPhone?: string;
+  acceptNewer?: boolean; // an update reviewed against the newer current version (PR 8)
+  isUpdate?: boolean; // a change to a live listing: "Approve update", not "Approve & List"
   onChanged: (answer: Answer) => void | Promise<void>;
 }
 
@@ -56,10 +58,11 @@ function historyLine(row: HistoryRow): string {
   if (row.kind === 'RECORDED') return `${to} when review history began`;
   if (row.kind === 'RESTORED') return `Restored to ${to}`;
   if (row.kind === 'RESUBMITTED') return row.message ?? 'The vendor sent more information';
+  if (row.kind === 'REQUESTED') return `Update requested: ${row.message ?? 'a change to the public listing'}`;
   return to === 'Approved' ? 'Approved and listed' : `Moved to ${to}`;
 }
 
-export default function ApplicationActions({ id, status, isFounder, historyVersion, suggestedMessage, ownerPhone, onChanged }: ApplicationActionsProps) {
+export default function ApplicationActions({ id, status, isFounder, historyVersion, suggestedMessage, ownerPhone, acceptNewer, isUpdate, onChanged }: ApplicationActionsProps) {
   const current = statusFromWire(status) ?? 'NEW';
   const [open, setOpen] = useState<ApplicationStatus | null>(null);
   const [text, setText] = useState('');
@@ -99,7 +102,7 @@ export default function ApplicationActions({ id, status, isFounder, historyVersi
       const res = await fetch(`/api/vendor-applications/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: statusToWire(to), reason: input.reason, message: input.message }),
+        body: JSON.stringify({ status: statusToWire(to), reason: input.reason, message: input.message, ...(acceptNewer ? { acceptNewer: true } : {}) }),
       });
       const body: Answer = await res.json().catch(() => ({}));
       if (!res.ok || !body.success) return setError(body.error ?? 'Could not save. Please try again.');
@@ -168,7 +171,7 @@ export default function ApplicationActions({ id, status, isFounder, historyVersi
               onClick={() => choose(s)}
               className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border bg-white px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${b.tone} ${open === s ? 'ring-2 ring-offset-1 ring-indigo-200' : ''}`}
             >
-              <Icon className="h-3.5 w-3.5" aria-hidden /> {busy && b.needs === 'nothing' ? 'Saving…' : b.label}
+              <Icon className="h-3.5 w-3.5" aria-hidden /> {busy && b.needs === 'nothing' ? 'Saving…' : isUpdate && s === 'APPROVED' ? 'Approve update' : b.label}
             </button>
           );
         })}

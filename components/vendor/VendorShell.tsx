@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
-import { ArrowLeftRight, LogOut, MoreHorizontal, Store, X } from 'lucide-react';
+import { ArrowLeftRight, LogOut, MoreHorizontal, Store, X, Globe } from 'lucide-react';
 import { canSeeScreen, screenOf, type WorkspaceView } from '@/lib/auth/workspaceView';
 import { PHONE_BAR, PHONE_MORE, PRIMARY, TO_CHECK_CHANGED } from './vendorNav';
 import VivahOsLogo, { VivahOsMark } from '@/components/vivah-os/VivahOsLogo';
@@ -47,6 +47,8 @@ export default function VendorShell({ children }: { children: ReactNode }) {
   // "I have paid" claims from the business's own couples that wait to be checked — a mark on Enquiries, on every screen.
   const [toCheck, setToCheck] = useState(0);
   const onProfile = pathname.startsWith('/vendor/profile');
+  // Screens reached from the sidebar's footer links, not the tab bar: their own name, never "Today".
+  const footerLabel = onProfile ? 'Business profile' : pathname.startsWith('/vendor/listing') ? 'Public listing' : 'Today';
   const onLogin = pathname.startsWith('/vendor/login');
 
   useEffect(() => {
@@ -124,7 +126,7 @@ export default function VendorShell({ children }: { children: ReactNode }) {
   const phoneMore = shown(PHONE_MORE);
   const active = primary.find((item) => item.isActive(pathname));
   // The browser tab names the product: "Enquiries · Venue OS" (the pages' own titles cannot know whether this is a venue).
-  const tabTitle = ws === undefined || isLogin ? null : `${active?.label ?? (pathname.startsWith('/vendor/profile') ? 'Business profile' : 'Today')} · ${productName}`;
+  const tabTitle = ws === undefined || isLogin ? null : `${active?.label ?? footerLabel} · ${productName}`;
   useEffect(() => {
     if (tabTitle) document.title = tabTitle;
   }, [tabTitle]);
@@ -195,6 +197,9 @@ export default function VendorShell({ children }: { children: ReactNode }) {
           <Link href="/vendor/profile" className="flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm text-[#CBD5E1] hover:bg-white/[0.06] hover:text-white">
             <Store className="h-4 w-4" aria-hidden /> Business profile
           </Link>
+          <Link href="/vendor/listing" className="flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm text-[#CBD5E1] hover:bg-white/[0.06] hover:text-white">
+            <Globe className="h-4 w-4" aria-hidden /> Public listing
+          </Link>
           {ws?.several && (
             <a href="/workspace" className="flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm text-[#CBD5E1] hover:bg-white/[0.06] hover:text-white">
               <ArrowLeftRight className="h-4 w-4" aria-hidden /> Switch business
@@ -215,7 +220,7 @@ export default function VendorShell({ children }: { children: ReactNode }) {
           <VivahOsMark size={30} />
           <span className="flex min-w-0 flex-col leading-tight">
             <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-primary-text)]">{productName}</span>
-            <span className="truncate text-sm font-bold text-[var(--color-text-primary)]">{active?.label ?? 'Today'}{ws?.several ? ` · ${ws.name}` : ''}</span>
+            <span className="truncate text-sm font-bold text-[var(--color-text-primary)]">{active?.label ?? footerLabel}{ws?.several ? ` · ${ws.name}` : ''}</span>
           </span>
         </span>
         <button type="button" onClick={logout} aria-label="Log out" className="rounded-lg p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-bg-surface-muted)]">

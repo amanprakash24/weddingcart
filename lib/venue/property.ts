@@ -344,3 +344,19 @@ export const PUBLIC_SPACE_SELECT = {
   publicName: true, showPublicly: true, active: true, sortOrder: true, spaceKind: true, indoor: true, seatedCapacity: true, floatingCapacity: true,
   areaSqft: true, airConditioned: true, amenities: true, photos: true, priceType: true, priceUnit: true, priceFrom: true, priceTo: true,
 } as const;
+
+// Older venue listings (before the vendor registration revamp) may have no property type and halls with no capacity. Nothing is
+// guessed for them and nothing old is changed: the vendor (or the team, with the property tool) fills these in, and the first fill
+// goes through review like any other change, because couples will read it. Until then the page simply leaves them out.
+export function missingForPage(v: VenueInput | null | undefined): string[] {
+  const out: string[] = [];
+  if (!v?.property?.propertyType) out.push('Property type (banquet, hotel, lawn …)');
+  const spaces = (v?.spaces ?? []).filter((s) => (s.name ?? '').trim());
+  if (spaces.length === 0) out.push('At least one hall or lawn with its capacity');
+  for (const s of spaces) {
+    const seated = Number(s.seatedCapacity ?? 0);
+    const floating = Number(s.floatingCapacity ?? 0);
+    if (!(seated > 0) && !(floating > 0)) out.push(`Capacity of ${String(s.name).trim()}`);
+  }
+  return out;
+}

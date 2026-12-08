@@ -216,6 +216,7 @@ export default function ProfileScreen() {
               ? 'This is what your customers see at the top of every quotation and invoice you send.'
               : `Your name, logo and photos appear on every quotation and invoice you send. Add ${p.missing.map((m) => PROFILE_STEP_WORDS[m]).join(', ').replace(/, ([^,]*)$/, ' and $1')} — your bookings and enquiries are open meanwhile.`}
           </p>
+          <Link href="/vendor/listing" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[#F3D9A4] underline underline-offset-4">Change what couples see on your Shaadi Shopping listing</Link>
           <ol className="mt-6 flex flex-wrap gap-2">
             {steps.map((s) => (
               <li key={s.words} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ${s.done ? 'bg-[#E8C98A] text-[#2A0614]' : 'border border-[#E8C98A]/40 text-[#F3D9A4]'}`}>

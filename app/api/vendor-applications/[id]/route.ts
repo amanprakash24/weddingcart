@@ -51,7 +51,7 @@ async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: s
 
     const result = await vendorApplicationService.updateStatus(
       id,
-      { to: status, reason: typeof body.reason === 'string' ? body.reason : null, message: typeof body.message === 'string' ? body.message : null },
+      { to: status, reason: typeof body.reason === 'string' ? body.reason : null, message: typeof body.message === 'string' ? body.message : null, acceptNewer: body.acceptNewer === true },
       actorId,
     );
     if (!result) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });

@@ -10,7 +10,7 @@ type Tx = Prisma.TransactionClient;
 // categories (PR 3): every category the listing is found under, primary first — only what a page shows (never the admin's
 // reason for going past the limit).
 const withRelations = {
-  packages: true,
+  packages: { where: { hidden: false } }, // a package the vendor hid is never read for a page (PR 8)
   faqs: true,
   categories: {
     select: {
