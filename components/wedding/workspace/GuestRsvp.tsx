@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { QUICK_ADD_EVENT, type QuickAdd } from '@/lib/customer/whatsNext';
 import { partySize, partyWords, stepCount } from '@/lib/guest/party';
 import { inviteMessage, reminderMessage, tallyByFunction, waNumber, whatsappLink } from '@/lib/guest/invite';
+import { BulkAddSheet, BulkEditSheet } from '@/components/wedding/workspace/GuestBulk';
 
 // Guest management (Client OS phase 1, founder-approved design 19–20 Nov 2026). Used by the couple's My Wedding
 // (clientMode) and the staff wedding workspace. Each guest has a side, family group, relation, VIP flag, "comes with",
@@ -64,6 +65,12 @@ export default function GuestRsvp({ weddingId, events, initialGuests, clientMode
   const [vipOnly, setVipOnly] = useState(false);
   // Inviting (7 Dec 2026): show only the guests still to invite, still to answer, or with no number.
   const [inviteView, setInviteView] = useState<'all' | 'notInvited' | 'waiting' | 'noNumber'>('all');
+  // Many at once (7 Dec 2026): the "Add many" sheet, choosing guests to change together, and what was just done.
+  const [bulkAdd, setBulkAdd] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulkEdit, setBulkEdit] = useState(false);
+  const [notice, setNotice] = useState('');
   const [byFamily, setByFamily] = useState(true);
   const [editing, setEditing] = useState<Guest | 'new' | null>(null);
   const [form, setForm] = useState<Form | null>(null);
@@ -226,7 +233,12 @@ export default function GuestRsvp({ weddingId, events, initialGuests, clientMode
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#A2683A]">Guests &amp; RSVP</p>
           <h2 id="guests-title" className="mt-1 font-[family-name:var(--font-playfair)] text-3xl font-semibold text-[#7A2236]">Guests</h2>
         </div>
-        {!readOnly && <button type="button" className={gold} onClick={() => open('new')}>Add a guest</button>}
+        {!readOnly && (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={ghost} onClick={() => { setNotice(''); setBulkAdd(true); }}>Add many</button>
+            <button type="button" className={gold} onClick={() => open('new')}>Add a guest</button>
+          </div>
+        )}
       </div>
 
       <div role="tablist" aria-label="Whose guests" className={`${card} mt-4 inline-flex gap-1 rounded-full p-1`}>
@@ -314,6 +326,19 @@ export default function GuestRsvp({ weddingId, events, initialGuests, clientMode
       </div>
 
       {error && !form && <p role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {notice && <p role="status" className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">{notice}</p>}
+      {!readOnly && guests.length > 1 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button type="button" aria-pressed={selecting} onClick={() => { setSelecting(!selecting); setPicked(new Set()); }} className={`${ghost} min-h-11`}>
+            {selecting ? 'Done selecting' : 'Select guests to change together'}
+          </button>
+          {selecting && (
+            <button type="button" onClick={() => setPicked(picked.size === list.length ? new Set() : new Set(list.map((g) => g.id)))} className={`${ghost} min-h-11`}>
+              {picked.size === list.length ? 'Clear' : `Select all shown (${list.length})`}
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="mt-4 flex flex-wrap items-start gap-4">
         <div className={`${card} min-w-0 flex-[999_1_560px] p-2`} aria-label="Guest list">
@@ -339,6 +364,11 @@ export default function GuestRsvp({ weddingId, events, initialGuests, clientMode
                     <li key={g.id} className={`grid grid-cols-1 gap-2 rounded-2xl px-3 py-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,2.2fr)_auto] sm:items-center ${selected ? 'bg-[#FFEFF2] ring-1 ring-[#F7C7D2]' : 'hover:bg-[#FFF6F4]'}`}>
                       <div className="min-w-0">
                         <p className="flex items-center gap-1.5 text-sm font-semibold">
+                          {selecting && (
+                            <label className="-my-2 -ml-2 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
+                              <input type="checkbox" checked={picked.has(g.id)} onChange={() => { const n = new Set(picked); if (n.has(g.id)) n.delete(g.id); else n.add(g.id); setPicked(n); }} aria-label={`Select ${g.name}`} className="h-5 w-5 accent-[#D9466F]" />
+                            </label>
+                          )}
                           <span className="truncate">{g.name}</span>
                           {g.isVip && <span className={`${chip} bg-[#FBE5D3] text-[#8C5A1E]`}>VIP</span>}
                           {s && <span className={`${chip} ${s.cls}`}>{s.word}</span>}
@@ -463,6 +493,22 @@ export default function GuestRsvp({ weddingId, events, initialGuests, clientMode
           </form>
         )}
       </div>
+
+      {/* Select bar: above the phone's bottom tab bar in My Wedding (shown below lg); the same height is harmless in the team's workspace */}
+      {selecting && picked.size > 0 && (
+        <div className="sticky z-50 mt-3 flex items-center justify-between gap-2 rounded-2xl bg-[#3A2224] px-4 py-2 text-white shadow-lg bottom-[calc(env(safe-area-inset-bottom,0px)+96px)] lg:bottom-3">
+          <span className="text-[15px] font-semibold">{picked.size} selected</span>
+          <button type="button" onClick={() => setBulkEdit(true)} className={`${rose} h-11 px-6`}>Change</button>
+        </div>
+      )}
+      {bulkAdd && (
+        <BulkAddSheet base={base} events={events.map((e) => ({ id: e.id, label: `${fnName(e)}${e.date ? ` · ${shortDate(e.date)}` : ''}` }))} existing={guests} groups={groupNames}
+          onClose={() => setBulkAdd(false)} onDone={(gs, words) => { setGuests(gs); setBulkAdd(false); setNotice(words); }} />
+      )}
+      {bulkEdit && (
+        <BulkEditSheet base={base} events={events.map((e) => ({ id: e.id, label: `${fnName(e)}${e.date ? ` · ${shortDate(e.date)}` : ''}` }))} groups={groupNames} guestIds={[...picked]}
+          onClose={() => setBulkEdit(false)} onDone={(gs, words) => { setGuests(gs as Guest[]); setBulkEdit(false); setSelecting(false); setPicked(new Set()); setNotice(words); }} />
+      )}
     </section>
   );
 }

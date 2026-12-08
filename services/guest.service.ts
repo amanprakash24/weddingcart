@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { NotFoundError, ValidationError } from '@/lib/errors';
 import { GuestRsvpStatus, type GuestSide } from '@/generated/prisma/enums';
 import { invitedEventIds, answersForInvited } from '@/lib/guest/invitations';
+import { toRows } from '@/lib/guest/bulk';
+import type { BulkAddInput, BulkEditInput } from '@/lib/guest/bulkInput';
 
 export type GuestInput = {
   name: string;
@@ -136,6 +138,59 @@ export const guestService = {
     const guest = await prisma.guest.findFirst({ where: { id: guestId, weddingId }, select: { id: true } });
     if (!guest) throw new NotFoundError('Guest', guestId);
     return prisma.$transaction((tx) => tx.guest.update({ where: { id: guestId }, data: { invitedAt: new Date() }, select: { id: true, invitedAt: true } }));
+  },
+
+  // Many guests at once (7 Dec 2026): from a pasted list or the phone's contacts. Anyone already on the list (same mobile, or the
+  // same name without a number) or twice in this batch is skipped, so pressing Add twice never doubles a list. One transaction.
+  async createMany(weddingId: string, input: BulkAddInput) {
+    const wedding = await assertWedding(weddingId);
+    const eventIds = new Set(wedding.events.map((e) => e.id));
+    if (input.functionIds?.some((id) => !eventIds.has(id))) throw new ValidationError('A function does not belong to this wedding');
+    const existing = await prisma.guest.findMany({ where: { weddingId }, select: { name: true, phone: true } });
+    const fresh = toRows(input.guests.map((g) => ({ name: g.name, phone: g.phone ?? null })), existing).filter((r) => !r.duplicate);
+    const rows = fresh.map((r) => ({
+      id: randomUUID(),
+      weddingId,
+      rsvpToken: randomUUID(),
+      ...normalize({ name: r.name, phone: r.phone, side: input.side ?? null, familyGroup: input.familyGroup ?? null }),
+    }));
+    if (rows.length) {
+      await prisma.$transaction(async (tx) => {
+        await tx.guest.createMany({ data: rows });
+        if (input.functionIds?.length) {
+          await tx.guestFunctionResponse.createMany({
+            data: rows.flatMap((g) => input.functionIds!.map((weddingEventId) => ({ guestId: g.id, weddingEventId, status: GuestRsvpStatus.PENDING }))),
+            skipDuplicates: true,
+          });
+        }
+      });
+    }
+    return { added: rows.length, skipped: input.guests.length - rows.length };
+  },
+
+  // Change side, family group or invited functions for many guests at once (7 Dec 2026). Only what was sent changes. Functions:
+  // the guests are invited to exactly those; an answer already given for a function they stay invited to is kept.
+  async updateMany(weddingId: string, input: BulkEditInput) {
+    const wedding = await assertWedding(weddingId);
+    const eventIds = new Set(wedding.events.map((e) => e.id));
+    if (input.functionIds?.some((id) => !eventIds.has(id))) throw new ValidationError('A function does not belong to this wedding');
+    const ids = (await prisma.guest.findMany({ where: { weddingId, id: { in: [...new Set(input.guestIds)] } }, select: { id: true } })).map((g) => g.id);
+    if (!ids.length) throw new NotFoundError('Guest', input.guestIds[0]);
+    const data = {
+      ...(input.side !== undefined ? { side: input.side } : {}),
+      ...(input.familyGroup !== undefined ? { familyGroup: text(input.familyGroup) } : {}),
+    };
+    await prisma.$transaction(async (tx) => {
+      if (Object.keys(data).length) await tx.guest.updateMany({ where: { weddingId, id: { in: ids } }, data });
+      if (input.functionIds?.length) {
+        await tx.guestFunctionResponse.deleteMany({ where: { guestId: { in: ids }, weddingEventId: { notIn: input.functionIds } } });
+        await tx.guestFunctionResponse.createMany({
+          data: ids.flatMap((guestId) => input.functionIds!.map((weddingEventId) => ({ guestId, weddingEventId, status: GuestRsvpStatus.PENDING }))),
+          skipDuplicates: true,
+        });
+      }
+    });
+    return { updated: ids.length };
   },
 
   async listForClient(weddingId: string, userId: string) {
