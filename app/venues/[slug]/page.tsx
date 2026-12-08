@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { venuePublicPropertyService } from '@/services/venuePublicProperty.service';
 import type { Metadata } from 'next';
 import { JsonLd } from '@/components/JsonLd';
 import VenuePage from '@/components/listing/VenuePage';
@@ -71,6 +72,8 @@ export default async function VenueSlugPage({ params }: { params: Promise<{ slug
   // Only public fields reach the browser: no owner name, phone or email.
   const vendor = toPublicVendor(toLegacyVendor(row, 'venue')) as Vendor;
   const verified = await reviewService.publicForVendor(row.id).catch(() => null);
+  // The venue's halls, lawns and rooms as approved for the public (PR 5): public names only, never Venue OS's own names.
+  const property = await venuePublicPropertyService.forListing(row).catch(() => null);
   const url = `${BASE_URL}/venues/${view.slug}`;
 
   const venueJsonLd = {
@@ -104,7 +107,7 @@ export default async function VenueSlugPage({ params }: { params: Promise<{ slug
       <JsonLd data={venueJsonLd} />
       <JsonLd data={breadcrumbJsonLd} />
       {faqJsonLd && <JsonLd data={faqJsonLd} />}
-      <VenuePage view={view} vendor={vendor} verified={verified} />
+      <VenuePage view={view} vendor={vendor} verified={verified} property={property} />
     </>
   );
 }

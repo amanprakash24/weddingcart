@@ -333,6 +333,17 @@ describe('POST /api/vendor-applications — request validation', () => {
     expect(input.capabilities).toEqual(['HALDI', 'SANGEET']);
   });
 
+  // The Venues block's property, halls and rooms (PR 5) must reach the service: the schema must not drop it as an unknown key.
+  test("each category block's venue section reaches vendorApplicationService.create", async () => {
+    const store = makeLoginAttemptStore();
+    const { POST, create } = await loadRouteWith(store);
+    const venue = { property: { propertyType: 'BANQUET' }, spaces: [{ name: 'Main Hall', seatedCapacity: 300 }] };
+    const res = await POST(postRequest({ ...VALID_BODY, categoryBlocks: { 'cat-1': { pricing: { priceType: 'ON_QUOTE' }, venue } } }));
+    expect(res.status).toBe(201);
+    const [input] = create.mock.calls[0] as [{ categoryBlocks: Record<string, { venue?: unknown }> }];
+    expect(input.categoryBlocks['cat-1'].venue).toEqual(venue);
+  });
+
   test('an invalid capability value is rejected before the service is invoked', async () => {
     const store = makeLoginAttemptStore();
     const { POST, create } = await loadRouteWith(store);

@@ -2,9 +2,8 @@ import { prisma } from '@/lib/prisma';
 import { listingMedia } from '@/lib/vendorApplication/media';
 import type { Scope } from '@/lib/ownership/scope';
 import { effectivePermissions, type MemberRole, type Permission } from '@/lib/auth/permissions';
-import { photosFromRegistration } from '@/lib/venue/profile';
 import { productOfBusiness, type Product } from '@/lib/productName';
-import { ONBOARDING_UPLOAD_FOLDER, isOnboardingVideo } from '@/lib/onboardingUpload';
+import { findOrCreateListingBusiness } from '@/services/listingBusiness';
 
 // A person's place in a business (7 Oct 2026):  Person (User) → Business Membership → Role → Permissions.
 //
@@ -56,6 +55,7 @@ export function createVenueBusinessService(deps: VenueBusinessDeps = defaultDeps
   async function ensureOwnerMembership(userId: string): Promise<void> {
     const profile = await deps.db.vendorProfile.findUnique({ where: { userId }, select: { vendorId: true, vendor: { select: { name: true } } } });
     if (!profile) return;
+    // Usually approval already made it (PR 5); otherwise it is made now, through the one find-or-create step.
     let business = await deps.db.business.findUnique({ where: { vendorId: profile.vendorId }, select: { id: true, kind: true } });
     if (!business) {
       // Only what the team approved, one photo at a time (vendor registration plan, PR 2, 8 Dec 2026): the approved photos, the
@@ -64,19 +64,8 @@ export function createVenueBusinessService(deps: VenueBusinessDeps = defaultDeps
         where: { vendorId: profile.vendorId },
         select: { status: true, media: { select: { id: true, kind: true, url: true, position: true, status: true, isCover: true } } },
       });
-      const approved = application?.status === 'APPROVED';
-      const shown = approved ? listingMedia(application.media) : { images: [], video: null };
-      const photos = photosFromRegistration(shown.images, deps.cloudName(), ONBOARDING_UPLOAD_FOLDER);
-      const video = shown.video && isOnboardingVideo(shown.video, deps.cloudName()) ? { videoUrl: shown.video, videoStatus: 'APPROVED' as const } : {};
-      try {
-        business = await deps.db.business.create({
-          data: { name: profile.vendor.name, kind: 'VENDOR', vendorId: profile.vendorId, ...video, ...(photos.length ? { photos: { create: photos.map((url) => ({ url })) } } : {}) },
-          select: { id: true, kind: true },
-        });
-      } catch (err) {
-        if (!isUniqueViolation(err)) throw err; // two first requests at once: the other one created it
-        business = await deps.db.business.findUnique({ where: { vendorId: profile.vendorId }, select: { id: true, kind: true } });
-      }
+      const shown = application?.status === 'APPROVED' ? listingMedia(application.media) : { images: [], video: null };
+      business = await findOrCreateListingBusiness(deps.db, { vendorId: profile.vendorId, name: profile.vendor.name, images: shown.images, video: shown.video, cloudName: deps.cloudName() });
     }
     if (!business || business.kind !== 'VENDOR') return;
     const member = await deps.db.businessMember.findUnique({ where: { businessId_userId: { businessId: business.id, userId } }, select: { role: true } });

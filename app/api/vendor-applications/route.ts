@@ -69,7 +69,7 @@ const schema = z.object({
   portfolioImages: z.array(z.string().trim().url()).max(10).optional(),
   foodMenuImages: z.array(z.string().trim().url()).max(5).optional(),
   // Each chosen category's price and packages (PR 4), keyed by category id; checked in lib/vendorCategories/blocks.ts.
-  categoryBlocks: z.record(z.string().max(64), z.object({ pricing: z.record(z.string(), z.unknown()).nullable().optional(), packages: z.array(z.record(z.string(), z.unknown())).max(20).optional() })).optional().nullable(),
+  categoryBlocks: z.record(z.string().max(64), z.object({ pricing: z.record(z.string(), z.unknown()).nullable().optional(), packages: z.array(z.record(z.string(), z.unknown())).max(20).optional(), venue: z.record(z.string(), z.unknown()).nullable().optional() })).optional().nullable(),
   // The one tour video (25 Oct 2026): optional; when sent it must be a video our signature put in our storage (checked below).
   tourVideo: z.string().trim().max(500).optional(),
   // Which wedding functions this vendor/venue serves (docs/wedding-os/11-vivah-os-ux-architecture.md §15).

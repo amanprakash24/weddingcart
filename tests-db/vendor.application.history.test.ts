@@ -50,6 +50,9 @@ dbDescribe('vendor application review history (real database)', () => {
     const owners = await app.prisma.user.findMany({ where: { phone: { in: phones } }, select: { id: true } });
     await app.prisma.vendorProfile.deleteMany({ where: { userId: { in: owners.map((o) => o.id) } } });
     await app.prisma.vendorCapability.deleteMany({ where: { vendorId: { in: vendorIds } } });
+    // Approval makes the listing's business (PR 5): it goes with the listing; its members first.
+    await app.prisma.businessMember.deleteMany({ where: { business: { vendorId: { in: vendorIds } } } });
+    await app.prisma.business.deleteMany({ where: { vendorId: { in: vendorIds } } });
     await app.prisma.vendor.deleteMany({ where: { id: { in: vendorIds } } });
     await app.prisma.userRole.deleteMany({ where: { userId: { in: [...owners.map((o) => o.id), staffId, founderId] } } });
     await app.prisma.user.deleteMany({ where: { id: { in: [...owners.map((o) => o.id), staffId, founderId] } } });

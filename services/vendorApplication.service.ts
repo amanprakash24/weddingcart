@@ -13,11 +13,14 @@ import { Prisma } from '@/generated/prisma/client';
 import type { ApplicationStatus, MediaReviewStatus, WeddingEventType } from '@/generated/prisma/client';
 import { checkStatusChange, restoreTarget, type StatusChangeInput } from '@/lib/vendorApplication/status';
 import { checkCategorySelection } from '@/lib/vendorCategories/limits';
-import { blockFor, checkCategoryBlocks, keepBlocks, type BlockInput } from '@/lib/vendorCategories/blocks';
+import { blockFor, checkCategoryBlocks, keepBlocks, spacePhotos, type BlockInput } from '@/lib/vendorCategories/blocks';
 import { listingPriceCopy } from '@/lib/vendorCategories/pricing';
 import { isOnboardingImage } from '@/lib/onboardingUpload';
 import { cloudName } from '@/lib/onboardingVideo';
 import { writeCategoryPricing } from '@/services/vendorCategory.service';
+import { findOrCreateListingBusiness } from '@/services/listingBusiness';
+import { applyVenueSection } from '@/services/venueProperty.service';
+import type { Venue } from '@/lib/venue/property';
 import { approvalBlocker, canReviewMedia, checkMediaAction, coverAfter, listingMedia, mediaFromSubmission, type MediaAction, type MediaItem } from '@/lib/vendorApplication/media';
 
 type Tx = Prisma.TransactionClient;
@@ -225,8 +228,8 @@ export const vendorApplicationService = {
       foodMenuImages: data.foodMenuImages,
       tourVideo: data.tourVideo,
       capabilities: data.capabilities,
-      // One row per photo, menu card and video, each waiting for its own review (PR 2).
-      media: { create: mediaFromSubmission(data) },
+      // One row per photo, menu card and video, each waiting for its own review (PR 2). Space photos (PR 5) are photos too.
+      media: { create: mediaFromSubmission({ ...data, portfolioImages: [...(data.portfolioImages ?? []), ...spacePhotos(blocks.value)] }) },
     });
   },
 
@@ -277,6 +280,17 @@ export const vendorApplicationService = {
           const block = blockFor(existing.categoryBlocks, row.categoryId);
           if (block) await writeCategoryPricing(tx, row, block.pricing, block.packages);
         }
+      }
+      // The listing's one Vivah OS business is made now (PR 5, decision 3), through the one find-or-create step; first sign-in later
+      // only adds the owner. A venue's halls, rooms and property are written onto it.
+      const shown = listingMedia(media);
+      const business = await findOrCreateListingBusiness(tx, { vendorId: vendor.id, name: vendor.name, images: shown.images, video: shown.video, cloudName: cloudName() });
+      const venueBlock = Object.values((existing.categoryBlocks ?? {}) as Record<string, unknown>)
+        .map((b) => b as { venue?: Venue })
+        .find((b) => b?.venue)?.venue;
+      if (venueBlock && business.kind === 'VENDOR') {
+        const approvedPhotos = new Set(media.filter((m) => m.kind === 'PHOTO' && m.status === 'APPROVED').map((m) => m.url));
+        await applyVenueSection(tx, { vendorId: vendor.id, businessId: business.id, venue: venueBlock, approvedPhotos });
       }
       const updated = await vendorApplicationRepository.update(id, { vendor: { connect: { id: vendor.id } } }, tx);
       return issuedLoginCode ? { ...updated, issuedLoginCode } : { ...updated, existingLogin: true };

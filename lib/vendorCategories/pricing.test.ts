@@ -68,7 +68,7 @@ describe('category pricing (PR 4)', () => {
 });
 
 describe('registration blocks (PR 4)', () => {
-  const chosen = [{ id: 'c1', slug: 'venue', name: 'Venues' }, { id: 'c2', slug: 'accommodation', name: 'Accommodation' }];
+  const chosen = [{ id: 'c1', slug: 'catering', name: 'Catering' }, { id: 'c2', slug: 'accommodation', name: 'Accommodation' }];
   test('none sent = an older form: accepted, no prices', () => {
     expect(checkCategoryBlocks(undefined, chosen, own)).toEqual({ ok: true, value: null });
   });
@@ -82,7 +82,7 @@ describe('registration blocks (PR 4)', () => {
     const r = checkCategoryBlocks({ c1: { pricing: { priceType: 'FIXED', priceUnit: 'PER_PLATE', priceFrom: 900 } }, c2: { pricing: { priceType: 'FIXED', priceUnit: 'COMPLIMENTARY' } } }, chosen, own);
     expect(r.ok).toBe(true);
     const blocks = r.ok ? r.value : null;
-    expect(blockFor(blocks, 'c1')).toMatchObject({ version: 1, pricing: { priceFrom: 900 } });
+    expect(blockFor(blocks, 'c1')).toMatchObject({ version: 2, pricing: { priceFrom: 900 } });
     expect(Object.keys(keepBlocks(blocks, ['c2', 'c3']) ?? {})).toEqual(['c2']);
     expect(keepBlocks(blocks, ['c3'])).toBeNull();
     expect(blockFor(null, 'c1')).toBeNull();

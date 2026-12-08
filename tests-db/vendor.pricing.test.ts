@@ -43,6 +43,9 @@ dbDescribe('vendor category pricing (real database)', () => {
     const owners = await app.prisma.user.findMany({ where: { phone: { in: phones } }, select: { id: true } });
     await app.prisma.vendorProfile.deleteMany({ where: { userId: { in: owners.map((o) => o.id) } } });
     await app.prisma.vendorCapability.deleteMany({ where: { vendorId: { in: ids } } });
+    // Approval makes the listing's business (PR 5): it goes with the listing; its members first.
+    await app.prisma.businessMember.deleteMany({ where: { business: { vendorId: { in: ids } } } });
+    await app.prisma.business.deleteMany({ where: { vendorId: { in: ids } } });
     await app.prisma.vendor.deleteMany({ where: { id: { in: ids } } });
     await app.prisma.userRole.deleteMany({ where: { userId: { in: [...owners.map((o) => o.id), staffId] } } });
     await app.prisma.user.deleteMany({ where: { id: { in: [...owners.map((o) => o.id), staffId] } } });

@@ -45,6 +45,8 @@ function makeMocks(
   const vendorApplicationUpdateMany = mock(async () => ({ count: claimCount }));
   const eventCreate = mock(async (args: { data: Record<string, unknown> }) => args.data);
   const eventFindFirst = mock(async () => lastArchive);
+  const businessFindUnique = mock(async (): Promise<{ id: string; kind: 'VENDOR' } | null> => null);
+  const businessCreate = mock(async () => ({ id: 'business-1', kind: 'VENDOR' as const }));
 
   const tx = {
     user: { findUnique: userFindUnique, create: userCreate, update: userUpdate },
@@ -54,6 +56,8 @@ function makeMocks(
     vendorApplication: { updateMany: vendorApplicationUpdateMany },
     vendorApplicationEvent: { create: eventCreate, findFirst: eventFindFirst },
     vendorApplicationMedia: { findMany: mock(async () => media) },
+    // The listing's one business, made at approval (PR 5).
+    business: { findUnique: businessFindUnique, create: businessCreate },
   };
 
   const prismaMock = { $transaction: mock(async (fn: (transactionClient: typeof tx) => Promise<unknown>) => fn(tx)) };
@@ -64,7 +68,7 @@ function makeMocks(
   };
   const vendorRepository = { create: mock(async () => ({ id: 'vendor-1' })) };
 
-  return { prismaMock, vendorApplicationRepository, vendorRepository, vendorCapabilityCreateMany, vendorCreate: vendorRepository.create, vendorProfileCreate, userUpdate, userFindUnique, vendorApplicationUpdateMany, eventCreate };
+  return { prismaMock, vendorApplicationRepository, vendorRepository, vendorCapabilityCreateMany, vendorCreate: vendorRepository.create, vendorProfileCreate, userUpdate, userFindUnique, vendorApplicationUpdateMany, eventCreate, businessFindUnique, businessCreate };
 }
 
 async function loadServiceWith(mocks: ReturnType<typeof makeMocks>) {
@@ -90,6 +94,9 @@ describe('vendorApplicationService.updateStatus — capability copy on approval'
       { vendorId: 'vendor-1', function: 'SANGEET' },
     ]);
     expect(args.skipDuplicates).toBe(true);
+    // PR 5: the listing's Vivah OS business is made by approval, once, linked to the new listing.
+    expect(mocks.businessCreate).toHaveBeenCalledTimes(1);
+    expect((mocks.businessCreate.mock.calls[0] as unknown as [{ data: { vendorId: string; kind: string } }])[0].data).toMatchObject({ vendorId: 'vendor-1', kind: 'VENDOR' });
   });
 
   test('approving an application with no capabilities selected does not call createMany at all', async () => {

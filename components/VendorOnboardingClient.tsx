@@ -7,6 +7,8 @@ import { CheckCircle, ArrowLeft, Sparkles, Phone, Mail, MapPin, Briefcase, India
 import { Category } from '@/types';
 import { MAX_ADDITIONAL, MAX_CATEGORIES } from '@/lib/vendorCategories/limits';
 import CategoryPricingFields, { emptyPricing, pricingPayload, type PricingDraft } from '@/components/vendorCategories/CategoryPricingFields';
+import VenueSectionFields, { emptyVenue, venuePayload, type VenueDraft } from '@/components/vendorCategories/VenueSectionFields';
+import { VENUE_SLUG } from '@/lib/vendorCategories/blocks';
 import { INDIAN_MOBILE_ERROR, normalizeIndianMobile } from '@/lib/indianPhone';
 import { extractFieldErrors, summarizeFieldErrors, type FieldErrors } from '@/lib/apiFieldErrors';
 import { ONBOARDING_VIDEO_LIMITS } from '@/lib/onboardingUpload';
@@ -86,6 +88,8 @@ export default function VendorOnboardingClient() {
 
   // Each chosen category's price and packages (PR 4), keyed by category id.
   const [pricing, setPricing] = useState<Record<string, PricingDraft>>({});
+  // The Venues section (PR 5): property, spaces, rooms, same-day capacity.
+  const [venue, setVenue] = useState<VenueDraft>(emptyVenue);
   const chosenCategories = [form.category, ...form.additionalCategoryIds]
     .map((id) => categories.find((c) => c.id === id))
     .filter((c): c is Category => Boolean(c));
@@ -112,6 +116,21 @@ export default function VendorOnboardingClient() {
     }));
   const toggleCapability = (value: string) =>
     setForm((f) => ({ ...f, capabilities: f.capabilities.includes(value) ? f.capabilities.filter((c) => c !== value) : [...f.capabilities, value] }));
+
+  // One photo to our storage, for a hall or lawn (PR 5); the URL, or null with the reason shown.
+  const uploadOne = async (file: File): Promise<string | null> => {
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(UPLOAD_ENDPOINT, { method: 'POST', body: fd });
+      const data = await res.json();
+      if (data.success) return data.url as string;
+      setError(data.error || 'Image upload failed. Please try again.');
+    } catch {
+      setError('Image upload failed. Please try again.');
+    }
+    return null;
+  };
 
   const handleImageUpload = async (index: 0 | 1 | 2, file: File) => {
     setImgUploading((prev) => { const n = [...prev] as [boolean,boolean,boolean]; n[index] = true; return n; });
@@ -236,7 +255,10 @@ export default function VendorOnboardingClient() {
         body: JSON.stringify({
           ...form,
           ownerPhone,
-          categoryBlocks: Object.fromEntries(chosenCategories.map((c) => [c.id, pricingPayload(pricing[c.id] ?? emptyPricing())])),
+          categoryBlocks: Object.fromEntries(chosenCategories.map((c) => [
+            c.id,
+            { ...pricingPayload(pricing[c.id] ?? emptyPricing()), ...(c.slug === VENUE_SLUG && { venue: venuePayload(venue) }) },
+          ])),
           portfolioImages: images,
           ...(menus.length > 0 && { foodMenuImages: menus }),
           ...(tourVideo && { tourVideo }),
@@ -479,6 +501,12 @@ export default function VendorOnboardingClient() {
                       value={pricing[c.id] ?? emptyPricing()}
                       onChange={(v) => setPricing((p) => ({ ...p, [c.id]: v }))}
                     />
+                    {c.slug === VENUE_SLUG && (
+                      <div className="mt-5 border-t border-gray-100 pt-4">
+                        <h4 className="mb-3 text-sm font-semibold text-gray-900">Your venue</h4>
+                        <VenueSectionFields value={venue} onChange={setVenue} upload={uploadOne} />
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
