@@ -205,7 +205,8 @@ export const vendorService = {
         // The form's package list is the MAIN category's (PR 4): packages of the listing's other categories are set in the
         // per-category Pricing editor and are left alone here.
         const primary = await tx.vendorCategory.findFirst({ where: { vendorId: id, isPrimary: true }, select: { id: true } });
-        await tx.vendorPackage.deleteMany({ where: { vendorId: id, OR: [{ vendorCategoryId: null }, ...(primary ? [{ vendorCategoryId: primary.id }] : [])] } });
+        // A package the vendor hid is not on this form, so it is kept (PR 8).
+        await tx.vendorPackage.deleteMany({ where: { vendorId: id, hidden: false, OR: [{ vendorCategoryId: null }, ...(primary ? [{ vendorCategoryId: primary.id }] : [])] } });
         if (packages.length) {
           await tx.vendorPackage.createMany({
             data: packages.map((p) => ({

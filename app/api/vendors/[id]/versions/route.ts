@@ -37,7 +37,7 @@ async function handlePOST(req: NextRequest, { params }: { params: Promise<{ id: 
     const now = await vendorProfileVersionService.restore(id, version, user.id);
     try {
       revalidatePath('/venues/[slug]', 'page');
-      revalidatePath('/vendors/[slug]', 'page');
+      revalidatePath('/vendors/[id]', 'page');
     } catch (err) {
       console.error('revalidate after restore failed:', err);
     }

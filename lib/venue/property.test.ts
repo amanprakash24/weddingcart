@@ -1,6 +1,6 @@
 /// <reference types="bun-types" />
 import { describe, expect, test } from 'bun:test';
-import { checkVenue, roomHeading, roomLine, sameDayLine, capacityLine } from './property';
+import { checkVenue, roomHeading, roomLine, sameDayLine, capacityLine, missingForPage } from './property';
 import { checkCategoryBlocks, spacePhotos } from '@/lib/vendorCategories/blocks';
 
 const own = (u: string) => u.startsWith('https://res.cloudinary.com/ours/');
@@ -58,5 +58,13 @@ describe('venue section (PR 5)', () => {
     const r = checkCategoryBlocks({ v: { pricing, venue: { property: { propertyType: 'BANQUET' }, spaces: [{ ...hall, photos: [photo] }] } } }, chosen, own);
     expect(r.ok).toBe(true);
     expect(spacePhotos(r.ok ? r.value : null)).toEqual([photo]);
+  });
+});
+
+describe('older venue listings: what is missing (checklist point 7)', () => {
+  test('no property type and a hall without capacity are listed; a complete venue lists nothing', () => {
+    expect(missingForPage(null)).toEqual(['Property type (banquet, hotel, lawn …)', 'At least one hall or lawn with its capacity']);
+    expect(missingForPage({ spaces: [{ name: 'Old Hall' }, { name: 'Lawn', floatingCapacity: 500 }] })).toEqual(['Property type (banquet, hotel, lawn …)', 'Capacity of Old Hall']);
+    expect(missingForPage({ property: { propertyType: 'BANQUET' }, spaces: [{ name: 'Hall', seatedCapacity: '200' }] })).toEqual([]);
   });
 });

@@ -17,6 +17,7 @@ const PRICING_SELECT = {
   priceType: true, priceUnit: true, priceFrom: true, priceTo: true, included: true, notIncluded: true, extraCharges: true, customQuotes: true, answers: true,
   category: { select: { slug: true, name: true } },
   packages: {
+    where: { hidden: false }, // hidden by the vendor (PR 8): kept by every save, shown again only by the vendor
     orderBy: [{ price: 'asc' }, { id: 'asc' }],
     select: { id: true, name: true, description: true, price: true, unit: true, features: true, notIncluded: true, extraCharges: true, conditions: true, image: true, isPopular: true, isPerPlate: true },
   },
@@ -33,10 +34,11 @@ export async function writeCategoryPricing(
   answers?: Answers | null, // undefined = leave the answers as they are; null = clear them
 ) {
   await tx.vendorCategory.update({ where: { id: row.id }, data: { ...pricing, ...(answers !== undefined && { answers: answers ?? Prisma.DbNull }) } });
-  const existing = await tx.vendorPackage.findMany({ where: { vendorId: row.vendorId, vendorCategoryId: row.id }, select: { id: true } });
+  const existing = await tx.vendorPackage.findMany({ where: { vendorId: row.vendorId, vendorCategoryId: row.id }, select: { id: true, hidden: true } });
   const mine = new Set(existing.map((p) => p.id));
   const keep = new Set(packages.map((p) => p.id).filter((id): id is string => Boolean(id && mine.has(id))));
-  const gone = existing.map((p) => p.id).filter((id) => !keep.has(id));
+  // A package the vendor hid (PR 8) is not on the forms that send this list, so leaving it off never deletes it.
+  const gone = existing.filter((p) => !p.hidden && !keep.has(p.id)).map((p) => p.id);
   if (gone.length) await tx.vendorPackage.deleteMany({ where: { id: { in: gone } } });
   for (const p of packages) {
     const data = {
