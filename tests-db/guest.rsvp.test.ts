@@ -203,4 +203,37 @@ dbDescribe('guest RSVP links and guest edits (real database)', () => {
     expect(seen?.wedding).toHaveProperty('bannerTheme');
     expect(seen?.wedding).not.toHaveProperty('weddingNumber');
   });
+  test('8. many at once (7 Dec 2026): duplicates skipped (any number format, and within the batch); side, group and functions set; change-many keeps answers', async () => {
+    await inV(() => guests.create(weddingId, { name: 'DBTEST Already Here', phone: '9000000201' }));
+    const r = await inV(() => guests.createMany(weddingId, {
+      guests: [{ name: 'DBTEST Bulk A', phone: '+91 90000 00202' }, { name: 'DBTEST Bulk A again', phone: '09000000202' }, { name: 'DBTEST Same Person', phone: '90000-00201' }, { name: 'DBTEST Bulk B' }],
+      side: 'BRIDE', familyGroup: 'Verma family', functionIds: [eventId],
+    }));
+    expect(r).toEqual({ added: 2, skipped: 2 });
+    const added = await inV(() => app.prisma.guest.findMany({ where: { weddingId, name: { in: ['DBTEST Bulk A', 'DBTEST Bulk B'] } }, include: { functionResponses: true }, orderBy: { name: 'asc' } }));
+    expect(added.map((g) => [g.side, g.familyGroup, g.functionResponses.map((f) => f.weddingEventId)])).toEqual([['BRIDE', 'Verma family', [eventId]], ['BRIDE', 'Verma family', [eventId]]]);
+    expect(new Set(added.map((g) => g.rsvpToken)).size).toBe(2); // each their own link
+
+    // Press Add again with the same list: nothing doubles.
+    expect(await inV(() => guests.createMany(weddingId, { guests: [{ name: 'DBTEST Bulk A', phone: '9000000202' }, { name: 'DBTEST Bulk B' }] }))).toEqual({ added: 0, skipped: 2 });
+
+    // A function of another wedding is refused.
+    const bad = await inV(() => guests.createMany(weddingId, { guests: [{ name: 'DBTEST X' }], functionIds: ['00000000-0000-4000-8000-000000000000'] })).then(() => null, (e: Error) => e);
+    expect(bad?.name).toBe('ValidationError');
+
+    // Change many: B already said yes to the function; after inviting both to the same function + a new one, B's yes is kept.
+    const second = await inV(() => app.prisma.weddingEvent.create({ data: { weddingId, type: 'SANGEET', date: new Date('2027-02-13T12:00:00Z'), city: 'Patna' } }));
+    const b = added[1];
+    await inV(() => app.prisma.guestFunctionResponse.updateMany({ where: { guestId: b.id, weddingEventId: eventId }, data: { status: 'ATTENDING' } }));
+    const u = await inV(() => guests.updateMany(weddingId, { guestIds: [added[0].id, b.id, '00000000-0000-4000-8000-000000000000'], side: 'GROOM', familyGroup: null, functionIds: [eventId, second.id] }));
+    expect(u).toEqual({ updated: 2 }); // the unknown id is ignored
+    const after = await inV(() => app.prisma.guest.findUniqueOrThrow({ where: { id: b.id }, include: { functionResponses: true } }));
+    expect([after.side, after.familyGroup]).toEqual(['GROOM', null]);
+    expect(Object.fromEntries(after.functionResponses.map((f) => [f.weddingEventId, f.status]))).toEqual({ [eventId]: 'ATTENDING', [second.id]: 'PENDING' });
+
+    // Only the side sent: group and functions untouched.
+    await inV(() => guests.updateMany(weddingId, { guestIds: [b.id], side: 'BOTH' }));
+    const last = await inV(() => app.prisma.guest.findUniqueOrThrow({ where: { id: b.id }, include: { functionResponses: true } }));
+    expect([last.side, last.functionResponses.length]).toEqual(['BOTH', 2]);
+  });
 });
