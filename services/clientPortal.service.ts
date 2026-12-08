@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { bookedAs, hallLabel } from '@/lib/venue/hallNames';
 import { weddingWorkspaceService } from '@/services/weddingWorkspace.service';
 import { approvalService } from '@/services/approval.service';
 import { customerActivityText } from '@/lib/customer/activityText';
@@ -197,6 +198,21 @@ export const clientPortalService = {
       businessId === PLATFORM_BUSINESS_ID
         ? []
         : await prisma.venueSpace.findMany({ where: { businessId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: { id: true, name: true, active: true } });
+    // The name each function's hall had when its date was first reserved, if it has been renamed since (PR 5b, decision 9).
+    const istDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+    const placed = workspace.events.filter((e) => e.venueSpaceId && spaces.some((sp) => sp.id === e.venueSpaceId));
+    const [nameHistory, reservedSlots] = placed.length
+      ? await Promise.all([
+          prisma.venueSpaceName.findMany({ where: { spaceId: { in: [...new Set(placed.map((e) => e.venueSpaceId!))] } }, select: { spaceId: true, name: true, validFrom: true } }),
+          prisma.venueSlot.findMany({ where: { businessId, spaceId: { in: [...new Set(placed.map((e) => e.venueSpaceId!))] } }, select: { spaceId: true, date: true, createdAt: true }, orderBy: { createdAt: 'asc' } }),
+        ])
+      : [[], []];
+    const hallNameOf = (event: { venueSpaceId: string | null; date: Date }) => {
+      const current = spaces.find((sp) => sp.id === event.venueSpaceId)?.name ?? null;
+      if (!current || !event.venueSpaceId) return current;
+      const first = reservedSlots.find((sl) => sl.spaceId === event.venueSpaceId && sl.date.toISOString().slice(0, 10) === istDay(event.date));
+      return first ? hallLabel(current, bookedAs(nameHistory, event.venueSpaceId, first.createdAt, current)) : current;
+    };
     // The payment schedule (22 Nov 2026): the dated instalments staff set for the agreement's balance.
     const agreementQuotationId = workspace.finance.agreement?.quotationId ?? null;
     const instalments = agreementQuotationId
@@ -296,7 +312,7 @@ export const clientPortalService = {
           description: event.description,
           place: event.atBookedVenue || event.venueSpaceId ? ('BOOKED_VENUE' as const) : ('ELSEWHERE' as const),
           venueSpaceId: event.venueSpaceId,
-          spaceName: spaces.find((s) => s.id === event.venueSpaceId)?.name ?? null,
+          spaceName: hallNameOf(event),
           venueName: event.venueName,
           venueAddress: event.venueAddress,
           addedByCouple: event.addedByCouple,

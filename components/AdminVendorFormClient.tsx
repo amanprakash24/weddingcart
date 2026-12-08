@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import ListingCategories from '@/components/admin/ListingCategories';
 import ListingPricing from '@/components/admin/ListingPricing';
+import ListingProperty from '@/components/admin/ListingProperty';
 import { UNIT_LABEL } from '@/lib/vendorCategories/pricing';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -404,7 +405,14 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
               <h2 className="mb-3 text-base font-bold text-gray-900 flex items-center gap-1.5"><Tag className="w-4 h-4 text-amber-500" /> 4. Prices and packages</h2>
               <ListingPricing vendorId={vendorId} />
             </section>
-          ) : (
+          ) : null}
+          {isEdit && vendorId && categories.find((c) => c.id === form.category)?.slug === 'venue' ? (
+            <section className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+              <h2 className="mb-3 text-base font-bold text-gray-900 flex items-center gap-1.5"><Tag className="w-4 h-4 text-amber-500" /> Property, halls and rooms</h2>
+              <ListingProperty vendorId={vendorId} />
+            </section>
+          ) : null}
+          {!isEdit && (
           <section className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-bold text-gray-900 flex items-center gap-1.5"><Tag className="w-4 h-4 text-amber-500" /> 4. Packages</h2>

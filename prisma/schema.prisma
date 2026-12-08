@@ -2968,11 +2968,26 @@ model VenueSpace {
   priceUnit        VendorPriceUnit?
   priceFrom        Int?
   priceTo          Int?
+  nameHistory      VenueSpaceName[]
   createdAt  DateTime    @default(now())
   updatedAt  DateTime    @updatedAt
 
   @@unique([businessId, name])
   @@map("venue_spaces")
+}
+
+// Every name a hall has had (vendor registration plan, PR 5b, decision 9): written ONLY by a database trigger whenever
+// venue_spaces.name is set or changed, by any screen or script. Append-only (a trigger refuses changes; rows go only with their
+// hall). The name a reserved date was booked under = the latest row from on or before that slot's creation time.
+model VenueSpaceName {
+  id        String     @id @default(uuid())
+  spaceId   String
+  space     VenueSpace @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  name      String
+  validFrom DateTime   @default(now())
+
+  @@index([spaceId, validFrom])
+  @@map("venue_space_names")
 }
 
 // Who a room type is for (PR 5): hotel rooms anyone can book, rooms only for the wedding's guests, or both.
