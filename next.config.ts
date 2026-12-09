@@ -35,6 +35,11 @@ const nextConfig: NextConfig = {
         source: '/invitations/:path*',
         headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
       },
+      // Client brochures (quotation flip-books) carry a client's package and price: shared by link, never listed by search engines.
+      {
+        source: '/brochures/:path*',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
     ];
   },
   // Digital invitations made by Shaadi Shopping for clients are static pages in public/invitations/<slug>/
@@ -42,6 +47,8 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       { source: '/invitations/:slug', destination: '/invitations/:slug/index.html' },
+      // Client brochures work the same way: public/brochures/<slug>/index.html opens at /brochures/<slug>.
+      { source: '/brochures/:slug', destination: '/brochures/:slug/index.html' },
     ];
   },
   async redirects() {
