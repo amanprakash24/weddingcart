@@ -48,6 +48,7 @@ export function toLegacyVendor(vendor: VendorWithRelations, categorySlug: string
     isFeatured: vendor.isFeatured,
     address: vendor.address || undefined,
     mapEmbedUrl: vendor.mapEmbedUrl || undefined,
+    mapLink: vendor.mapLink || undefined,
     faqs: vendor.faqs.map((f) => ({ q: f.question, a: f.answer })),
     // Every category it is found under, primary first (PR 3).
     categories: (vendor.categories ?? []).map((c) => ({

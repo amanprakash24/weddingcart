@@ -205,7 +205,7 @@ dbDescribe('venue property and Venue OS protection (real database)', () => {
     phones.push(phone);
     const pic = (n: string) => `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME || 'dbtest'}/image/upload/v1/shaadishopping/vendor-onboarding/${fx.runId}-${n}.jpg`;
     const a = await service.create({
-      businessName: `DBTEST Venue Reg ${fx.runId}`, ownerName: 'DBTEST Owner', ownerPhone: phone, ownerEmail: '', category: venueCat.id, city: 'Patna', portfolioImages: [pic('cover')],
+      businessName: `DBTEST Venue Reg ${fx.runId}`, ownerName: 'DBTEST Owner', ownerPhone: phone, ownerEmail: '', category: venueCat.id, city: 'Patna', address: 'DBTEST 1 Test Road, Patna', portfolioImages: [pic('cover')],
       categoryBlocks: {
         [venueCat.id]: {
           pricing: { priceType: 'STARTING_FROM', priceUnit: 'PER_PLATE', priceFrom: 900 },

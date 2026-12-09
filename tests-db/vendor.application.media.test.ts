@@ -24,6 +24,7 @@ dbDescribe('vendor application photo review (real database)', () => {
     phones.push(ownerPhone);
     const a = await service.create({
       businessName: `DBTEST Media ${fx.runId} ${n}`, ownerName: 'DBTEST Owner', ownerPhone, ownerEmail: '', category: categoryId, city: 'Patna',
+      address: 'DBTEST Road, Patna', mapLink: 'https://maps.app.goo.gl/dbtest',
       portfolioImages: [up(`${n}a`), up(`${n}b`), up(`${n}c`)], foodMenuImages: [up(`${n}menu`)], tourVideo: tour(),
     });
     applicationIds.push(a.id);
@@ -88,6 +89,8 @@ dbDescribe('vendor application photo review (real database)', () => {
     expect(listing.image).toBe(up('1c'));
     expect(listing.images).toEqual([up('1c'), up('1b')]);
     expect(listing.virtualTourVideo).toBe('');
+    // the registration's address and own Google Maps link go onto the listing (9 Dec 2026)
+    expect(listing).toMatchObject({ address: 'DBTEST Road, Patna', mapLink: 'https://maps.app.goo.gl/dbtest' });
     expect(listing.images).not.toContain(up('1menu'));
 
     const log = await app.prisma.vendorApplicationEvent.findMany({ where: { applicationId: id, kind: 'MEDIA' }, orderBy: { createdAt: 'asc' } });

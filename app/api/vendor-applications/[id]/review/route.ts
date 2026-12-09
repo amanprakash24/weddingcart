@@ -27,7 +27,7 @@ async function handleGET(_req: NextRequest, { params }: { params: Promise<{ id: 
       data: {
         application: {
           id: app.id, status: statusToWire(app.status), businessName: app.businessName, ownerName: app.ownerName, ownerPhone: app.ownerPhone, ownerEmail: app.ownerEmail,
-          city: app.city, experience: app.experience, description: app.description, instagram: app.instagram, website: app.website,
+          city: app.city, address: app.address, mapLink: app.mapLink, experience: app.experience, description: app.description, instagram: app.instagram, website: app.website,
           capabilities: app.capabilities, categoryId: app.categoryId, additionalCategoryIds: app.additionalCategoryIds, categoryBlocks: app.categoryBlocks,
           media: app.media.map(toMediaWire), vendorId: app.vendorId, listingPath: app.vendor ? `/${app.vendor.category.slug === 'venue' ? 'venues' : 'vendors'}/${app.vendor.slug}` : null,
           createdAt: app.createdAt, kind: app.kind,

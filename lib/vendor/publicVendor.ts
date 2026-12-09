@@ -20,6 +20,7 @@ export const PUBLIC_VENDOR_FIELDS = [
   'city',
   'address',
   'mapEmbedUrl',
+  'mapLink',
   'priceMin',
   'priceMax',
   'priceUnit',

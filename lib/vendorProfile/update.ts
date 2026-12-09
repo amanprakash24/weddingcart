@@ -6,12 +6,13 @@
 // and same-day capacity. Name, mobile, categories and photos are not in it: photos go through the existing photo queue, and
 // categories are changed by the team. Nothing here writes anything; the service applies it only when a team member approves.
 
+import { checkMapLink } from '@/lib/location/mapLink';
 import { checkPackages, checkPricing, priceLine, type CategoryPackage, type PackageInput, type Pricing, type PricingInput } from '@/lib/vendorCategories/pricing';
 import { checkAnswers, type Answers } from '@/lib/vendorCategories/questions';
 import { capacityLine, checkVenue, type Venue, type VenueInput } from '@/lib/venue/property';
 
 export interface UpdateInput {
-  profile?: { name?: unknown; description?: unknown; address?: unknown; city?: unknown } | null;
+  profile?: { name?: unknown; description?: unknown; address?: unknown; city?: unknown; mapLink?: unknown } | null;
   categories?: Record<string, { pricing?: PricingInput | null; packages?: (PackageInput & { id?: string | null })[] | null; answers?: unknown } | null> | null;
   venue?: VenueInput | null;
   note?: unknown; // the vendor's note to the team
@@ -24,7 +25,7 @@ export interface ProposedCategory {
 }
 
 export interface Proposed {
-  profile?: { name?: string; description?: string; address?: string; city?: string };
+  profile?: { name?: string; description?: string; address?: string; city?: string; mapLink?: string };
   categories?: Record<string, ProposedCategory>; // keyed by the listing's category ROW id (vendor_categories.id)
   venue?: Venue;
   note?: string;
@@ -48,6 +49,12 @@ export function checkUpdate(input: UpdateInput | null | undefined, rows: readonl
       const [min, max] = LIMITS[key];
       if (v.length < min || v.length > max) return { ok: false, error: key === 'name' ? 'Please keep the name between 2 and 120 characters.' : `Please check the ${key} (up to ${max} characters).` };
       profile[key] = v;
+    }
+    // The listing's own Google Maps link (9 Dec 2026): a Google Maps address, or "" to remove it.
+    if (input.profile.mapLink !== undefined) {
+      const link = checkMapLink(input.profile.mapLink);
+      if (!link.ok) return link;
+      profile.mapLink = link.value;
     }
     if (Object.keys(profile).length) out.profile = profile;
   }
@@ -88,7 +95,7 @@ export function checkUpdate(input: UpdateInput | null | undefined, rows: readonl
 
 // What a team member reads on the review page: only what differs from the live listing, one line each.
 export interface Current {
-  profile: { name: string; description: string; address: string; city: string };
+  profile: { name: string; description: string; address: string; city: string; mapLink?: string };
   categories: { id: string; name: string; pricing: Parameters<typeof priceLine>[0]; packages: { id: string; name: string; price: number }[]; answers: unknown }[];
   spaces: { id: string; publicName: string | null; seatedCapacity: number | null; floatingCapacity: number | null; showPublicly: boolean }[];
   rooms: { name: string; count: number; active: boolean }[];
@@ -105,7 +112,9 @@ const short = (s: string) => (s.length > 60 ? `${s.slice(0, 57)}…` : s);
 export function changesOf(p: Proposed, cur: Current): string[] {
   const lines: string[] = [];
   for (const [k, v] of Object.entries(p.profile ?? {}) as [keyof Current['profile'], string][]) {
-    if (v !== cur.profile[k]) lines.push(k === 'description' ? 'About: rewritten' : `${k[0].toUpperCase()}${k.slice(1)}: “${short(cur.profile[k] || '—')}” → “${short(v)}”`);
+    if (v === (cur.profile[k] ?? '')) continue;
+    if (k === 'mapLink') lines.push(v ? 'Google Maps link: set to a new link' : 'Google Maps link: removed');
+    else lines.push(k === 'description' ? 'About: rewritten' : `${k[0].toUpperCase()}${k.slice(1)}: “${short(cur.profile[k] || '—')}” → “${short(v)}”`);
   }
   for (const [rowId, c] of Object.entries(p.categories ?? {})) {
     const now = cur.categories.find((x) => x.id === rowId);

@@ -55,3 +55,18 @@ describe('vendor update requests (PR 8)', () => {
     expect(changesOf(r.value, { ...live, property: { ...live.property, propertyType: 'HOTEL_BANQUET' } })).toEqual(['Property details changed (type, facilities, parking or rules)']);
   });
 });
+
+describe('the Google Maps link in a reviewed change (9 Dec 2026)', () => {
+  test('a Google Maps link is accepted and reads as one line for the team', () => {
+    const r = checkUpdate({ profile: { mapLink: ' https://maps.app.goo.gl/AbC ' } }, rows, false, none);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.profile?.mapLink).toBe('https://maps.app.goo.gl/AbC');
+    expect(changesOf(r.value, cur)).toEqual(['Google Maps link: set to a new link']);
+  });
+  test('any other address is refused; the same link is not a change', () => {
+    expect(checkUpdate({ profile: { mapLink: 'https://evil.example/maps' } }, rows, false, none).ok).toBe(false);
+    const same = checkUpdate({ profile: { mapLink: '' } }, rows, false, none);
+    expect(same.ok && changesOf(same.value, cur)).toEqual([]);
+  });
+});

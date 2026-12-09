@@ -1,5 +1,6 @@
 'use client';
 
+import { MAP_LINK_HELP } from '@/lib/location/mapLink';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import CategoryPricingFields, { draftFrom, pricingPayload, type PricingDraft } from '@/components/vendorCategories/CategoryPricingFields';
@@ -18,7 +19,7 @@ import { missingForPage } from '@/lib/venue/property';
 type Row = Omit<Parameters<typeof draftFrom>[0], 'packages'> & { id: string; isPrimary: boolean; answers: unknown; category: { slug: string; name: string }; packages: (NonNullable<Parameters<typeof draftFrom>[0]['packages']>[number] & { hidden?: boolean })[] };
 type NowBody = Record<string, string>;
 type Data = {
-  listing: null | { name: string; description: string; address: string; city: string; profileVersion: number | null; path: string; image: string; images: string[]; categories: Row[]; venue: { venue: Parameters<typeof draftFromInput>[0]; photoChoices: string[] } | null };
+  listing: null | { name: string; description: string; address: string; city: string; mapLink?: string; profileVersion: number | null; path: string; image: string; images: string[]; categories: Row[]; venue: { venue: Parameters<typeof draftFromInput>[0]; photoChoices: string[] } | null };
   onPage?: { halls: { id: string; name: string; photos: string[] }[]; rooms: { id: string; name: string; count: number }[] };
   canEdit: boolean;
   pending: { id: string; status: string; createdAt: string }[];
@@ -35,7 +36,7 @@ export default function ListingScreen() {
   // What was loaded, to send only the sections the vendor changed (a category with no price yet must not block an about-text change).
   const [initial, setInitial] = useState<{ profile: string; pricing: Record<string, string>; answers: Record<string, string>; venue: string } | null>(null);
   const [version, setVersion] = useState(0);
-  const [profile, setProfile] = useState({ name: '', description: '', address: '', city: '' });
+  const [profile, setProfile] = useState({ name: '', description: '', address: '', city: '', mapLink: '' });
   const [pricing, setPricing] = useState<Record<string, PricingDraft>>({});
   const [answers, setAnswers] = useState<Record<string, AnswersDraft>>({});
   const [venue, setVenue] = useState<VenueDraft | null>(null);
@@ -57,7 +58,7 @@ export default function ListingScreen() {
         const d: Data = body.data;
         setData(d);
         if (d.listing) {
-          const prof = { name: d.listing.name, description: d.listing.description, address: d.listing.address ?? '', city: d.listing.city };
+          const prof = { name: d.listing.name, description: d.listing.description, address: d.listing.address ?? '', city: d.listing.city, mapLink: d.listing.mapLink ?? '' };
           const pr = Object.fromEntries(d.listing.categories.map((c) => [c.id, draftFrom({ ...c, packages: c.packages.filter((p) => !p.hidden) })]));
           const an = Object.fromEntries(d.listing.categories.map((c) => [c.id, answersDraft(c.answers)]));
           const ve = d.listing.venue ? draftFromInput(d.listing.venue.venue) : null;
@@ -264,6 +265,7 @@ export default function ListingScreen() {
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             <label className="block text-xs font-medium">Address<input maxLength={300} value={profile.address} onChange={(e) => setProfile({ ...profile, address: e.target.value })} className={field} /></label>
             <label className="block text-xs font-medium">City<input maxLength={60} value={profile.city} onChange={(e) => setProfile({ ...profile, city: e.target.value })} className={field} /></label>
+            <label className="block text-xs font-medium sm:col-span-2">Google Maps link <span className="font-normal text-[var(--color-text-muted)]">(optional)</span><input type="url" inputMode="url" maxLength={500} placeholder="https://maps.app.goo.gl/…" value={profile.mapLink} onChange={(e) => setProfile({ ...profile, mapLink: e.target.value })} className={field} /><span className="mt-1 block font-normal text-[var(--color-text-muted)]">{MAP_LINK_HELP} Couples use it to find you.</span></label>
           </div>
           <p className="mt-2 text-xs text-[var(--color-text-muted)]">Photos and your video are added on <Link href="/vendor/profile" className="underline">Business profile</Link> and checked there. The enquiry button always uses Shaadi Shopping’s number.</p>
         </section>

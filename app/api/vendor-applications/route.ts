@@ -57,6 +57,9 @@ const schema = z.object({
   // "Also offer" (PR 3): more category ids besides the main one; how many is checked by lib/vendorCategories/limits.ts.
   additionalCategoryIds: z.array(z.string().trim().min(1)).max(20).optional(),
   city: z.string().trim().min(1),
+  // Full address and own Google Maps link (9 Dec 2026): the link is checked by lib/location/mapLink.ts in the service.
+  address: z.string().trim().max(300).optional(),
+  mapLink: z.string().trim().max(500).optional(),
   priceMin: z.coerce.number().int().min(0).optional(),
   priceMax: z.coerce.number().int().min(0).optional(),
   experience: z.string().trim().optional(),
@@ -149,6 +152,8 @@ async function handlePOST(req: NextRequest) {
       additionalCategoryIds: parsed.additionalCategoryIds,
       categoryBlocks: parsed.categoryBlocks as Record<string, BlockInput> | null | undefined,
       city: parsed.city,
+      address: parsed.address,
+      mapLink: parsed.mapLink,
       priceMin: parsed.priceMin,
       priceMax: parsed.priceMax,
       experience: parsed.experience,
