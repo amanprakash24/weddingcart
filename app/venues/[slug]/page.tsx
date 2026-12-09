@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { venuePublicPropertyService } from '@/services/venuePublicProperty.service';
 import type { Metadata } from 'next';
 import { JsonLd } from '@/components/JsonLd';
+import { venueCityCrumb } from '@/lib/listing/cityCrumb';
 import VenuePage from '@/components/listing/VenuePage';
 import { vendorRepository, type VendorWithRelations } from '@/repositories/vendor.repository';
 import { categoryRepository } from '@/repositories/category.repository';
@@ -88,14 +89,16 @@ export default async function VenueSlugPage({ params }: { params: Promise<{ slug
     ...(row.guestCapacity ? { maximumAttendeeCapacity: row.guestCapacity } : {}),
     ...(row.reviewCount > 0 ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: row.rating, reviewCount: row.reviewCount, bestRating: 5 } } : {}),
   };
+  const cityCrumb = venueCityCrumb(row.city);
   const breadcrumbJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
+    // the same crumbs the page shows (lib/listing/cityCrumb.ts)
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_URL },
-      { '@type': 'ListItem', position: 2, name: 'Venues in Patna', item: `${BASE_URL}/cities/patna/venue` },
-      { '@type': 'ListItem', position: 3, name: view.name, item: url },
-    ],
+      { name: 'Home', item: BASE_URL },
+      ...(cityCrumb ? [{ name: cityCrumb.label, item: `${BASE_URL}${cityCrumb.href}` }] : []),
+      { name: view.name, item: url },
+    ].map((c, i) => ({ '@type': 'ListItem', position: i + 1, ...c })),
   };
   // The same questions and answers the page shows.
   const faqJsonLd = view.faqs.length > 0
