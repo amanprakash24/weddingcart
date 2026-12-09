@@ -4,6 +4,7 @@ import type { VenueView } from '@/lib/listing/venueView';
 import { SHAADI_PHONE, shaadiWhatsAppLink } from '@/lib/shaadiContact';
 import { ONLINE_RATING_LABEL, VERIFIED_REVIEWS_LABEL, type PublicReview } from '@/lib/reviews/reviewView';
 import { ASK_US } from '@/lib/listing/venueView';
+import { venueCityCrumb } from '@/lib/listing/cityCrumb';
 import VenueEnquiryCard from './VenueEnquiryCard';
 import VenueGallery from './VenueGallery';
 import CategoryPrices from './CategoryPrices';
@@ -39,6 +40,7 @@ export default function VenuePage({ view: v, vendor, verified, property }: { vie
   const startingPrice = v.facts.find((f) => f.label === 'Starting price')?.value ?? ASK_US;
   const chips = v.facts.filter((f) => f.label !== 'Starting price' && f.value !== ASK_US);
   const others = (vendor.categories ?? []).filter((c) => !c.isPrimary);
+  const cityCrumb = venueCityCrumb(vendor.city);
 
   const hasAbout = Boolean(v.about || v.events.length > 0 || v.hours);
   const hasSpaces = Boolean(property) || v.spaces.length > 0;
@@ -60,7 +62,7 @@ export default function VenuePage({ view: v, vendor, verified, property }: { vie
         <div className={s.wrap}>
           <nav aria-label="Breadcrumb" className={s.crumbs}>
             <Link href="/">Home</Link><span aria-hidden="true">›</span>
-            <Link href="/cities/patna/venue">Venues in Patna</Link><span aria-hidden="true">›</span>
+            {cityCrumb && <><Link href={cityCrumb.href}>{cityCrumb.label}</Link><span aria-hidden="true">›</span></>}
             <span style={{ color: '#221714', fontWeight: 600 }}>{v.name}</span>
           </nav>
 
