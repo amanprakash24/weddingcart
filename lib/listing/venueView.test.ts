@@ -1,6 +1,6 @@
 /// <reference types="bun-types" />
 import { describe, test, expect } from 'bun:test';
-import { toVenueView, venuePlace, venueSpaces, venueRooms, venueEvents, venueStartingPrice, ASK_US, type VenueListing } from './venueView';
+import { toVenueView, venuePlace, venueSpaces, venueRooms, venueEvents, venueStartingPrice, ASK_US, mapQuery, type VenueListing } from './venueView';
 
 // Shaped like the live listings on 19 Nov 2026.
 const cozy: VenueListing = {
@@ -101,4 +101,20 @@ describe('helpers', () => {
   test('"X + Y" summary lines are not a space', () => expect(venueSpaces(['Indoor Banquet Hall + Outdoor Lawn'], null)).toEqual([]));
   test('no events mentioned → none', () => expect(venueEvents('A lovely place.')).toEqual([]));
   test('a flat package price', () => expect(venueStartingPrice({ slug: 's', name: 'n', city: 'Patna', priceMin: 150000, priceMax: 350000, rating: 0, reviewCount: 0 })).toBe('₹1,50,000'));
+});
+
+describe('map on the venue page', () => {
+  test('a venue without a pasted embed still gets a map, searched by its name and address', () => {
+    const v = toVenueView(cozy);
+    expect(v.mapEmbedUrl).toStartWith('https://maps.google.com/maps?q=');
+    expect(v.mapEmbedUrl).toContain(encodeURIComponent('Touch of Cozy, Rajeev Nagar Road No 23'));
+    expect(v.mapEmbedUrl).toEndWith('&output=embed');
+  });
+  test('the team\'s own embed wins', () => {
+    expect(toVenueView({ ...cozy, mapEmbedUrl: 'https://www.google.com/maps/embed?pb=x' }).mapEmbedUrl).toBe('https://www.google.com/maps/embed?pb=x');
+  });
+  test('an address that is only the city is not repeated', () => {
+    expect(mapQuery({ name: 'Imperial Garden', address: 'Patna', city: 'Patna' })).toBe('Imperial Garden, Patna');
+    expect(mapQuery({ name: 'Imperial Garden', address: null, city: 'Patna' })).toBe('Imperial Garden, Patna');
+  });
 });
