@@ -5,34 +5,20 @@ import Image from 'next/image';
 import { useViewer, VIEWER_Z_INDEX } from '@/components/ui/useViewer';
 import s from './venue.module.css';
 
-// The venue's photos as a curved strip (the middle faces you, the ends turn in, like a curved screen), a full-screen viewer
-// that shows one whole photo at a time (previous / next, arrow keys, swipe on a phone, thumbnails to jump), and the tour
-// video when the venue has one. The photos at the top of the page open the same viewer (OpenVenuePhoto).
-const ANGLES = [-26, -13, 0, 13, 26];
-export const OPEN_VENUE_PHOTO = 'venue-photo:open';
+// The top of the venue page: one large photo and up to four smaller ones (every one opens the viewer at itself), and a
+// full-screen viewer that shows one whole photo at a time (previous / next, arrow keys, swipe on a phone, thumbnails to
+// jump), plus the tour video when the venue has one.
 
 export default function VenueGallery({ name, photos, video }: { name: string; photos: string[]; video: string | null }) {
   const [open, setOpen] = useState<'photos' | 'video' | null>(null);
   const [index, setIndex] = useState(0);
   const touchX = useRef<number | null>(null);
-  const strip = photos.slice(0, 5);
-  const angles = strip.length === 5 ? ANGLES : strip.map((_, i) => (i - (strip.length - 1) / 2) * 13);
   const count = photos.length;
 
   useViewer(open !== null, () => setOpen(null));
 
   const show = (i: number) => { setIndex(i); setOpen('photos'); };
   const go = (step: number) => setIndex((i) => (i + step + count) % count);
-
-  // The hero photos (rendered on the server) ask for the viewer through a window event.
-  useEffect(() => {
-    const onOpen = (e: Event) => {
-      const i = Number((e as CustomEvent<number>).detail) || 0;
-      if (count > 0) { setIndex(Math.min(Math.max(i, 0), count - 1)); setOpen('photos'); }
-    };
-    window.addEventListener(OPEN_VENUE_PHOTO, onOpen);
-    return () => window.removeEventListener(OPEN_VENUE_PHOTO, onOpen);
-  }, [count]);
 
   // keep the current photo's thumbnail in view (the row scrolls sideways on a phone)
   useEffect(() => {
@@ -49,33 +35,25 @@ export default function VenueGallery({ name, photos, video }: { name: string; ph
     return () => document.removeEventListener('keydown', onKey);
   }, [open, count]);
 
-  if (photos.length === 0 && !video) return null;
+  const tiles = photos.slice(0, 5);
 
   return (
-    <section aria-labelledby="venue-photos" className={s.galleryBand}>
-      <div className={s.wrap} style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-        <div>
-          <p className={s.kicker}>Gallery</p>
-          <h2 id="venue-photos" className={s.h2}>See it before you visit</h2>
-        </div>
-        <div style={{ display: 'flex', gap: 20 }}>
-          {video && <button type="button" className={s.linkBtn} onClick={() => setOpen('video')}>Watch the tour</button>}
-          {photos.length > 0 && <button type="button" className={s.linkBtn} onClick={() => show(0)}>All {photos.length} photos</button>}
-        </div>
-      </div>
-      {strip.length > 0 && (
-        <div className={s.curve}>
-          {strip.map((src, i) => (
-            <button
-              key={src}
-              type="button"
-              onClick={() => show(i)}
-              aria-label={`Open ${name}, photo ${i + 1} of ${photos.length}`}
-              style={{ transform: `rotateY(${angles[i]}deg) translateZ(${Math.abs(angles[i]) * 2.4}px)` }}
-            >
-              <Image src={src} alt="" fill sizes="(max-width: 760px) 180px, 220px" className="object-cover" />
+    <div className={s.gallery}>
+      {tiles.length > 0 ? (
+        <div className={s.photoGrid} data-count={tiles.length}>
+          {tiles.map((src, i) => (
+            <button key={src} type="button" onClick={() => show(i)} className={i === 0 ? s.tileMain : s.tile} aria-label={`Open ${name}, photo ${i + 1} of ${count}`}>
+              <Image src={src} alt={i === 0 ? name : ''} fill priority={i === 0} sizes={i === 0 ? '(max-width: 760px) 100vw, 60vw' : '(max-width: 760px) 50vw, 20vw'} className="object-cover" />
             </button>
           ))}
+        </div>
+      ) : (
+        <div className={s.noPhoto}>Photos coming soon</div>
+      )}
+      {(count > 1 || video) && (
+        <div className={s.gridActions}>
+          {video && <button type="button" className={s.gridBtn} onClick={() => setOpen('video')}>Watch the tour</button>}
+          {count > 1 && <button type="button" className={s.gridBtn} onClick={() => show(0)}>Show all {count} photos</button>}
         </div>
       )}
 
@@ -132,15 +110,6 @@ export default function VenueGallery({ name, photos, video }: { name: string; ph
           )}
         </div>
       )}
-    </section>
-  );
-}
-
-// A hero photo that opens the viewer at its own photo.
-export function OpenVenuePhoto({ index, label, children, className }: { index: number; label: string; children: React.ReactNode; className: string }) {
-  return (
-    <button type="button" className={className} aria-label={label} onClick={() => window.dispatchEvent(new CustomEvent(OPEN_VENUE_PHOTO, { detail: index }))}>
-      {children}
-    </button>
+    </div>
   );
 }

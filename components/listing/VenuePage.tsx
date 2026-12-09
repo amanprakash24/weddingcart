@@ -1,19 +1,21 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import type { Vendor } from '@/types';
 import type { VenueView } from '@/lib/listing/venueView';
 import { SHAADI_PHONE, shaadiWhatsAppLink } from '@/lib/shaadiContact';
 import { ONLINE_RATING_LABEL, VERIFIED_REVIEWS_LABEL, type PublicReview } from '@/lib/reviews/reviewView';
+import { ASK_US } from '@/lib/listing/venueView';
 import VenueEnquiryCard from './VenueEnquiryCard';
-import VenueGallery, { OpenVenuePhoto } from './VenueGallery';
+import VenueGallery from './VenueGallery';
 import CategoryPrices from './CategoryPrices';
 import VenueProperty from './VenueProperty';
 import type { PublicVenueProperty } from '@/lib/venue/property';
 import VenuePackageButton from './VenuePackageButton';
 import s from './venue.module.css';
 
-// THE master venue page (founder-approved design, 19 Nov 2026): every venue uses exactly this, filled from its own
-// listing (lib/listing/venueView.ts). Sections with nothing to show are left out; nothing is invented.
+// THE master venue page: every venue uses exactly this, filled from its own listing (lib/listing/venueView.ts).
+// Layout (9 Dec 2026, founder's go-ahead): photos first (one large, up to four small), the name block with fact chips, section
+// tabs, then two columns: the details on the left, and on the right a card that stays in view with the starting price, the
+// enquiry form and Call / WhatsApp. Sections with nothing to show are left out; nothing is invented.
 // Couples contact Shaadi Shopping (call, WhatsApp, enquiry), never the venue directly.
 export interface VerifiedReviews { summary: { average: number; count: number } | null; reviews: PublicReview[] }
 
@@ -31,24 +33,29 @@ const Tick = () => (
 );
 
 // A tap on a photo opens the full-screen viewer at that photo (VenueGallery).
-function Arch({ src, alt, className, priority, index, label }: { src?: string; alt: string; className: string; priority?: boolean; index: number; label: string }) {
-  if (!src) return <div className={`${s.arch} ${className}`}><div className={s.noPhoto}>Photos coming soon</div></div>;
-  return (
-    <OpenVenuePhoto index={index} label={label} className={`${s.arch} ${s.archBtn} ${className}`}>
-      <Image src={src} alt={alt} fill priority={priority} sizes="(max-width: 760px) 60vw, 360px" className="object-cover" />
-    </OpenVenuePhoto>
-  );
-}
-
 export default function VenuePage({ view: v, vendor, verified, property }: { view: VenueView; vendor: Vendor; verified: VerifiedReviews | null; property?: PublicVenueProperty | null }) {
   const whatsapp = shaadiWhatsAppLink(`Hi, I am interested in ${v.name} for my wedding. Please help me with the date and price.`);
-  const [p1, p2, p3] = [v.photos[0], v.photos[1] ?? v.photos[0], v.photos[2] ?? v.photos[1] ?? v.photos[0]];
-  const [i2, i3] = [v.photos[1] ? 1 : 0, v.photos[2] ? 2 : v.photos[1] ? 1 : 0];
   const pkgById = new Map(vendor.packages.map((p) => [p.id, p]));
+  const startingPrice = v.facts.find((f) => f.label === 'Starting price')?.value ?? ASK_US;
+  const chips = v.facts.filter((f) => f.label !== 'Starting price' && f.value !== ASK_US);
+  const others = (vendor.categories ?? []).filter((c) => !c.isPrimary);
+
+  const hasAbout = Boolean(v.about || v.events.length > 0 || v.hours);
+  const hasSpaces = Boolean(property) || v.spaces.length > 0;
+  const hasPrices = (vendor.categories ?? []).some((c) => c.price || c.details?.length) || v.packages.length > 0;
+  const hasReviews = Boolean(verified && verified.reviews.length > 0);
+  const tabs = [
+    hasAbout && { href: '#venue-about', label: 'Overview' },
+    hasSpaces && { href: property ? '#venue-property' : '#venue-spaces', label: 'Halls & capacity' },
+    v.amenities.length > 0 && { href: '#venue-facilities', label: 'Amenities' },
+    hasPrices && { href: '#venue-prices', label: 'Prices' },
+    hasReviews && { href: '#venue-reviews', label: 'Reviews' },
+    { href: '#venue-location', label: 'Location' },
+    v.faqs.length > 0 && { href: '#venue-faqs', label: 'FAQs' },
+  ].filter((x): x is { href: string; label: string } => Boolean(x));
 
   return (
     <div className={s.page}>
-
       <section aria-labelledby="venue-name" className={s.hero}>
         <div className={s.wrap}>
           <nav aria-label="Breadcrumb" className={s.crumbs}>
@@ -56,225 +63,180 @@ export default function VenuePage({ view: v, vendor, verified, property }: { vie
             <Link href="/cities/patna/venue">Venues in Patna</Link><span aria-hidden="true">›</span>
             <span style={{ color: '#221714', fontWeight: 600 }}>{v.name}</span>
           </nav>
-          <div className={s.heroGrid}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+
+          <VenueGallery name={v.name} photos={v.photos} video={v.video} />
+
+          <div className={s.nameRow}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
               <p className={s.kicker}>{v.kind}</p>
               <h1 id="venue-name" className={s.h1}>{v.name}</h1>
+              <p className={s.address}><Pin /><span>{v.address !== vendor.city ? v.address : v.place}</span></p>
               {/* Every other category this venue offers (PR 3), each linking to that category's page */}
-              {(vendor.categories ?? []).some((c) => !c.isPrimary) && (
-                <p className={s.meta} style={{ margin: 0 }}>
-                  {/* One item: this line uses the flex "meta" style, whose gap would otherwise space out every comma. */}
-                  <span>
-                    Also offers:{' '}
-                    {(vendor.categories ?? []).filter((c) => !c.isPrimary).map((c, i) => (
-                      <span key={c.slug}>
-                        {i > 0 && ', '}
-                        <Link href={`/cities/${vendor.city.trim().toLowerCase().replace(/\s+/g, '-')}/${c.slug}`} style={{ textDecoration: 'underline' }}>{c.name}</Link>
-                      </span>
-                    ))}
-                  </span>
+              {others.length > 0 && (
+                <p className={s.alsoOffers}>
+                  Also offers:{' '}
+                  {others.map((c, i) => (
+                    <span key={c.slug}>
+                      {i > 0 && ', '}
+                      <Link href={`/cities/${vendor.city.trim().toLowerCase().replace(/\s+/g, '-')}/${c.slug}`}>{c.name}</Link>
+                    </span>
+                  ))}
                 </p>
               )}
-              <div className={s.meta}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Pin />{v.place}</span>
-                {verified?.summary ? (
-                  <span className={s.pill} title={VERIFIED_REVIEWS_LABEL}><Star /><b style={{ color: '#221714' }}>{verified.summary.average}</b> · {verified.summary.count} couple {verified.summary.count === 1 ? 'review' : 'reviews'}</span>
-                ) : v.onlineRating ? (
-                  <span className={s.pill} title={ONLINE_RATING_LABEL}><Star /><b style={{ color: '#221714' }}>{v.onlineRating.value}</b> · {v.onlineRating.count} online {v.onlineRating.count === 1 ? 'review' : 'reviews'}</span>
-                ) : null}
-              </div>
-              <div className={s.facts} style={{ marginTop: 6 }}>
-                {v.facts.map((f) => (
-                  <div key={f.label} className={s.fact}><span>{f.label}</span><span>{f.value}</span></div>
-                ))}
-              </div>
-              <div className={s.ctas}>
-                <a href="#enquire" className={s.btnPrimary}>Check date and price</a>
-                <a href={`tel:${SHAADI_PHONE}`} className={s.btnLine}><PhoneIcon />Talk to a Wedding Expert</a>
-              </div>
             </div>
-            <div className={s.stack}>
-              <Arch src={p3} alt="" className={s.a3} index={i3} label={`Open ${v.name}, photo ${i3 + 1}`} />
-              <Arch src={p2} alt="" className={s.a2} index={i2} label={`Open ${v.name}, photo ${i2 + 1}`} />
-              <Arch src={p1} alt={`${v.name}`} className={s.a1} priority index={0} label={`Open ${v.name}, photo 1`} />
-            </div>
+            {verified?.summary ? (
+              <span className={s.rating} title={VERIFIED_REVIEWS_LABEL}><Star /><b>{verified.summary.average}/5</b><span>{verified.summary.count} couple {verified.summary.count === 1 ? 'review' : 'reviews'}</span></span>
+            ) : v.onlineRating ? (
+              <span className={s.rating} title={ONLINE_RATING_LABEL}><Star /><b>{v.onlineRating.value}/5</b><span>{v.onlineRating.count} online {v.onlineRating.count === 1 ? 'review' : 'reviews'}</span></span>
+            ) : null}
           </div>
+
+          {chips.length > 0 && (
+            <ul className={s.factChips}>
+              {chips.map((f) => <li key={f.label}><span>{f.label}</span> {f.value}</li>)}
+            </ul>
+          )}
         </div>
       </section>
 
-      <section id="enquire" aria-label="Check your date" style={{ paddingBottom: 72, scrollMarginTop: 120 }}>
+      <nav aria-label="On this page" className={s.tabs}>
         <div className={s.wrap}>
-          <VenueEnquiryCard slug={v.slug} name={v.name} city={vendor.city} />
+          {tabs.map((tab) => <a key={tab.href} href={tab.href}>{tab.label}</a>)}
         </div>
-      </section>
+      </nav>
 
-      <VenueGallery name={v.name} photos={v.photos} video={v.video} />
+      <div className={`${s.wrap} ${s.layout}`}>
+        <div className={s.main}>
+          {hasAbout && (
+            <section aria-labelledby="venue-about" className={s.block}>
+              <h2 id="venue-about" className={s.h2}>About {v.name}</h2>
+              {v.about && <p className={s.text} style={{ whiteSpace: 'pre-line' }}>{v.about}</p>}
+              {v.hours && <p className={s.text}><b style={{ color: '#221714' }}>Open:</b> {v.hours}</p>}
+              {v.events.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <p className={s.label}>Good for</p>
+                  <ul className={s.chips} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                    {v.events.map((e) => <li key={e} className={s.chip}>{e}</li>)}
+                  </ul>
+                </div>
+              )}
+            </section>
+          )}
 
-      {(v.about || v.events.length > 0) && (
-        <section aria-labelledby="venue-about" className={s.section}>
-          <div className={`${s.wrap} ${s.two}`}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <p className={s.kicker}>About the venue</p>
-              <h2 id="venue-about" className={s.h2} style={{ marginTop: 0 }}>About {v.name}</h2>
-              {v.about && <p style={{ margin: 0, fontSize: 17, lineHeight: 1.75, color: '#4D3E36', whiteSpace: 'pre-line' }}>{v.about}</p>}
-              {v.hours && <p style={{ margin: 0, fontSize: 15, color: '#4D3E36' }}><b style={{ color: '#221714' }}>Open:</b> {v.hours}</p>}
-            </div>
-            {v.events.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <p style={{ margin: 0, fontSize: 13, fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#6B5A4E' }}>Good for</p>
-                <ul className={s.chips} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-                  {v.events.map((e) => <li key={e} className={s.chip}>{e}</li>)}
-                </ul>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* Structured halls, lawns and rooms when the venue has them (PR 5); otherwise the spaces read from its listing text, as before */}
-      {property ? <VenueProperty property={property} venueName={v.name} /> : v.spaces.length > 0 && (
-        <section aria-labelledby="venue-spaces" className={`${s.section} ${s.white}`}>
-          <div className={s.wrap} style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-            <div>
-              <p className={s.kicker}>Halls and lawns</p>
-              <h2 id="venue-spaces" className={s.h2}>Spaces at {v.name}</h2>
-            </div>
-            <div className={s.grid2}>
-              {v.spaces.map((sp) => (
-                <div key={sp.name} className={`${s.space} ${s.card3d}`}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <span className={s.spaceIcon}>
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="1.8" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6" /></svg>
-                    </span>
-                    <div>
-                      <p style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>{sp.name}</p>
-                      <p style={{ margin: '2px 0 0', fontSize: 13, color: '#6B5A4E' }}>{sp.kind}</p>
+          {/* Structured halls, lawns and rooms when the venue has them (PR 5); otherwise the spaces read from its listing text, as before */}
+          {property ? <VenueProperty property={property} venueName={v.name} /> : v.spaces.length > 0 && (
+            <section aria-labelledby="venue-spaces" className={s.block}>
+              <h2 id="venue-spaces" className={s.h2}>Halls & capacity</h2>
+              <div className={s.grid2}>
+                {v.spaces.map((sp) => (
+                  <div key={sp.name} className={s.space}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <span className={s.spaceIcon}>
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="1.8" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6" /></svg>
+                      </span>
+                      <div>
+                        <p style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>{sp.name}</p>
+                        <p style={{ margin: '2px 0 0', fontSize: 13, color: '#6B5A4E' }}>{sp.kind}</p>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 12 }}>
+                      <div className={s.num}><p>Seated</p><p>{sp.seated}</p></div>
+                      <div className={s.num}><p>Maximum</p><p>{sp.max}</p></div>
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 12 }}>
-                    <div className={s.num}><p>Seated</p><p>{sp.seated}</p></div>
-                    <div className={s.num}><p>Maximum</p><p>{sp.max}</p></div>
-                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {v.amenities.length > 0 && (
+            <section aria-labelledby="venue-facilities" className={s.block}>
+              <h2 id="venue-facilities" className={s.h2}>Amenities & facilities</h2>
+              <ul className={s.grid3}>
+                {v.amenities.map((a) => <li key={a} className={s.amenity}><Tick />{a}</li>)}
+              </ul>
+            </section>
+          )}
+
+          {hasPrices && (
+            <section aria-labelledby="venue-prices-heading" id="venue-prices" className={s.block}>
+              <h2 id="venue-prices-heading" className={s.h2}>Prices & packages</h2>
+              <div className={s.prices}><CategoryPrices vendor={vendor} /></div>
+              {v.packages.length > 0 && (
+                <div className={s.pkGrid}>
+                  {v.packages.map((p) => {
+                    const pkg = pkgById.get(p.id);
+                    return (
+                      <div key={p.id} className={s.pk}>
+                        <p style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>{p.name}</p>
+                        <p className={s.pkPrice}>{p.price}{p.unit && <span> {p.unit}</span>}</p>
+                        {p.points.length > 0 && <ul className={s.pkPoints}>{p.points.map((pt) => <li key={pt}>{pt}</li>)}</ul>}
+                        {pkg?.notIncluded?.length ? <p className={s.pkNote}>Not included: {pkg.notIncluded.join(' · ')}</p> : null}
+                        {pkg?.extraCharges?.length ? <p className={s.pkNote}>Extra charges: {pkg.extraCharges.join(' · ')}</p> : null}
+                        {pkg?.conditions ? <p className={s.pkNote}>{pkg.conditions}</p> : null}
+                        {pkg && <VenuePackageButton vendor={vendor} pkg={pkg} />}
+                      </div>
+                    );
+                  })}
                 </div>
+              )}
+              <p className={s.small}>Prices as listed by the venue. Your Wedding Expert confirms the final quotation for your date and guest count.</p>
+            </section>
+          )}
+
+          {hasReviews && verified && (
+            <section aria-labelledby="venue-reviews" className={s.block}>
+              <h2 id="venue-reviews" className={s.h2}>From couples who booked {v.name}</h2>
+              <p className={s.small} style={{ marginTop: -6 }}>{VERIFIED_REVIEWS_LABEL}</p>
+              {verified.reviews.map((r, i) => (
+                <figure key={i} className={s.review} style={{ margin: 0 }}>
+                  {r.comment && <blockquote style={{ margin: 0, fontSize: 16, lineHeight: 1.7, color: '#4D3E36', whiteSpace: 'pre-line' }}>{r.comment}</blockquote>}
+                  <figcaption style={{ marginTop: 8, fontSize: 14, fontWeight: 700 }}>
+                    {r.authorName} · {r.rating}/5 <span style={{ fontWeight: 400, color: '#2F6B45' }}>· booked through Shaadi Shopping, {new Date(r.date).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })}</span>
+                  </figcaption>
+                </figure>
               ))}
-            </div>
-          </div>
-        </section>
-      )}
+            </section>
+          )}
 
-      {v.amenities.length > 0 && (
-        <section aria-labelledby="venue-facilities" className={s.section}>
-          <div className={s.wrap} style={{ display: 'flex', flexDirection: 'column', gap: 26 }}>
-            <div>
-              <p className={s.kicker}>Facilities</p>
-              <h2 id="venue-facilities" className={s.h2}>What you get</h2>
-            </div>
-            <ul className={s.grid3}>
-              {v.amenities.map((a) => <li key={a} className={s.amenity}><Tick />{a}</li>)}
-            </ul>
-          </div>
-        </section>
-      )}
-
-      {(vendor.categories ?? []).some((c) => c.price) && (
-        <div className={s.section}>
-          <div className={s.wrap} style={{ maxWidth: 900 }}>
-            <CategoryPrices vendor={vendor} />
-          </div>
-        </div>
-      )}
-
-      {v.packages.length > 0 && (
-        <section aria-labelledby="venue-packages" className={`${s.section} ${s.dark}`}>
-          <div className={s.wrap} style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-            <div>
-              <p className={s.kicker}>Packages and prices</p>
-              <h2 id="venue-packages" className={s.h2}>Real prices from {v.name}</h2>
-            </div>
-            <div className={s.pkGrid}>
-              {v.packages.map((p) => {
-                const pkg = pkgById.get(p.id);
-                return (
-                  <div key={p.id} className={`${s.pk} ${s.card3d}`}>
-                    <p style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>{p.name}</p>
-                    <p className={s.pkPrice}>{p.price}{p.unit && <span> {p.unit}</span>}</p>
-                    {p.points.length > 0 && <ul className={s.pkPoints}>{p.points.map((pt) => <li key={pt}>{pt}</li>)}</ul>}
-                    {pkg?.notIncluded?.length ? <p style={{ margin: 0, fontSize: 12, color: '#D9CBB8' }}>Not included: {pkg.notIncluded.join(' · ')}</p> : null}
-                    {pkg?.extraCharges?.length ? <p style={{ margin: 0, fontSize: 12, color: '#D9CBB8' }}>Extra charges: {pkg.extraCharges.join(' · ')}</p> : null}
-                    {pkg?.conditions ? <p style={{ margin: 0, fontSize: 12, color: '#D9CBB8' }}>{pkg.conditions}</p> : null}
-                    {pkg && <VenuePackageButton vendor={vendor} pkg={pkg} />}
-                  </div>
-                );
-              })}
-            </div>
-            <p style={{ margin: 0, fontSize: 13, color: '#D9CBB8' }}>Prices as listed by the venue. Your Wedding Expert confirms the final quotation for your date and guest count.</p>
-          </div>
-        </section>
-      )}
-
-      {verified && verified.reviews.length > 0 && (
-        <section aria-labelledby="venue-reviews" className={s.section}>
-          <div className={s.wrap} style={{ display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 900 }}>
-            <p className={s.kicker}>{VERIFIED_REVIEWS_LABEL}</p>
-            <h2 id="venue-reviews" className={s.h2} style={{ marginTop: 0 }}>From couples who booked {v.name}</h2>
-            {verified.reviews.map((r, i) => (
-              <figure key={i} className={s.review} style={{ margin: 0 }}>
-                {r.comment && <blockquote style={{ margin: 0, fontSize: 16, lineHeight: 1.7, color: '#4D3E36', whiteSpace: 'pre-line' }}>{r.comment}</blockquote>}
-                <figcaption style={{ marginTop: 8, fontSize: 14, fontWeight: 700 }}>
-                  {r.authorName} · {r.rating}/5 <span style={{ fontWeight: 400, color: '#2F6B45' }}>· booked through Shaadi Shopping, {new Date(r.date).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })}</span>
-                </figcaption>
-              </figure>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section aria-labelledby="venue-location" className={s.section}>
-        <div className={`${s.wrap} ${s.two}`}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <p className={s.kicker}>Location</p>
-            <h2 id="venue-location" className={s.h2} style={{ marginTop: 0 }}>Getting there</h2>
-            <p style={{ margin: 0, fontSize: 17, lineHeight: 1.7, color: '#4D3E36' }}>{v.address}</p>
-            <a href={v.mapsLink} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 700, fontSize: 15, color: '#7A1238' }}>Open in Google Maps</a>
-          </div>
-          <div className={s.map}>
-            {v.mapEmbedUrl ? (
+          <section aria-labelledby="venue-location" className={s.block}>
+            <h2 id="venue-location" className={s.h2}>Location</h2>
+            <p className={s.address} style={{ margin: 0 }}><Pin /><span>{v.address}</span></p>
+            <div className={s.map}>
               <iframe src={v.mapEmbedUrl} title={`Map of ${v.name}`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
-            ) : (
-              <p style={{ margin: 0, padding: 24 }}>{v.place}</p>
-            )}
-          </div>
+            </div>
+            <a href={v.mapsLink} target="_blank" rel="noopener noreferrer" className={s.textLink}>Open in Google Maps</a>
+          </section>
+
+          {v.faqs.length > 0 && (
+            <section aria-labelledby="venue-faqs" className={s.block}>
+              <h2 id="venue-faqs" className={s.h2}>Questions about {v.name}</h2>
+              {v.faqs.map((q, i) => (
+                <details key={q.q} className={s.faq} open={i === 0}>
+                  <summary>{q.q}</summary>
+                  <p>{q.a}</p>
+                </details>
+              ))}
+            </section>
+          )}
         </div>
-      </section>
 
-      {v.faqs.length > 0 && (
-        <section aria-labelledby="venue-faqs" className={`${s.section} ${s.faqBand}`}>
-          <div className={s.wrap} style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 900 }}>
-            <h2 id="venue-faqs" className={s.h2} style={{ marginTop: 0, marginBottom: 8 }}>Questions about {v.name}</h2>
-            {v.faqs.map((q, i) => (
-              <details key={q.q} className={s.faq} open={i === 0}>
-                <summary>{q.q}</summary>
-                <p>{q.a}</p>
-              </details>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section aria-label="Arrange a visit" className={s.section}>
-        <div className={s.wrap}>
-          <div className={s.final}>
+        <aside className={s.side} aria-label={`Check your date at ${v.name}`}>
+          <div id="enquire" className={s.sideCard}>
             <div>
-              <p className={s.serif} style={{ margin: 0, fontSize: 40, lineHeight: 1.05 }}>Like {v.name}?</p>
-              <p style={{ margin: '8px 0 0', fontSize: 16, color: '#F3E3C3' }}>We arrange the visit and get you the quotation. Free for families.</p>
+              <p className={s.label}>Starting from</p>
+              <p className={s.sidePrice}>{startingPrice === ASK_US ? 'Price on request' : startingPrice}</p>
+              {v.hours && <p className={s.sideHours}>Open {v.hours}</p>}
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-              <a href="#enquire" className={s.finalBtn}>Arrange a visit</a>
-              <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={s.finalBtn} style={{ background: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,0.5)' }}>WhatsApp us</a>
+            <VenueEnquiryCard slug={v.slug} name={v.name} city={vendor.city} />
+            <div className={s.sideBtns}>
+              <a href={`tel:${SHAADI_PHONE}`} className={s.btnLine}><PhoneIcon />Call</a>
+              <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={s.btnLine}>WhatsApp</a>
             </div>
+            <p className={s.small} style={{ margin: 0 }}>Free for families. Your Wedding Expert confirms the date, hall and price with the venue.</p>
           </div>
-        </div>
-      </section>
+        </aside>
+      </div>
 
       <div className={s.bar}>
         <a href="#enquire" style={{ flex: 1, background: '#7A1238', color: '#fff' }}>Check date and price</a>

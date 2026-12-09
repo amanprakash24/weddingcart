@@ -5,6 +5,7 @@ import { UNIT_LABEL } from '@/lib/vendorCategories/pricing';
 // 19 Nov 2026: one category = one master design.)
 
 export const ASK_US = 'Ask us';
+const EXPERIENCE = /\s*of experience$/i;
 
 export interface VenueListing {
   slug: string;
@@ -151,7 +152,11 @@ export function toVenueView(v: VenueListing): VenueView {
   const hoursLine = features.map((f) => HOURS.exec(f)).find((m) => m);
   const spaces = venueSpaces(features, v.guestCapacity);
   const rooms = venueRooms(features);
-  const description = (v.description ?? '').trim();
+  // The sentence approval writes when a registration has no description is not shown as the venue's "About".
+  const rawDescription = (v.description ?? '').trim();
+  const description = rawDescription === `${v.name} — a verified ShaadiShopping vendor.` ? '' : rawDescription;
+  // "3–5 years of experience" (added at approval from the registration) is a fact about the business, not a facility.
+  const experienceLine = features.find((f) => EXPERIENCE.test(f));
   const perPlate = isPerPlateVenue(v);
 
   const maxGuests = v.guestCapacity && v.guestCapacity > 0
@@ -162,6 +167,7 @@ export function toVenueView(v: VenueListing): VenueView {
     { label: 'Starting price', value: venueStartingPrice(v) },
     ...(spaces.length > 0 ? [{ label: 'Spaces', value: spaces.length <= 2 ? spaces.map((s) => s.name).join(' + ') : `${spaces.length} spaces` }] : []),
     ...(rooms ? [{ label: 'Guest rooms', value: `${rooms} rooms` }] : []),
+    ...(experienceLine ? [{ label: 'Experience', value: experienceLine.replace(EXPERIENCE, '').trim() }] : []),
   ];
 
   const photos = [...new Set([v.image, ...(v.images ?? [])].filter((p): p is string => typeof p === 'string' && p.trim() !== ''))];
@@ -193,7 +199,7 @@ export function toVenueView(v: VenueListing): VenueView {
     hours: hoursLine ? hoursLine[1].trim() : null,
     events: venueEvents(description),
     spaces,
-    amenities: features.filter((f) => !HOURS.test(f) && !CAPACITY.test(f)),
+    amenities: features.filter((f) => !HOURS.test(f) && !CAPACITY.test(f) && !EXPERIENCE.test(f)),
     packages,
     faqs: (v.faqs ?? []).filter((f) => f.q?.trim() && f.a?.trim()),
     // The team's own embed when they set one; otherwise Google's keyless map searched by the venue's name and address,

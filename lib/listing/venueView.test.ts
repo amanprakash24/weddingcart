@@ -118,3 +118,14 @@ describe('map on the venue page', () => {
     expect(mapQuery({ name: 'Imperial Garden', address: null, city: 'Patna' })).toBe('Imperial Garden, Patna');
   });
 });
+
+describe('nothing invented, nothing out of place', () => {
+  test('the sentence approval writes for an empty description is not shown as About', () => {
+    expect(toVenueView({ ...cozy, description: 'Touch of Cozy — a verified ShaadiShopping vendor.' }).about).toBe('');
+  });
+  test('years of experience is a fact, not a facility', () => {
+    const v = toVenueView({ ...cozy, features: [...(cozy.features ?? []), '3–5 years of experience'] });
+    expect(v.amenities).not.toContain('3–5 years of experience');
+    expect(v.facts).toContainEqual({ label: 'Experience', value: '3–5 years' });
+  });
+});
