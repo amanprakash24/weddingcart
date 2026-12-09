@@ -49,12 +49,18 @@ export interface VenueView {
   amenities: string[];
   packages: VenuePackageView[];
   faqs: { q: string; a: string }[];
-  mapEmbedUrl: string | null;
+  mapEmbedUrl: string;
   mapsLink: string;
 }
 
 const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 const titleCase = (s: string) => s.split(/[-\s]+/).filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+
+/** What Google Maps is asked for: the venue's name with its address (or just its city when there is no address). */
+export function mapQuery(v: { name: string; address?: string | null; city: string }): string {
+  const address = v.address?.trim();
+  return `${v.name}, ${address && address.toLowerCase() !== v.city.trim().toLowerCase() ? address : v.city}`;
+}
 
 /** The locality from a free-text address: the segment right before the city name, unless it is a landmark ("Near X"). */
 export function localityFromAddress(address: string | null | undefined, city: string): string | null {
@@ -190,7 +196,9 @@ export function toVenueView(v: VenueListing): VenueView {
     amenities: features.filter((f) => !HOURS.test(f) && !CAPACITY.test(f)),
     packages,
     faqs: (v.faqs ?? []).filter((f) => f.q?.trim() && f.a?.trim()),
-    mapEmbedUrl: v.mapEmbedUrl?.trim() || null,
-    mapsLink: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${v.name}, ${v.address?.trim() || v.city}`)}`,
+    // The team's own embed when they set one; otherwise Google's keyless map searched by the venue's name and address,
+    // so every venue page shows a map (9 Dec 2026: the box was empty for venues without a pasted embed).
+    mapEmbedUrl: v.mapEmbedUrl?.trim() || `https://maps.google.com/maps?q=${encodeURIComponent(mapQuery(v))}&z=15&output=embed`,
+    mapsLink: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery(v))}`,
   };
 }

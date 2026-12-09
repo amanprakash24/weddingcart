@@ -5,7 +5,7 @@ import type { VenueView } from '@/lib/listing/venueView';
 import { SHAADI_PHONE, shaadiWhatsAppLink } from '@/lib/shaadiContact';
 import { ONLINE_RATING_LABEL, VERIFIED_REVIEWS_LABEL, type PublicReview } from '@/lib/reviews/reviewView';
 import VenueEnquiryCard from './VenueEnquiryCard';
-import VenueGallery from './VenueGallery';
+import VenueGallery, { OpenVenuePhoto } from './VenueGallery';
 import CategoryPrices from './CategoryPrices';
 import VenueProperty from './VenueProperty';
 import type { PublicVenueProperty } from '@/lib/venue/property';
@@ -30,17 +30,20 @@ const Tick = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8A6A2F" strokeWidth="2" aria-hidden="true" style={{ flexShrink: 0 }}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
 );
 
-function Arch({ src, alt, className, priority }: { src?: string; alt: string; className: string; priority?: boolean }) {
+// A tap on a photo opens the full-screen viewer at that photo (VenueGallery).
+function Arch({ src, alt, className, priority, index, label }: { src?: string; alt: string; className: string; priority?: boolean; index: number; label: string }) {
+  if (!src) return <div className={`${s.arch} ${className}`}><div className={s.noPhoto}>Photos coming soon</div></div>;
   return (
-    <div className={`${s.arch} ${className}`}>
-      {src ? <Image src={src} alt={alt} fill priority={priority} sizes="(max-width: 760px) 60vw, 360px" className="object-cover" /> : <div className={s.noPhoto}>Photos coming soon</div>}
-    </div>
+    <OpenVenuePhoto index={index} label={label} className={`${s.arch} ${s.archBtn} ${className}`}>
+      <Image src={src} alt={alt} fill priority={priority} sizes="(max-width: 760px) 60vw, 360px" className="object-cover" />
+    </OpenVenuePhoto>
   );
 }
 
 export default function VenuePage({ view: v, vendor, verified, property }: { view: VenueView; vendor: Vendor; verified: VerifiedReviews | null; property?: PublicVenueProperty | null }) {
   const whatsapp = shaadiWhatsAppLink(`Hi, I am interested in ${v.name} for my wedding. Please help me with the date and price.`);
   const [p1, p2, p3] = [v.photos[0], v.photos[1] ?? v.photos[0], v.photos[2] ?? v.photos[1] ?? v.photos[0]];
+  const [i2, i3] = [v.photos[1] ? 1 : 0, v.photos[2] ? 2 : v.photos[1] ? 1 : 0];
   const pkgById = new Map(vendor.packages.map((p) => [p.id, p]));
 
   return (
@@ -90,10 +93,10 @@ export default function VenuePage({ view: v, vendor, verified, property }: { vie
                 <a href={`tel:${SHAADI_PHONE}`} className={s.btnLine}><PhoneIcon />Talk to a Wedding Expert</a>
               </div>
             </div>
-            <div className={s.stack} aria-label={`Photos of ${v.name}`} role="img">
-              <Arch src={p3} alt="" className={s.a3} />
-              <Arch src={p2} alt="" className={s.a2} />
-              <Arch src={p1} alt={`${v.name}`} className={s.a1} priority />
+            <div className={s.stack}>
+              <Arch src={p3} alt="" className={s.a3} index={i3} label={`Open ${v.name}, photo ${i3 + 1}`} />
+              <Arch src={p2} alt="" className={s.a2} index={i2} label={`Open ${v.name}, photo ${i2 + 1}`} />
+              <Arch src={p1} alt={`${v.name}`} className={s.a1} priority index={0} label={`Open ${v.name}, photo 1`} />
             </div>
           </div>
         </div>
