@@ -6,18 +6,17 @@ import s from './venue.module.css';
 // it can run on one day — as a description, never as availability (vendor registration plan, PR 5).
 export default function VenueProperty({ property: p, venueName }: { property: PublicVenueProperty; venueName: string }) {
   return (
-    <section aria-labelledby="venue-property" className={`${s.section} ${s.white}`}>
-      <div className={s.wrap} style={{ display: 'flex', flexDirection: 'column', gap: 26 }}>
+    <section aria-labelledby="venue-property" className={s.block}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
         <div>
-          <p className={s.kicker}>{p.propertyType ?? 'The venue'}</p>
-          <h2 id="venue-property" className={s.h2}>Spaces at {venueName}</h2>
-          {p.facts.length > 0 && <p style={{ margin: '10px 0 0', fontSize: 14, color: '#5B4A42' }}>{p.facts.join(' · ')}</p>}
+          <h2 id="venue-property" className={s.h2}>Halls & capacity</h2>
+          {(p.propertyType || p.facts.length > 0) && <p style={{ margin: '8px 0 0', fontSize: 14, color: '#5B4A42' }}>{[p.propertyType, ...p.facts].filter(Boolean).join(' · ')}</p>}
         </div>
 
         {p.spaces.length > 0 && (
-          <div className={s.grid3}>
+          <div className={s.grid2}>
             {p.spaces.map((sp) => (
-              <article key={sp.name} className={s.card3d} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 0, overflow: 'hidden', borderRadius: 18, border: '1px solid #EADFD3', background: '#fff' }}>
+              <article key={sp.name} className={s.hallCard} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 0, overflow: 'hidden', borderRadius: 18, border: '1px solid #EADFD3', background: '#fff' }}>
                 {sp.photos[0] && (
                   <div style={{ position: 'relative', aspectRatio: '4 / 3' }}>
                     <Image src={sp.photos[0]} alt={`${sp.name}, ${venueName}`} fill sizes="(max-width: 768px) 100vw, 33vw" style={{ objectFit: 'cover' }} />
