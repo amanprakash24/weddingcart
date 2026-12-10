@@ -31,6 +31,7 @@ const FIELD_LABELS: Record<string, string> = {
   city: 'City',
   address: 'Full address',
   mapLink: 'Google Maps link',
+  area: 'Area / locality',
   priceMin: 'Minimum price',
   priceMax: 'Maximum price',
   portfolioImages: 'Our Work images',
@@ -38,6 +39,7 @@ const FIELD_LABELS: Record<string, string> = {
   tourVideo: 'Tour video',
 };
 import { checkMapLink, MAP_LINK_HELP } from '@/lib/location/mapLink';
+import AreaPicker, { areaPayload, NO_AREA, type AreaValue } from '@/components/AreaPicker';
 import { FUNCTION_TYPES, FUNCTION_TYPE_LABELS } from '@/lib/wedding/functions';
 
 const CITIES = [
@@ -68,6 +70,7 @@ const EMPTY_FORM = {
   city:         '',
   address:      '',
   mapLink:      '',
+  area:         NO_AREA as AreaValue, // the area from the city's list, or a typed name (10 Dec 2026)
   priceMin:     '',
   priceMax:     '',
   experience:   '',
@@ -333,7 +336,7 @@ export default function VendorOnboardingClient() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...form,
+          ...(({ area, ...rest }) => ({ ...rest, ...areaPayload(area) }))(form),
           ownerPhone,
           categoryBlocks: Object.fromEntries(chosenCategories.map((c) => [
             c.id,
@@ -538,7 +541,7 @@ export default function VendorOnboardingClient() {
                   <select
                     required
                     value={form.city}
-                    onChange={(e) => set('city', e.target.value)}
+                    onChange={(e) => { const city = e.target.value; setForm((f) => ({ ...f, city, area: f.city === city ? f.area : NO_AREA })); }}
                     className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-300 appearance-none bg-white"
                   >
                     <option value="">Select city</option>
@@ -563,6 +566,24 @@ export default function VendorOnboardingClient() {
                 />
                 <p className="mt-1 text-xs text-gray-400">Separate the parts with commas. Couples see it on your page, with a map.</p>
                 {fieldErrors.address && <p className="mt-1 text-xs text-rose-600">{fieldErrors.address}</p>}
+              </div>
+
+              <div className="sm:col-span-2">
+                <label htmlFor="vr-area" className="block text-sm font-medium text-gray-700 mb-1.5">
+                  Area / locality <span className="text-gray-400 font-normal">(optional)</span>
+                </label>
+                <AreaPicker
+                  id="vr-area"
+                  by="vendor"
+                  city={form.city}
+                  value={form.area ?? NO_AREA}
+                  onChange={(area) => setForm((f) => ({ ...f, area }))}
+                  invalid={Boolean(fieldErrors.area)}
+                  describedBy="vr-area-help"
+                  inputClassName="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-300"
+                />
+                <p id="vr-area-help" className="mt-1 text-xs text-gray-400">Pick your area from the list so couples searching that area find you. Not there? Type it and our team will add it.</p>
+                {fieldErrors.area && <p className="mt-1 text-xs text-rose-600">{fieldErrors.area}</p>}
               </div>
 
               <div className="sm:col-span-2">

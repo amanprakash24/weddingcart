@@ -1,4 +1,4 @@
-import { Star, AlertTriangle, Briefcase, CalendarDays, Handshake, Database, FileText, Heart, KeyRound, LayoutDashboard, ListChecks, Receipt, ShieldCheck, Sparkles, Tag, UserRound, Users, UsersRound } from 'lucide-react';
+import { MapPin, Star, AlertTriangle, Briefcase, CalendarDays, Handshake, Database, FileText, Heart, KeyRound, LayoutDashboard, ListChecks, Receipt, ShieldCheck, Sparkles, Tag, UserRound, Users, UsersRound } from 'lucide-react';
 
 // The one admin navigation. Product structure: Today / Leads & Quotes / Weddings / Vendors / Invoices, with everything
 // else under More. Every /admin page renders inside this shell (app/admin/layout.tsx), so the same sidebar (desktop) or
@@ -58,6 +58,8 @@ export const MORE: NavItem[] = [
     icon: ListChecks,
     isActive: ({ pathname }) => pathname.startsWith('/admin/vendor-prospects'),
   },
+  // One list of localities per city (services/area.service.ts): suggestions to check, duplicates to join, listings with no area.
+  { key: 'areas', label: 'Areas', href: '/admin/areas', icon: MapPin, isActive: ({ pathname }) => pathname.startsWith('/admin/areas') },
   {
     key: 'reviews',
     label: 'Reviews',

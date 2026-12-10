@@ -449,6 +449,10 @@ model Vendor {
   // `address` text. Drives the /venues/{city}/{area} local-SEO pages: a page queries this field directly
   // and lists nothing it can't verify. Nullable — most vendors, and most cities, don't have this yet.
   area             String?
+  // The listing's area from the Areas list (10 Dec 2026). `area` above stays the area's NAME, kept in step by
+  // services/area.service.ts on every write (pick, rename, merge), so the area pages that read `area` keep working.
+  areaId           String?
+  areaRef          Area?            @relation(fields: [areaId], references: [id], onDelete: SetNull)
   // Commercial V1: the vendor's (venue's) default Terms & Conditions. COPIED into a quotation when it is created —
   // changing this later never alters an existing quotation, booking or invoice.
   defaultTerms     String?
@@ -493,6 +497,7 @@ model Vendor {
   // clause (city/category page, sitemap, /api/vendors search); rating stays
   // last since it's usually a sort key layered on top, not a filter.
   @@index([categoryId, city, status, rating])
+  @@index([areaId])
   business Business? // the Vivah OS business behind this public listing, once it uses Vivah OS
 
   @@map("vendors")
@@ -566,6 +571,11 @@ model VendorApplication {
   // Full address and own Google Maps link (9 Dec 2026); approval copies both onto the listing. "" = not given.
   address         String             @default("")
   mapLink         String             @default("")
+  // Area (10 Dec 2026): one picked from the Areas list, or the name typed when it is not there yet (made a suggestion for the
+  // team on approval). Both empty = not given.
+  areaId          String?
+  areaRef         Area?              @relation(fields: [areaId], references: [id], onDelete: SetNull)
+  areaSuggestion  String             @default("")
   priceMin        Int                @default(0)
   priceMax        Int                @default(0)
   experience      String             @default("")
@@ -736,6 +746,42 @@ enum VendorProspectStatus {
   ONBOARDED
   DECLINED
   ALREADY_LISTED
+}
+
+// ---------- Areas (10 Dec 2026) ----------
+// One row per locality in a city ("Rukanpura" in Patna), so the same place is always the same area: listings pick from this list
+// instead of typing. ACTIVE = in the list everyone picks from. SUGGESTED = a name a vendor typed that the team has not checked
+// yet (approve it, or say it is the same as an existing area). MERGED = it was the same as `mergedInto`; its listings were moved
+// there and are remembered in `mergedVendorIds`, so the merge can be undone. Later, an area with enough published venues gets its
+// own page (/venues/<city>/<slug>).
+enum AreaStatus {
+  ACTIVE
+  SUGGESTED
+  MERGED
+}
+
+model Area {
+  id              String     @id @default(uuid())
+  // The city as a lower-case key ("patna", "new-delhi"): lib/areas/areas.ts cityKey(), so "Patna" and "patna " are one city.
+  city            String
+  name            String
+  slug            String
+  // Other spellings people use ("Rukunpura"): found by the picker, and matched when a suggestion comes in.
+  aliases         String[]   @default([])
+  status          AreaStatus @default(ACTIVE)
+  mergedIntoId    String?
+  mergedInto      Area?      @relation("AreaMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
+  mergedFrom      Area[]     @relation("AreaMerge")
+  mergedVendorIds String[]   @default([])
+  statusBeforeMerge AreaStatus?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  vendors         Vendor[]
+  applications    VendorApplication[]
+
+  @@unique([city, slug])
+  @@index([city, status])
+  @@map("areas")
 }
 
 model VendorProspect {
