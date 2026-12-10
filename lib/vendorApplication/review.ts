@@ -26,6 +26,8 @@ export interface ReviewInput {
   ownerName: string;
   ownerPhone: string;
   city: string;
+  address?: string; // full address and own Google Maps link (9 Dec 2026)
+  mapLink?: string;
   description: string;
   categories: { id: string; slug: string; name: string }[]; // main first
   categoryBlocks: unknown;
@@ -48,6 +50,11 @@ export function reviewSections(app: ReviewInput): ReviewSection[] {
   if (!app.ownerName.trim()) bMissing.push("the owner's name");
   if (!/^[6-9]\d{9}$/.test(app.ownerPhone.replace(/\D/g, '').slice(-10))) bCheck.push('The mobile number does not look like an Indian mobile number.');
   if (!app.city.trim()) bMissing.push('your city');
+  // A venue's page shows its address and map (9 Dec 2026); without its own map link the map is found by name and address.
+  if (app.categories[0]?.slug === 'venue') {
+    if (!(app.address ?? '').trim()) bMissing.push('the full address');
+    else if (!(app.mapLink ?? '').trim()) bCheck.push('No Google Maps link: the map on the page is found from the name and address.');
+  }
   const about = app.description.trim();
   if (!about) bMissing.push('a few lines about your business');
   else if (about.length < SHORT_DESCRIPTION) bCheck.push(`The description is short (${about.length} characters).`);

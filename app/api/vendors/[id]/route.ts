@@ -1,3 +1,4 @@
+import { checkMapLink } from '@/lib/location/mapLink';
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { vendorService } from '@/services/vendor.service';
@@ -94,6 +95,9 @@ async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: s
       packages,
       faqs,
     } = body;
+    // The listing's own Google Maps link (9 Dec 2026): only a Google Maps address, or "" to clear it; left out = unchanged.
+    const mapLinkCheck = body.mapLink === undefined ? null : checkMapLink(body.mapLink);
+    if (mapLinkCheck && !mapLinkCheck.ok) return NextResponse.json({ success: false, error: mapLinkCheck.error, issues: [{ path: ['mapLink'], message: mapLinkCheck.error }] }, { status: 400 });
 
     await vendorService.update(
       id,
@@ -107,6 +111,7 @@ async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: s
         address,
         area,
         mapEmbedUrl,
+        ...(mapLinkCheck?.ok ? { mapLink: mapLinkCheck.value } : {}),
         priceMin,
         priceMax,
         priceUnit,

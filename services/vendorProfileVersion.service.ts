@@ -30,7 +30,7 @@ async function currentOf(db: Tx | typeof prisma, vendorId: string): Promise<Curr
   const v = await db.vendor.findUnique({
     where: { id: vendorId },
     select: {
-      name: true, description: true, address: true, city: true,
+      name: true, description: true, address: true, city: true, mapLink: true,
       propertyType: true, facilities: true, parkingCars: true, powerBackup: true, alcoholAllowed: true, outsideCaterers: true, outsideDecorators: true,
       sameDayWeddings: true, sameDayShifts: true, concurrentSpaces: true, combinableSpaces: true, venueRestrictions: true,
       categories: { orderBy: [{ isPrimary: 'desc' }, { position: 'asc' }], select: { id: true, priceType: true, priceUnit: true, priceFrom: true, priceTo: true, answers: true, category: { select: { slug: true, name: true } }, packages: { where: { hidden: false }, select: { id: true, name: true, price: true } } } },
@@ -39,7 +39,7 @@ async function currentOf(db: Tx | typeof prisma, vendorId: string): Promise<Curr
   });
   if (!v) throw new NotFoundError('Vendor', vendorId);
   return {
-    profile: { name: v.name, description: v.description, address: v.address, city: v.city },
+    profile: { name: v.name, description: v.description, address: v.address, city: v.city, mapLink: v.mapLink },
     categories: v.categories.map((c) => ({ id: c.id, name: c.category.name, pricing: c, packages: c.packages, answers: c.answers })),
     spaces: v.business?.spaces ?? [],
     rooms: v.business?.roomTypes ?? [],
@@ -127,10 +127,11 @@ export const vendorProfileVersionService = {
       const row = await tx.vendorProfileVersion.findUnique({ where: { vendorId_version: { vendorId, version } } });
       if (!row) throw new NotFoundError('Version', String(version));
       const snap = row.snapshot as unknown as Snapshot;
-      const { name, city, address, area, description, features, image, images, virtualTourVideo, priceMin, priceMax, priceUnit, guestCapacity, venueType, ...venueFields } = snap.vendor;
+      const { name, city, address, area, description, features, image, images, virtualTourVideo, priceMin, priceMax, priceUnit, guestCapacity, venueType, mapLink, ...venueFields } = snap.vendor;
       await tx.vendor.update({
         where: { id: vendorId },
-        data: { name, city, address, area, description, features, image, images, virtualTourVideo, priceMin, priceMax, priceUnit: priceUnit as never, guestCapacity, venueType, ...(venueFields as object) },
+        // a version without a map link (older, or none set) restores to none (9 Dec 2026)
+        data: { name, city, address, area, description, features, image, images, virtualTourVideo, priceMin, priceMax, priceUnit: priceUnit as never, guestCapacity, venueType, mapLink: mapLink ?? '', ...(venueFields as object) },
       });
       const rows = await tx.vendorCategory.findMany({ where: { vendorId }, select: { id: true, categoryId: true } });
       for (const c of snap.categories) {
@@ -182,7 +183,7 @@ export type NowAction =
   | { kind: 'removeRoom'; roomId: string };
 
 type Snapshot = {
-  vendor: Record<string, never> & { name: string; city: string; address: string; area: string | null; description: string; features: string[]; image: string; images: string[]; virtualTourVideo: string; priceMin: number; priceMax: number; priceUnit: string | null; guestCapacity: number | null; venueType: string | null };
+  vendor: Record<string, never> & { name: string; city: string; address: string; area: string | null; description: string; features: string[]; image: string; images: string[]; virtualTourVideo: string; priceMin: number; priceMax: number; priceUnit: string | null; guestCapacity: number | null; venueType: string | null; mapLink?: string };
   categories: { categoryId: string; priceType: string | null; priceUnit: string | null; priceFrom: number | null; priceTo: number | null; included: string[]; notIncluded: string[]; extraCharges: string[]; customQuotes: boolean; answers: Prisma.InputJsonValue | null }[];
   packages: { id: string; categoryId: string | null; name: string; description: string; price: number; unit: string | null; isPerPlate: boolean; features: string[]; notIncluded: string[]; extraCharges: string[]; conditions: string; image: string; isPopular: boolean; hidden?: boolean }[];
   spaces: { id: string; [k: string]: unknown }[];
@@ -201,7 +202,7 @@ export const vendorListingService = {
     const v = await prisma.vendor.findUniqueOrThrow({
       where: { id: vendorId },
       select: {
-        slug: true, name: true, description: true, address: true, city: true, profileVersion: true, image: true, images: true,
+        slug: true, name: true, description: true, address: true, city: true, mapLink: true, profileVersion: true, image: true, images: true,
         category: { select: { slug: true } },
         categories: {
           orderBy: [{ isPrimary: 'desc' }, { position: 'asc' }],

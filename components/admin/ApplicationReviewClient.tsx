@@ -18,7 +18,7 @@ import type { MediaWire } from '@/lib/vendorApplication/mediaWire';
 
 type Review = {
   application: {
-    id: string; status: string; businessName: string; ownerName: string; ownerPhone: string; ownerEmail: string; city: string; experience: string;
+    id: string; status: string; businessName: string; ownerName: string; ownerPhone: string; ownerEmail: string; city: string; address: string; mapLink: string; experience: string;
     description: string; instagram: string; website: string; capabilities: string[]; categoryId: string; additionalCategoryIds: string[];
     categoryBlocks: unknown; media: MediaWire[]; vendorId: string | null; listingPath: string | null; createdAt: string; kind: string;
   };
@@ -123,6 +123,8 @@ export default function ApplicationReviewClient({ id }: { id: string }) {
               <div><dt className="inline font-semibold">Owner: </dt><dd className="inline">{a.ownerName}</dd></div>
               <div><dt className="inline font-semibold">Mobile: </dt><dd className="inline">{a.ownerPhone}</dd></div>
               {a.ownerEmail && <div><dt className="inline font-semibold">Email: </dt><dd className="inline">{a.ownerEmail}</dd></div>}
+              <div className="sm:col-span-2"><dt className="inline font-semibold">Address: </dt><dd className="inline">{a.address || <span className="text-amber-700">Not given</span>}</dd></div>
+              {a.mapLink && <div className="sm:col-span-2"><dt className="inline font-semibold">Google Maps: </dt><dd className="inline"><a href={a.mapLink} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-blue-700 underline">Open the vendor&apos;s map link</a></dd></div>}
               {a.experience && <div><dt className="inline font-semibold">Experience: </dt><dd className="inline">{a.experience}</dd></div>}
               {a.instagram && <div><dt className="inline font-semibold">Instagram: </dt><dd className="inline">{a.instagram}</dd></div>}
               {a.website && <div><dt className="inline font-semibold">Website: </dt><dd className="inline break-all">{a.website}</dd></div>}

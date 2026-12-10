@@ -1,5 +1,6 @@
 'use client';
 
+import { MAP_LINK_HELP } from '@/lib/location/mapLink';
 import { useState, useEffect, useRef } from 'react';
 import ListingCategories from '@/components/admin/ListingCategories';
 import ListingPricing from '@/components/admin/ListingPricing';
@@ -41,7 +42,7 @@ interface Category { id: string; name: string; slug: string; }
 
 const EMPTY_FORM = {
   name: '', ownerName: '', ownerPhone: '', ownerEmail: '',
-  category: '', city: 'Patna', address: '', area: '',
+  category: '', city: 'Patna', address: '', mapLink: '', area: '',
   priceMin: '', priceMax: '', priceUnit: '', guestCapacity: '', venueType: '', defaultTerms: '',
   description: '', features: '', isFeatured: false, status: 'DRAFT',
   virtualTourVideo: '',
@@ -68,7 +69,7 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
   const populateForm = (v: AnyRecord) => {
     setForm({
       name: v.name || '', ownerName: v.ownerName || '', ownerPhone: v.ownerPhone || '', ownerEmail: v.ownerEmail || '',
-      category: v.category || '', city: v.city || 'Patna', address: v.address || '', area: v.area || '',
+      category: v.category || '', city: v.city || 'Patna', address: v.address || '', mapLink: v.mapLink || '', area: v.area || '',
       priceMin: String(v.priceMin ?? ''), priceMax: String(v.priceMax ?? ''), priceUnit: v.priceUnit || '',
       guestCapacity: v.guestCapacity != null ? String(v.guestCapacity) : '', venueType: v.venueType || '', defaultTerms: v.defaultTerms || '',
       description: v.description || '', features: (v.features || []).join(', '),
@@ -149,6 +150,7 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
         ownerEmail: form.ownerEmail.trim(),
         city: form.city,
         address: form.address.trim(),
+        mapLink: form.mapLink.trim(),
         area: form.area || undefined,
         priceMin: Number(form.priceMin),
         priceMax: Number(form.priceMax),
@@ -272,6 +274,11 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
                 <label className={labelCls}>Full Address <span className="text-gray-400 font-normal">(optional)</span></label>
                 <input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })}
                   className={inputCls} placeholder="e.g. Gola Road, Adarsh Vihar Colony, near T Point, Patna" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className={labelCls}>Google Maps link <span className="text-gray-400 font-normal">(optional — {MAP_LINK_HELP})</span></label>
+                <input value={form.mapLink} onChange={(e) => setForm({ ...form, mapLink: e.target.value })}
+                  className={inputCls} placeholder="https://maps.app.goo.gl/…" inputMode="url" />
               </div>
               {form.city === 'Patna' && (
                 <div>

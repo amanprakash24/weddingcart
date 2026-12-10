@@ -4,6 +4,8 @@ import { UNIT_LABEL } from '@/lib/vendorCategories/pricing';
 // shown as "Ask us", never blank and never made up. Pure; no database or browser code. (Founder-approved design,
 // 19 Nov 2026: one category = one master design.)
 
+import { mapEmbedFrom } from '@/lib/location/mapLink';
+
 export const ASK_US = 'Ask us';
 const EXPERIENCE = /\s*of experience$/i;
 
@@ -28,6 +30,7 @@ export interface VenueListing {
   packages?: { id: string; name: string; price: number; features?: string[] | null; isPerPlate?: boolean | null; unit?: string | null }[] | null;
   faqs?: { q: string; a: string }[] | null;
   mapEmbedUrl?: string | null;
+  mapLink?: string | null; // the venue's own Google Maps link (9 Dec 2026)
 }
 
 export interface VenueSpaceView { name: string; kind: string; seated: string; max: string }
@@ -204,7 +207,8 @@ export function toVenueView(v: VenueListing): VenueView {
     faqs: (v.faqs ?? []).filter((f) => f.q?.trim() && f.a?.trim()),
     // The team's own embed when they set one; otherwise Google's keyless map searched by the venue's name and address,
     // so every venue page shows a map (9 Dec 2026: the box was empty for venues without a pasted embed).
-    mapEmbedUrl: v.mapEmbedUrl?.trim() || `https://maps.google.com/maps?q=${encodeURIComponent(mapQuery(v))}&z=15&output=embed`,
-    mapsLink: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery(v))}`,
+    // The venue's own link (9 Dec 2026) pins its exact spot when it carries one, and is what "Open in Google Maps" opens.
+    mapEmbedUrl: v.mapEmbedUrl?.trim() || mapEmbedFrom(v.mapLink, mapQuery(v)),
+    mapsLink: v.mapLink?.trim() || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery(v))}`,
   };
 }

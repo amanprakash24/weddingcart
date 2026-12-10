@@ -29,12 +29,15 @@ const FIELD_LABELS: Record<string, string> = {
   category: 'Main category',
   additionalCategoryIds: 'Also offer',
   city: 'City',
+  address: 'Full address',
+  mapLink: 'Google Maps link',
   priceMin: 'Minimum price',
   priceMax: 'Maximum price',
   portfolioImages: 'Our Work images',
   foodMenuImages: 'Menu images',
   tourVideo: 'Tour video',
 };
+import { checkMapLink, MAP_LINK_HELP } from '@/lib/location/mapLink';
 import { FUNCTION_TYPES, FUNCTION_TYPE_LABELS } from '@/lib/wedding/functions';
 
 const CITIES = [
@@ -63,6 +66,8 @@ const EMPTY_FORM = {
   ownerEmail:   '',
   category:     '',
   city:         '',
+  address:      '',
+  mapLink:      '',
   priceMin:     '',
   priceMax:     '',
   experience:   '',
@@ -299,6 +304,18 @@ export default function VendorOnboardingClient() {
       setError('Please wait — the tour video is still uploading.');
       return;
     }
+    // A venue's page shows its address and map; the map link is optional but must be a Google Maps link (lib/location/mapLink.ts).
+    if (isVenue && form.address.trim().length < 5) {
+      setFieldErrors({ address: "Please add the venue's full address." });
+      setError(`Please fix: ${FIELD_LABELS.address}.`);
+      return;
+    }
+    const mapLink = checkMapLink(form.mapLink);
+    if (!mapLink.ok) {
+      setFieldErrors({ mapLink: mapLink.error });
+      setError(`Please fix: ${FIELD_LABELS.mapLink}.`);
+      return;
+    }
     const unpriced = chosenCategories.find((c) => !pricing[c.id]?.priceType);
     if (unpriced) {
       setError(`Please add your price for ${unpriced.name}.`);
@@ -381,7 +398,7 @@ export default function VendorOnboardingClient() {
   // The three steps at the top of the form (8 Dec 2026 brief). The form stays one page; a step ticks once its required answers
   // are in. "Categories & Services" points at the prices once a category is chosen (the categories themselves are chosen above).
   const steps = [
-    { id: 'vr-business', label: 'Business Details', done: Boolean(form.businessName.trim() && form.category && form.city.trim()) },
+    { id: 'vr-business', label: 'Business Details', done: Boolean(form.businessName.trim() && form.category && form.city.trim() && (!isVenue || form.address.trim().length >= 5)) },
     { id: chosenCategories.length ? 'vr-services' : 'vr-business', label: 'Categories & Services', done: chosenCategories.length > 0 && chosenCategories.every((c) => Boolean(pricing[c.id]?.priceType)) },
     { id: 'vr-contact', label: 'Portfolio & Contact', done: Boolean(form.ownerName.trim() && form.ownerPhone.trim() && form.ownerEmail.trim() && images.every(Boolean)) },
   ];
@@ -528,6 +545,43 @@ export default function VendorOnboardingClient() {
                     {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label htmlFor="vr-address" className="block text-sm font-medium text-gray-700 mb-1.5">
+                  Full address {isVenue ? <span className="text-rose-500">*</span> : <span className="text-gray-400 font-normal">(optional)</span>}
+                </label>
+                <input
+                  id="vr-address"
+                  value={form.address}
+                  onChange={(e) => set('address', e.target.value)}
+                  maxLength={300}
+                  autoComplete="street-address"
+                  placeholder="e.g. Plot 12, Near HP Petrol Pump, Kurji, Patna 800010"
+                  aria-invalid={Boolean(fieldErrors.address)}
+                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-300"
+                />
+                <p className="mt-1 text-xs text-gray-400">Separate the parts with commas. Couples see it on your page, with a map.</p>
+                {fieldErrors.address && <p className="mt-1 text-xs text-rose-600">{fieldErrors.address}</p>}
+              </div>
+
+              <div className="sm:col-span-2">
+                <label htmlFor="vr-maplink" className="block text-sm font-medium text-gray-700 mb-1.5">
+                  Google Maps link <span className="text-gray-400 font-normal">(optional)</span>
+                </label>
+                <input
+                  id="vr-maplink"
+                  type="url"
+                  inputMode="url"
+                  value={form.mapLink}
+                  onChange={(e) => set('mapLink', e.target.value)}
+                  maxLength={500}
+                  placeholder="https://maps.app.goo.gl/…"
+                  aria-invalid={Boolean(fieldErrors.mapLink)}
+                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-300"
+                />
+                <p className="mt-1 text-xs text-gray-400">{MAP_LINK_HELP} Couples use it to find you.</p>
+                {fieldErrors.mapLink && <p className="mt-1 text-xs text-rose-600">{fieldErrors.mapLink}</p>}
               </div>
 
               <div className="sm:col-span-2">

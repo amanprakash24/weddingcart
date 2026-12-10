@@ -63,6 +63,7 @@ export interface Vendor {
   isFeatured?: boolean;
   address?: string;
   mapEmbedUrl?: string;
+  mapLink?: string; // the business's own Google Maps link
   faqs?: { q: string; a: string }[];
   // Every category the listing is found under, primary first (vendor registration plan, PR 3).
   categories?: {

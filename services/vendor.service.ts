@@ -48,6 +48,7 @@ export interface VendorCreateData {
   address?: string;
   area?: string;
   mapEmbedUrl?: string;
+  mapLink?: string; // checked by the route (lib/location/mapLink.ts)
   priceMin: number;
   priceMax: number;
   priceUnit?: VendorPriceUnit;
@@ -152,6 +153,7 @@ export const vendorService = {
       address: data.address,
       area: data.area,
       mapEmbedUrl: data.mapEmbedUrl,
+      mapLink: data.mapLink,
       priceMin: data.priceMin,
       priceMax: data.priceMax,
       priceUnit: data.priceUnit,

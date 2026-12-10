@@ -1,3 +1,4 @@
+import { checkMapLink } from '@/lib/location/mapLink';
 import {
   vendorApplicationRepository,
   type VendorApplicationWithCategory,
@@ -37,6 +38,8 @@ export interface VendorApplicationCreateData {
   additionalCategoryIds?: string[]; // "Also offer" (PR 3): checked against lib/vendorCategories/limits.ts
   categoryBlocks?: Record<string, BlockInput> | null; // each chosen category's price and packages (PR 4): lib/vendorCategories/blocks.ts
   city: string;
+  address?: string; // full address (9 Dec 2026); required for a venue
+  mapLink?: string; // own Google Maps link, checked by lib/location/mapLink.ts
   priceMin?: number;
   priceMax?: number;
   experience?: string;
@@ -85,6 +88,9 @@ async function approveVendorApplication(app: VendorApplicationWithCategory, medi
     ownerEmail: app.ownerEmail,
     category: { connect: { id: app.categoryId } },
     city: app.city,
+    // the registration's address and own Google Maps link (9 Dec 2026)
+    address: app.address,
+    mapLink: app.mapLink,
     priceMin: app.priceMin,
     priceMax: app.priceMax,
     // Explicit, not the Prisma default (4.5) — a freshly-onboarded, unproven
@@ -210,6 +216,11 @@ export const vendorApplicationService = {
     if (!blocks.ok) throw new ValidationError(blocks.error);
     // The old single price range now comes from the main category's price, when given (PR 4).
     const mainPrice = listingPriceCopy(blocks.value?.[selection.primary]?.pricing);
+    // A venue's page shows its address and map, so a venue must give its address; the map link is optional and must be Google Maps.
+    const address = (data.address ?? '').replace(/\s+/g, ' ').trim();
+    if (chosen[0]?.slug === 'venue' && address.length < 5) throw new ValidationError("Please add the venue's full address.");
+    const mapLink = checkMapLink(data.mapLink);
+    if (!mapLink.ok) throw new ValidationError(mapLink.error);
 
     return vendorApplicationRepository.create({
       businessName: data.businessName,
@@ -220,6 +231,8 @@ export const vendorApplicationService = {
       additionalCategoryIds: selection.additional,
       ...(blocks.value && { categoryBlocks: blocks.value as unknown as Prisma.InputJsonValue }),
       city: data.city,
+      address,
+      mapLink: mapLink.value,
       priceMin: mainPrice?.priceMin ?? data.priceMin,
       priceMax: mainPrice?.priceMax ?? data.priceMax,
       experience: data.experience,

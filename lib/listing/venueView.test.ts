@@ -129,3 +129,17 @@ describe('nothing invented, nothing out of place', () => {
     expect(v.facts).toContainEqual({ label: 'Experience', value: '3–5 years' });
   });
 });
+
+describe("the venue's own Google Maps link", () => {
+  test('pins the exact spot when the link carries it, and is what "Open in Google Maps" opens', () => {
+    const link = 'https://www.google.com/maps/place/X/@25.61,85.13,17z';
+    const v = toVenueView({ ...cozy, mapLink: link });
+    expect(v.mapEmbedUrl).toBe('https://maps.google.com/maps?q=25.61%2C85.13&z=16&output=embed');
+    expect(v.mapsLink).toBe(link);
+  });
+  test('a short share link still opens as given; the map is found by name and address', () => {
+    const v = toVenueView({ ...cozy, mapLink: 'https://maps.app.goo.gl/AbC' });
+    expect(v.mapsLink).toBe('https://maps.app.goo.gl/AbC');
+    expect(v.mapEmbedUrl).toContain(encodeURIComponent('Touch of Cozy, Rajeev Nagar'));
+  });
+});

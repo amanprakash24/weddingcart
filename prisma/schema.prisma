@@ -402,6 +402,8 @@ model Vendor {
   city             String
   address          String           @default("")
   mapEmbedUrl      String           @default("")
+  // The business's own Google Maps link (9 Dec 2026), checked by lib/location/mapLink.ts; "" = none.
+  mapLink          String           @default("")
   priceMin         Int
   priceMax         Int
   // What priceMin/priceMax actually mean — a venue billed per plate (catering included) and one billed
@@ -561,6 +563,9 @@ model VendorApplication {
   categoryId      String
   category        Category           @relation(fields: [categoryId], references: [id])
   city            String
+  // Full address and own Google Maps link (9 Dec 2026); approval copies both onto the listing. "" = not given.
+  address         String             @default("")
+  mapLink         String             @default("")
   priceMin        Int                @default(0)
   priceMax        Int                @default(0)
   experience      String             @default("")

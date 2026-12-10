@@ -6,7 +6,7 @@ import { readResumeToken, resumeToken } from './resumeToken';
 const cats = [{ id: 'v', slug: 'venue', name: 'Venues' }, { id: 'c', slug: 'catering', name: 'Catering' }];
 const pricing = { priceType: 'ON_QUOTE', priceUnit: null, priceFrom: null, priceTo: null, included: [], notIncluded: [], extraCharges: [], customQuotes: false };
 const base = {
-  businessName: 'DBTEST Hall', ownerName: 'Test Owner', ownerPhone: '9876543210', city: 'Patna', description: 'x'.repeat(120), categories: cats,
+  businessName: 'DBTEST Hall', ownerName: 'Test Owner', ownerPhone: '9876543210', city: 'Patna', address: 'Test Road, Patna', mapLink: 'https://maps.app.goo.gl/test', description: 'x'.repeat(120), categories: cats,
   categoryBlocks: {
     v: { version: 3, pricing, packages: [], venue: { property: { propertyType: 'BANQUET' }, spaces: [{ name: 'Main Hall', seatedCapacity: null, floatingCapacity: null }], rooms: [], sameDay: { weddings: null, shifts: [] } } },
     c: { version: 3, pricing, packages: [] },
@@ -68,5 +68,15 @@ describe('the vendor link (PR 7)', () => {
     expect(readResumeToken('nonsense')).toBeNull();
     expect(readResumeToken(t, new Date(at.getTime() + 15 * 86_400_000))).toBeNull();
     expect(readResumeToken(t, new Date(at.getTime() + 13 * 86_400_000))).not.toBeNull();
+  });
+});
+
+describe('venue address and map link (9 Dec 2026)', () => {
+  test('a venue without an address is missing it; without a map link it is for the team to check', () => {
+    const noAddress = reviewSections({ ...base, address: '' }).find((s) => s.key === 'business')!;
+    expect(noAddress.missing).toContain('the full address');
+    const noLink = reviewSections({ ...base, mapLink: '' }).find((s) => s.key === 'business')!;
+    expect(noLink.missing).not.toContain('the full address');
+    expect(noLink.check.join(' ')).toContain('No Google Maps link');
   });
 });
