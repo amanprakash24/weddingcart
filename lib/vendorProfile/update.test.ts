@@ -70,3 +70,28 @@ describe('the Google Maps link in a reviewed change (9 Dec 2026)', () => {
     expect(same.ok && changesOf(same.value, cur)).toEqual([]);
   });
 });
+
+describe('the area in a reviewed change (10 Dec 2026)', () => {
+  const id = '3f2b1c9e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
+  const withArea: Current = { ...cur, profile: { ...cur.profile, area: { id: 'a-1', name: 'Danapur' } } };
+  test('a picked area, a typed name, or none', () => {
+    const picked = checkUpdate({ profile: { areaId: id } }, rows, false, none);
+    expect(picked.ok && picked.value.profile?.area).toEqual({ id, name: '' });
+    const typed = checkUpdate({ profile: { areaSuggestion: ' naya  tola ' } }, rows, false, none);
+    expect(typed.ok && typed.value.profile?.area).toEqual({ id: null, name: 'Naya Tola' });
+    const cleared = checkUpdate({ profile: { areaId: '', areaSuggestion: '' } }, rows, false, none);
+    expect(cleared.ok && cleared.value.profile?.area).toEqual({ id: null, name: '' });
+    expect(checkUpdate({ profile: { areaId: 'nope' } }, rows, false, none).ok).toBe(false);
+    expect(checkUpdate({ profile: { areaSuggestion: 'https://x.y' } }, rows, false, none).ok).toBe(false);
+  });
+  test('what the team reads', () => {
+    expect(changesOf({ profile: { area: { id: 'a-2', name: 'Boring Road' } } }, withArea)).toEqual(['Area: “Danapur” → “Boring Road”']);
+    expect(changesOf({ profile: { area: { id: null, name: 'Naya Tola' } } }, withArea)).toEqual(['Area: “Danapur” → “Naya Tola (typed: not in the list yet)”']);
+    expect(changesOf({ profile: { area: { id: null, name: '' } } }, withArea)).toEqual(['Area: “Danapur” → “—”']);
+  });
+  test('no change, no line', () => {
+    expect(changesOf({ profile: { area: { id: 'a-1', name: 'Danapur' } } }, withArea)).toEqual([]);
+    expect(changesOf({ profile: { area: { id: null, name: 'danapur' } } }, withArea)).toEqual([]);
+    expect(changesOf({ profile: { area: { id: null, name: '' } } }, cur)).toEqual([]);
+  });
+});

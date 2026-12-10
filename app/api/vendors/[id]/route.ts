@@ -1,4 +1,6 @@
 import { checkMapLink } from '@/lib/location/mapLink';
+import { checkAreaChoice } from '@/lib/areas/areas';
+import { areaService } from '@/services/area.service';
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { vendorService } from '@/services/vendor.service';
@@ -77,7 +79,6 @@ async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: s
       category: categorySlug,
       city,
       address,
-      area,
       mapEmbedUrl,
       priceMin,
       priceMax,
@@ -98,6 +99,12 @@ async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: s
     // The listing's own Google Maps link (9 Dec 2026): only a Google Maps address, or "" to clear it; left out = unchanged.
     const mapLinkCheck = body.mapLink === undefined ? null : checkMapLink(body.mapLink);
     if (mapLinkCheck && !mapLinkCheck.ok) return NextResponse.json({ success: false, error: mapLinkCheck.error, issues: [{ path: ['mapLink'], message: mapLinkCheck.error }] }, { status: 400 });
+    // The area (10 Dec 2026): picked from the Areas list or a new name the team types; left out = unchanged. Checked against the
+    // listing's city BEFORE anything is saved, so a wrong area never leaves the other changes half-saved.
+    const areaGiven = body.areaId !== undefined || body.areaSuggestion !== undefined;
+    const areaChoice = areaGiven ? checkAreaChoice({ areaId: body.areaId, areaSuggestion: body.areaSuggestion }) : null;
+    if (areaChoice && !areaChoice.ok) return NextResponse.json({ success: false, error: areaChoice.error, issues: [{ path: ['area'], message: areaChoice.error }] }, { status: 400 });
+    if (areaChoice?.ok) await areaService.checkForCity(areaChoice.value, city ?? (await vendorService.getById(id))?.city ?? '');
 
     await vendorService.update(
       id,
@@ -109,7 +116,6 @@ async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: s
         ...(categorySlug !== undefined ? { category: { connect: { slug: categorySlug } } } : {}),
         city,
         address,
-        area,
         mapEmbedUrl,
         ...(mapLinkCheck?.ok ? { mapLink: mapLinkCheck.value } : {}),
         priceMin,
@@ -128,6 +134,8 @@ async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: s
       },
       { packages, faqs }
     );
+    if (areaChoice?.ok) await areaService.setForListing(id, areaChoice.value);
+    else if (city !== undefined) await areaService.dropIfOtherCity(id);
 
     // Re-fetch the fully composed record (packages + flattened category) so
     // the admin form's post-save state matches what GET returns — the
