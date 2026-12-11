@@ -117,7 +117,7 @@ test('the vendor’s view is an allow-list: no couple, no couple price, no inter
     quoteSentAt: null,
     lines: [{ ...line({ status: 'AGREED', agreedRate: 1000 }), functionLabel: 'Wedding', eventDate: new Date('2027-02-10T00:00:00Z'), category: 'Venue', description: 'Hall', vendorNote: null, position: 0 }],
   });
-  expect(Object.keys(v).sort()).toEqual(['advance', 'facts', 'lines', 'note', 'sentAt', 'totals', 'vendorName']);
+  expect(Object.keys(v).sort()).toEqual(['advance', 'closed', 'facts', 'lines', 'note', 'sentAt', 'totals', 'vendorName']);
   expect(Object.keys(v.lines[0]).sort()).toEqual(['agreedRate', 'category', 'description', 'eventDate', 'functionLabel', 'id', 'note', 'ourRate', 'quantity', 'status', 'statusLabel', 'yourRate']);
   expect(v.totals.agreed).toBe(2000);
 });

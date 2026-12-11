@@ -823,6 +823,11 @@ model Lead {
   business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
 
   @@index([businessId])
+  // Archived instead of deleted (6 Dec 2026): the lead leaves the lists and counts, but its quotations, their versions, vendor
+  // requests and every link already shared stay, and the record can still be opened and restored.
+  archivedAt   DateTime?
+  archivedById String?
+
   @@map("leads")
 }
 
@@ -890,6 +895,11 @@ model Enquiry {
   business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
 
   @@index([businessId])
+  // Archived instead of deleted (6 Dec 2026): the lead leaves the lists and counts, but its quotations, their versions, vendor
+  // requests and every link already shared stay, and the record can still be opened and restored.
+  archivedAt   DateTime?
+  archivedById String?
+
   @@map("enquiries")
 }
 
@@ -977,6 +987,11 @@ model Consultation {
 
   @@index([businessId])
   @@index([clientId])
+  // Archived instead of deleted (6 Dec 2026): the lead leaves the lists and counts, but its quotations, their versions, vendor
+  // requests and every link already shared stay, and the record can still be opened and restored.
+  archivedAt   DateTime?
+  archivedById String?
+
   @@map("consultations")
 }
 
@@ -1811,6 +1826,22 @@ model GuestFunctionResponse {
 // One line of a vendor quotation (PR B). Copied from the couple's quotation line (what, which function, which day, how many) — never
 // its price: the vendor's rate is ours to offer (ourRate) or theirs to give (vendorRate); agreedRate is what both sides settled on.
 // Rates are per unit, in whole rupees; a line's amount is rate × quantity.
+// A vendor quotation link that was sent before the current one (6 Dec 2026). Sending the link again never stops the earlier one:
+// its hash is kept here and still opens the same vendor quotation. The database refuses to change or remove a kept link while its
+// vendor request exists, and refuses to replace or clear a shared link without keeping it here first
+// (migration 20261206150000_vendor_links_kept).
+model VendorQuoteEarlierLink {
+  id              String        @id @default(uuid())
+  vendorEnquiryId String
+  vendorEnquiry   VendorEnquiry @relation(fields: [vendorEnquiryId], references: [id], onDelete: Cascade)
+  tokenHash       String        @unique
+  createdAt       DateTime // when that link was made (the request's quoteSentAt at the time)
+  keptAt          DateTime      @default(now())
+
+  @@index([vendorEnquiryId])
+  @@map("vendor_quote_earlier_links")
+}
+
 model VendorQuoteLine {
   id              String                @id @default(uuid())
   enquiryId       String
@@ -1912,6 +1943,8 @@ model VendorEnquiry {
   @@index([weddingId])
   @@index([vendorId, status])
   @@index([sourceKey])
+  earlierQuoteLinks VendorQuoteEarlierLink[] // links sent before the current one; they keep working (6 Dec 2026)
+
   @@map("vendor_enquiries")
 }
 

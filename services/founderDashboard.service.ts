@@ -65,7 +65,8 @@ interface SubjectCountWhere {
   updatedAt?: { gte?: Date; lt?: Date };
 }
 
-async function countAcrossAll(where: SubjectCountWhere): Promise<number> {
+async function countAcrossAll(filter: SubjectCountWhere): Promise<number> {
+  const where = { ...filter, archivedAt: null }; // an archived lead is out of the counts (6 Dec 2026)
   const [leads, enquiries, consultations] = await Promise.all([
     prisma.lead.count({ where }),
     prisma.enquiry.count({ where }),

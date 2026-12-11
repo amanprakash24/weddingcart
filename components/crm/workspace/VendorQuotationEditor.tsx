@@ -135,7 +135,7 @@ export default function VendorQuotationEditor({ enquiryId, readOnly, onChanged }
 
       {link && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-sm">
-          <p className="text-xs text-emerald-800">Send this link to the vendor (shown once — making a new one stops this one):</p>
+          <p className="text-xs text-emerald-800">Send this link to the vendor (shown only now). Links sent earlier keep working too:</p>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <input readOnly aria-label="Vendor quotation link" value={link} className={`${input} min-w-0 flex-1 bg-white`} onFocus={(e) => e.currentTarget.select()} />
             <button type="button" onClick={() => navigator.clipboard?.writeText(link)} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white">Copy</button>

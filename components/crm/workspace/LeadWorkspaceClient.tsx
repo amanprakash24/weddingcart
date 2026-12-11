@@ -485,6 +485,9 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 p-4 pb-28 sm:p-6 sm:pb-6">
+      {subject.archivedAt && (
+        <ArchivedNotice sourceType={sourceType} id={id} archivedAt={subject.archivedAt} canRestore={isFounder} onRestored={load} />
+      )}
       <LeadWorkspaceHeader
         subject={subject}
         customerName={customerName}
@@ -613,10 +616,10 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
       </div>
 
       {/* The founder only (the server refuses everyone else); a lead that became a customer record is refused there too. */}
-      {isFounder && (
-        <section aria-label="Delete this lead" className="rounded-2xl border border-gray-100 bg-white p-5">
-          <h2 className="text-sm font-bold text-gray-900">Delete this lead</h2>
-          <p className="mb-3 mt-1 text-sm text-gray-600">For a test entry, a wrong number or a duplicate. Its quotations, tasks and history go with it. A lead that already has a booking, a wedding, an invoice or a payment cannot be deleted.</p>
+      {isFounder && !workspace.subject.archivedAt && (
+        <section aria-label="Archive this lead" className="rounded-2xl border border-gray-100 bg-white p-5">
+          <h2 className="text-sm font-bold text-gray-900">Archive this lead</h2>
+          <p className="mb-3 mt-1 text-sm text-gray-600">For a test entry, a wrong number or a duplicate. It leaves the lead lists; nothing is deleted. Its quotations, tasks and history stay, and every link already shared keeps working. A lead that already has a booking, a wedding, an invoice or a payment cannot be archived.</p>
           <DeleteLead sourceType={sourceType} id={id} onDeleted={() => router.replace('/admin/crm')} />
         </section>
       )}
@@ -654,6 +657,39 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
           }}
         />
       )}
+    </div>
+  );
+}
+
+// An archived lead (6 Dec 2026): nothing was deleted, so it opens as before; only the founder can put it back into the lists.
+function ArchivedNotice({ sourceType, id, archivedAt, canRestore, onRestored }: { sourceType: string; id: string; archivedAt: string; canRestore: boolean; onRestored: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function restore() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/crm/leads/${sourceType}/${id}/restore`, { method: 'POST' });
+      const b = await res.json().catch(() => ({}));
+      if (!res.ok || !b.success) throw new Error(b.error ?? 'That did not work. Please try again.');
+      onRestored();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+      <p>
+        <b>Archived</b> on {new Date(archivedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}. It is not in the lead lists. Its quotations and history are kept, and every link already shared keeps working.
+      </p>
+      {canRestore && (
+        <button type="button" disabled={busy} onClick={() => void restore()} className="inline-flex min-h-11 items-center rounded-full bg-gray-900 px-4 text-sm font-semibold text-white disabled:opacity-50">
+          {busy ? 'Restoring…' : 'Restore to the lead lists'}
+        </button>
+      )}
+      {error && <p role="alert" className="w-full text-red-700">{error}</p>}
     </div>
   );
 }

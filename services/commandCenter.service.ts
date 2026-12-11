@@ -42,9 +42,9 @@ function paidAmount(invoice: InvoiceWithSuccessfulPayments): number {
 
 async function countPipeline(stage: PipelineStage): Promise<number> {
   const [leads, enquiries, consultations] = await Promise.all([
-    prisma.lead.count({ where: { pipelineStage: stage } }),
-    prisma.enquiry.count({ where: { pipelineStage: stage } }),
-    prisma.consultation.count({ where: { pipelineStage: stage } }),
+    prisma.lead.count({ where: { pipelineStage: stage, archivedAt: null } }),
+    prisma.enquiry.count({ where: { pipelineStage: stage, archivedAt: null } }),
+    prisma.consultation.count({ where: { pipelineStage: stage, archivedAt: null } }),
   ]);
   return leads + enquiries + consultations;
 }
@@ -114,9 +114,9 @@ export const commandCenterService = {
       recentPayments,
     ] = await Promise.all([
       Promise.all([
-        prisma.lead.count({ where: { createdAt: { gte: today, lt: tomorrow } } }),
-        prisma.enquiry.count({ where: { createdAt: { gte: today, lt: tomorrow } } }),
-        prisma.consultation.count({ where: { createdAt: { gte: today, lt: tomorrow } } }),
+        prisma.lead.count({ where: { createdAt: { gte: today, lt: tomorrow }, archivedAt: null } }),
+        prisma.enquiry.count({ where: { createdAt: { gte: today, lt: tomorrow }, archivedAt: null } }),
+        prisma.consultation.count({ where: { createdAt: { gte: today, lt: tomorrow }, archivedAt: null } }),
       ]).then((counts) => counts.reduce((sum, count) => sum + count, 0)),
       prisma.task.count({
         where: { context: 'SALES_FOLLOWUP', ...openTaskWhere, dueAt: { gte: today, lt: tomorrow } },

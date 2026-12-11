@@ -1,8 +1,9 @@
 // The vendor quotation (PR B, 2 Dec 2026) — lib/vendorQuote/rules.ts has the rules; this file reads and writes them.
 //
 // Staff prepare it from the couple's current quotation (the vendor's lines only, never the couple's price), type our rate per line
-// or leave it to the vendor, add a note and a vendor advance, and send it: a private link (only its hash is stored; sending again
-// makes a new link and the old one stops working). The vendor answers each line on the link; staff approve or counter a rate the
+// or leave it to the vendor, add a note and a vendor advance, and send it: a private link (only its hash is stored). Sending again
+// makes a new link and keeps the earlier one working (6 Dec 2026): every link ever sent opens the same, current vendor quotation, and
+// the database refuses to replace or clear a sent link without keeping it (migration 20261206150000). The vendor answers each line on the link; staff approve or counter a rate the
 // vendor gave. The enquiry's overall answer (QUOTED / NOT_AVAILABLE) follows its lines, so the availability view and alerts stay right.
 import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@/generated/prisma/client';
@@ -233,13 +234,16 @@ export const vendorQuotationService = {
     return this.staffView(enquiryId);
   },
 
-  // A new private link (the previous one stops working). Shown to staff once, to share with the vendor.
+  // A new private link, shown to staff once to share with the vendor. A link sent earlier is kept and keeps working.
   async send(enquiryId: string, baseUrl: string, actorId: string | null): Promise<{ url: string; view: StaffQuoteView }> {
     const e = await loadEnquiry(enquiryId);
     if (e.status === 'WITHDRAWN') throw new ConflictError('This vendor is no longer linked to the customer');
     if (e.quoteLines.length === 0) throw new ConflictError('Prepare the lines first');
     const token = newCustomerToken();
     await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      if (e.quoteTokenHash) {
+        await tx.vendorQuoteEarlierLink.create({ data: { vendorEnquiryId: enquiryId, tokenHash: e.quoteTokenHash, createdAt: e.quoteSentAt ?? new Date() } });
+      }
       await tx.vendorEnquiry.update({ where: { id: enquiryId }, data: { quoteTokenHash: hashCustomerToken(token), quoteSentAt: new Date(), quoteViewedAt: null } });
       await log(tx, e, 'VENDOR_ENQUIRY_SENT', `Vendor quotation link ${e.quoteSentAt ? 'made again' : 'made'} for ${e.vendor.name}`, null, actorId);
     });
@@ -267,16 +271,18 @@ export const vendorQuotationService = {
 
   // ---- the vendor, on the private link ------------------------------------------------------------------------------------------
 
-  // What the vendor sees. Unknown, replaced or withdrawn → "not found" (the page says only that the link is no longer valid).
+  // What the vendor sees, on any link ever sent for this request: the current lines. A request that is no longer needed (the vendor
+  // was taken off the customer's quotation) shows as closed, read-only. Only an unknown link is "not found".
   async vendorView(token: unknown, userAgent: string | null): Promise<VendorQuoteView> {
     const e = await byToken(token);
     if (!e.quoteViewedAt && !isPreviewBot(userAgent)) await prisma.vendorEnquiry.update({ where: { id: e.id }, data: { quoteViewedAt: new Date() } });
-    return toVendorQuoteView({ ...e, vendorName: e.vendor.name, lines: e.quoteLines });
+    return toVendorQuoteView({ ...e, vendorName: e.vendor.name, lines: e.quoteLines, closed: e.status === 'WITHDRAWN' });
   },
 
   async vendorAnswer(token: unknown, raw: unknown): Promise<VendorQuoteView> {
     const answers = parseVendorAnswers(raw);
     const e = await byToken(token);
+    if (e.status === 'WITHDRAWN') throw new ConflictError('This request is no longer needed, so there is nothing more to answer');
     const changes = answers.map((a) => {
       const was = e.quoteLines.find((l) => l.id === a.lineId);
       if (!was) throw new NotFoundError('Vendor quotation line', a.lineId);
@@ -463,10 +469,11 @@ export async function attachVendorQuotationsInTx(
 
 async function byToken(token: unknown) {
   if (!isWellFormedToken(token)) throw new NotFoundError('Vendor quotation', 'unavailable');
+  const hash = hashCustomerToken(token);
   const e = await prisma.vendorEnquiry.findFirst({
-    where: { quoteTokenHash: hashCustomerToken(token) },
+    where: { OR: [{ quoteTokenHash: hash }, { earlierQuoteLinks: { some: { tokenHash: hash } } }] },
     include: { vendor: { select: { name: true } }, quoteLines: true },
   });
-  if (!e || e.status === 'WITHDRAWN' || e.quoteLines.length === 0) throw new NotFoundError('Vendor quotation', 'unavailable');
+  if (!e) throw new NotFoundError('Vendor quotation', 'unavailable');
   return e;
 }
