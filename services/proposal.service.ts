@@ -19,7 +19,7 @@ import {
 } from '@/lib/quotation/proposal';
 import { quotationRepository, type QuotationWithItems } from '@/repositories/quotation.repository';
 import { activityLogRepository } from '@/repositories/activityLog.repository';
-import { bookingSourceFacts, expireOverdue, quotationService } from '@/services/quotation.service';
+import { bookingSourceFacts, quotationService } from '@/services/quotation.service';
 import { applyCommercialEvent } from '@/services/leadStage.service';
 import type { SourceType } from '@/services/leadInbox.service';
 import { paymentSubmissionService, type ProofFile } from '@/services/paymentSubmission.service';
@@ -59,7 +59,6 @@ export interface ProposalDeps {
   db: Pick<typeof prisma, '$transaction'> & { vendor: Pick<typeof prisma.vendor, 'findMany'>; vendorBooking: Pick<typeof prisma.vendorBooking, 'findMany'> };
   findByTokenHash: typeof quotationRepository.findByCustomerTokenHash;
   findById: typeof quotationRepository.findById;
-  expireOverdue: typeof expireOverdue;
   sourceFacts: typeof bookingSourceFacts;
   accept: typeof quotationService.accept;
   createBooking: typeof quotationService.createBooking;
@@ -94,7 +93,6 @@ const defaultDeps = (): ProposalDeps => ({
   },
   findByTokenHash: quotationRepository.findByCustomerTokenHash,
   findById: quotationRepository.findById,
-  expireOverdue,
   sourceFacts: bookingSourceFacts,
   accept: (...a) => quotationService.accept(...a),
   createBooking: (...a) => quotationService.createBooking(...a),
@@ -125,7 +123,10 @@ const defaultDeps = (): ProposalDeps => ({
 });
 
 export function createProposalService(deps: ProposalDeps = defaultDeps()) {
-  // Token → the quotation it belongs to, after applying the lazy expiry. null for anything that is not a live link.
+  // Token → the quotation it belongs to. null for anything that is not a live link. Opening the link never changes the quotation's
+  // status (6 Dec 2026): a sent quotation past its valid-until date SHOWS as expired (proposalState reads the date), but it is
+  // recorded as EXPIRED only by Shaadi Shopping's own side (quotationService applies it when staff open or act on quotations) —
+  // never as a side effect of the couple, a link preview or anyone else opening the link.
   // One link per couple (22 Nov 2026): the link follows revisions forward to the newest version that has been SENT (or accepted /
   // expired). A newer version still being drafted is skipped — the couple keeps seeing the last one sent (now superseded, so the page
   // says the proposal is being updated: beingUpdated).
@@ -147,7 +148,6 @@ export function createProposalService(deps: ProposalDeps = defaultDeps()) {
     const found = await deps.findByTokenHash(hash);
     if (!found) return null;
     const current = await newestSent(found);
-    await deps.expireOverdue({ id: current.id });
     return deps.findById(current.id);
   }
 
