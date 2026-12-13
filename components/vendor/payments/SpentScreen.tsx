@@ -152,7 +152,7 @@ export default function SpentScreen() {
       <div className="grid gap-2 sm:grid-cols-3">
         <Select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)} options={[{ value: '', label: 'All categories' }, ...EXPENSE_CATEGORIES.map((c) => ({ value: c, label: EXPENSE_CATEGORY_LABELS[c] }))]} />
         <Select aria-label="Supplier" value={supplierId} onChange={(e) => setSupplierId(e.target.value)} options={[{ value: '', label: 'All suppliers' }, ...data.suppliers.map((s) => ({ value: s.id, label: s.name }))]} />
-        <Select aria-label="Booking" value={weddingId} onChange={(e) => setWeddingId(e.target.value)} options={[{ value: '', label: 'All bookings and running costs' }, ...data.bookings.map((b) => ({ value: b.id, label: b.label }))]} />
+        <Select aria-label="Event" value={weddingId} onChange={(e) => setWeddingId(e.target.value)} options={[{ value: '', label: 'All events and running costs' }, ...data.bookings.map((b) => ({ value: b.id, label: b.label }))]} />
       </div>
 
       {error && (
@@ -165,7 +165,7 @@ export default function SpentScreen() {
         {data.items.length === 0 ? (
           <CardEmptyState
             title={filtered ? 'Nothing matches these filters' : `Nothing recorded for ${data.monthLabel}`}
-            description={filtered ? 'Try another category, supplier or booking.' : 'Record what the business pays out — food, decoration, staff, electricity — to see where the money goes and what each booking really earns.'}
+            description={filtered ? 'Try another category, supplier or event.' : 'Record what the business pays out — food, decoration, staff, electricity — to see where the money goes and what each booking really earns.'}
             ctaLabel={data.canEdit && !filtered && !adding ? 'Add expense' : undefined}
             onCta={() => setAdding(true)}
           />
