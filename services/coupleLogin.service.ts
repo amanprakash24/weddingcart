@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { ConflictError, NotFoundError } from '@/lib/errors';
 import { Role } from '@/lib/auth/roles';
-import { COUPLE_SIGN_IN_TASK, coupleMobile } from '@/lib/customer/weddingLink';
+import { COUPLE_SIGN_IN_TASK_TITLES, coupleMobile } from '@/lib/customer/weddingLink';
 import { coupleWeddingSummaries } from '@/lib/customer/coupleEntry';
 import { normalizeMobile } from '@/lib/auth/vendorCode';
 import { hashLoginCode, newLoginCode, vendorLoginCodeService } from '@/services/vendorLoginCode.service';
@@ -31,6 +31,9 @@ export type CoupleLoginStatus =
   // hasCode: the login can sign in. linked: this wedding shows on their My Wedding. canReplace: the founder may make a new code.
   | { state: 'HAS_LOGIN'; mobile: string; hasCode: boolean; linked: boolean; canReplace: boolean }
   | { state: 'OTHER_LOGIN'; mobile: string }; // this wedding is already linked to a different login than the one with this number
+
+// What the card is told (13 Dec 2026): the state plus the kind of event, so it names the right page (My Wedding, My Birthday…).
+export type CoupleLoginStatusView = CoupleLoginStatus & { eventKind: string | null };
 
 export type GiveResult =
   | { kind: 'NEW_CODE'; mobile: string; code: string } // shown once — only a hash is kept
@@ -63,7 +66,7 @@ export function createCoupleLoginService(deps: CoupleLoginDeps = defaultDeps()) 
   async function wedding(weddingId: string) {
     const w = await deps.db.wedding.findFirst({
       where: { id: weddingId },
-      select: { id: true, weddingNumber: true, customerId: true, customerPhone: true, business: { select: { name: true } }, sourceBooking: { select: { name: true, phone: true } } },
+      select: { id: true, weddingNumber: true, weddingType: true, customerId: true, customerPhone: true, business: { select: { name: true } }, sourceBooking: { select: { name: true, phone: true } } },
     });
     if (!w) throw new NotFoundError('Wedding', weddingId);
     return { ...w, mobile: coupleMobile(w.customerPhone) ?? coupleMobile(w.sourceBooking?.phone), via: weddingVia(w.business?.name, w.weddingNumber) };
@@ -76,18 +79,19 @@ export function createCoupleLoginService(deps: CoupleLoginDeps = defaultDeps()) 
     const { count } = await db.wedding.updateMany({ where: { id: weddingId, OR: [{ customerId: null }, { customerId: userId }] }, data: { customerId: userId, customerPhone: mobile } });
     if (count === 0) throw new ConflictError('This wedding is already linked to another sign-in. Please ask Shaadi Shopping.');
     // the "give the couple their code" task from the wedding's creation is done now (lib/customer/weddingLink.ts)
-    await db.task?.updateMany?.({ where: { weddingId, title: COUPLE_SIGN_IN_TASK, status: { in: ['PENDING', 'IN_PROGRESS'] } }, data: { status: 'DONE' } });
+    await db.task?.updateMany?.({ where: { weddingId, title: { in: COUPLE_SIGN_IN_TASK_TITLES }, status: { in: ['PENDING', 'IN_PROGRESS'] } }, data: { status: 'DONE' } });
   }
 
   return {
     // What the wedding page shows about the couple's sign-in. `founder`: the caller may replace a code.
-    async status(weddingId: string, founder = false): Promise<CoupleLoginStatus> {
+    async status(weddingId: string, founder = false): Promise<CoupleLoginStatusView> {
       const w = await wedding(weddingId);
-      if (!w.mobile) return { state: 'NO_MOBILE' };
+      const eventKind = w.weddingType ?? null;
+      if (!w.mobile) return { state: 'NO_MOBILE', eventKind };
       const login = await loginFor(w.mobile);
-      if (!login) return w.customerId ? { state: 'OTHER_LOGIN', mobile: w.mobile } : { state: 'NOT_SET_UP', mobile: w.mobile };
-      if (w.customerId && w.customerId !== login.id) return { state: 'OTHER_LOGIN', mobile: w.mobile };
-      return { state: 'HAS_LOGIN', mobile: w.mobile, hasCode: !!login.loginCodeHash, linked: w.customerId === login.id, canReplace: founder && coupleOnly(login) };
+      if (!login) return w.customerId ? { state: 'OTHER_LOGIN', mobile: w.mobile, eventKind } : { state: 'NOT_SET_UP', mobile: w.mobile, eventKind };
+      if (w.customerId && w.customerId !== login.id) return { state: 'OTHER_LOGIN', mobile: w.mobile, eventKind };
+      return { state: 'HAS_LOGIN', mobile: w.mobile, hasCode: !!login.loginCodeHash, linked: w.customerId === login.id, canReplace: founder && coupleOnly(login), eventKind };
     },
 
     // Give the couple My Wedding: a new login with a new code, or — when the number already has a login — this wedding linked to it.
