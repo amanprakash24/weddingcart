@@ -11,6 +11,7 @@
 // Pure: no database, no framework, no clock except the optional `now`. Dates are compared as calendar days in India
 // (Asia/Kolkata), because a wedding date is a day, not an instant.
 import type { WeddingStatus, TaskStatus } from '@/generated/prisma/enums';
+import { eventLabel } from '@/lib/venue/enquiry';
 
 // ---------- Stage ----------
 
@@ -20,6 +21,12 @@ export type WeddingStage = OperationalStage | ExceptionStage;
 
 // The normal path, in order. (Booking Confirmed is what created the wedding; it is not on this path.)
 export const OPERATIONAL_STAGES: readonly OperationalStage[] = ['PLANNING', 'FINAL_WEEK', 'WEDDING_DAY', 'COMPLETED'];
+
+// The stage's name for one event (13 Dec 2026, founder): "Event day" for a birthday, engagement …; "Wedding day" for a wedding
+// or an event whose kind is missing or unknown. Kinds are lib/venue/enquiry.ts EVENT_KINDS ids (Wedding.weddingType).
+export function stageLabel(stage: WeddingStage, eventKind?: string | null): string {
+  return stage === 'WEDDING_DAY' && eventLabel(eventKind?.trim()) !== 'Wedding' ? 'Event day' : STAGE_LABELS[stage];
+}
 
 export const STAGE_LABELS: Record<WeddingStage, string> = {
   PLANNING: 'Planning',

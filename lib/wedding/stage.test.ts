@@ -3,6 +3,7 @@ import { describe, test, expect } from 'bun:test';
 import {
   computeWeddingStage, computeNextAction, listNextActions, checkCompletion, OPERATIONAL_STAGES, STAGE_LABELS, FINAL_WEEK_DAYS,
   type NextActionInput,
+  stageLabel,
 } from './stage';
 
 // "Today" is Monday 21 Sep 2026, mid-morning in India.
@@ -427,5 +428,18 @@ describe('quoted services with no vendor yet are vendor work (priority 2, done o
   });
   test('a completed or cancelled wedding does not chase vendors', () => {
     expect(computeNextAction(wedding({ status: 'COMPLETED', unassignedServices: ['Photography'] })).kind).not.toBe('ASSIGN_VENDOR');
+  });
+});
+
+describe('stageLabel (13 Dec 2026: "Event day" for events that are not weddings)', () => {
+  test('a wedding, or a missing or unknown kind, keeps "Wedding day"', () => {
+    for (const k of ['wedding', 'Wedding', null, undefined, '', 'hindu']) expect(stageLabel('WEDDING_DAY', k)).toBe('Wedding day');
+  });
+  test('every other kind says "Event day"', () => {
+    for (const k of ['birthday', 'engagement', 'anniversary', 'griha_pravesh', 'janeu', 'corporate', 'other']) expect(stageLabel('WEDDING_DAY', k)).toBe('Event day');
+  });
+  test('the other stages are unchanged', () => {
+    expect(stageLabel('FINAL_WEEK', 'birthday')).toBe('Final week');
+    expect(stageLabel('PLANNING', 'birthday')).toBe('Planning');
   });
 });
