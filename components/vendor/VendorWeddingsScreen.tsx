@@ -140,10 +140,10 @@ export default function VendorWeddingsScreen({ weddings: initialWeddings, isVenu
     return (
       <div className="mx-auto max-w-3xl space-y-4 p-3 sm:p-6">
         <header>
-          <h1 className="text-xl font-bold text-[var(--color-text-primary)]">Weddings</h1>
-          <p className="text-sm text-[var(--color-text-muted)]">Weddings you&apos;re providing services for.</p>
+          <h1 className="text-xl font-bold text-[var(--color-text-primary)]">Events</h1>
+          <p className="text-sm text-[var(--color-text-muted)]">Events you&apos;re providing services for.</p>
         </header>
-        <CardEmptyState title="You don't have any assigned weddings yet" description="Weddings you're booked for will show up here once a booking is confirmed." />
+        <CardEmptyState title="You don't have any assigned events yet" description="Events you're booked for will show up here once a booking is confirmed." />
       </div>
     );
   }
@@ -151,13 +151,13 @@ export default function VendorWeddingsScreen({ weddings: initialWeddings, isVenu
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-3 sm:p-6">
       <header>
-        <h1 className="text-xl font-bold text-[var(--color-text-primary)]">Weddings</h1>
-        <p className="text-sm text-[var(--color-text-muted)]">Weddings you&apos;re providing services for.</p>
+        <h1 className="text-xl font-bold text-[var(--color-text-primary)]">Events</h1>
+        <p className="text-sm text-[var(--color-text-muted)]">Events you&apos;re providing services for.</p>
       </header>
 
-      <Tabs tabs={FILTERS} active={filter} onChange={setFilter} ariaLabel="Filter weddings" />
+      <Tabs tabs={FILTERS} active={filter} onChange={setFilter} ariaLabel="Filter events" />
 
-      {weddings.length > 4 && <Input placeholder="Search by name, reference, or city" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search weddings" />}
+      {weddings.length > 4 && <Input placeholder="Search by name, reference, or city" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search events" />}
 
       {showAttentionSection && (
         <section>
@@ -167,8 +167,8 @@ export default function VendorWeddingsScreen({ weddings: initialWeddings, isVenu
       )}
 
       <section>
-        {filter === 'all' && <h2 className="mb-2 text-xs font-bold uppercase tracking-widest text-[var(--color-text-muted)]">Upcoming weddings</h2>}
-        {filtered.length === 0 ? <CardEmptyState title={filter === 'all' ? 'No upcoming weddings' : 'No weddings match this filter'} /> : <div className="space-y-3">{filtered.map(renderCard)}</div>}
+        {filter === 'all' && <h2 className="mb-2 text-xs font-bold uppercase tracking-widest text-[var(--color-text-muted)]">Upcoming events</h2>}
+        {filtered.length === 0 ? <CardEmptyState title={filter === 'all' ? 'No upcoming events' : 'No events match this filter'} /> : <div className="space-y-3">{filtered.map(renderCard)}</div>}
       </section>
 
       {showCompletedSection && (

@@ -27,7 +27,7 @@ import { weddingCustomerFields } from '@/lib/customer/weddingLink';
 import { PLATFORM_BUSINESS_ID } from '@/lib/ownership/owned';
 // Namespace import, looked up when called: unit tests that replace modules with partial stubs can still load this one.
 import * as vendorQuotationModule from '@/services/vendorQuotation.service';
-import { FUNCTION_TYPES, functionsFromLabels } from '@/lib/wedding/functions';
+import { FUNCTION_TYPES, functionsNamedBy, mainFunctionFor } from '@/lib/wedding/functions';
 
 type Tx = Prisma.TransactionClient;
 type ConvertibleSubject = Lead | Enquiry | Consultation;
@@ -199,9 +199,11 @@ export async function convertBookingToWedding(bookingId: string): Promise<Weddin
     // The wedding gets the functions its quotation names (all on the wedding date until the business sets each one's day), and
     // no vendor booking or "assign a vendor" task is made — there is no vendor to find.
     const ownBooking = !!booking.businessId && booking.businessId !== PLATFORM_BUSINESS_ID;
-    const functionTypes = ownBooking && booking.quotationId
-      ? functionsFromLabels((await tx.quotationItem.findMany({ where: { quotationId: booking.quotationId }, select: { functionLabel: true } })).map((i) => i.functionLabel))
-      : (['WEDDING'] as const);
+    // Nothing named → the one function the event itself is (a birthday starts with "Birthday", a wedding with "Wedding").
+    const named = ownBooking && booking.quotationId
+      ? functionsNamedBy((await tx.quotationItem.findMany({ where: { quotationId: booking.quotationId }, select: { functionLabel: true } })).map((i) => i.functionLabel))
+      : [];
+    const firstFunctions: { type: (typeof FUNCTION_TYPES)[number]; label: string | null }[] = named.length ? named.map((type) => ({ type, label: null })) : [mainFunctionFor(booking.weddingType)];
     // Shaadi Shopping's booking (PR A, corrected 26 Nov 2026). Each quotation line carries its day and, when it is part of one, its
     // function — an occasion (Haldi, Wedding …). A service (Accommodation, Catering, a hall …) need not be part of any function: it
     // is a service of the wedding on its own day. Functions are made only for the occasions the lines name (lib/wedding/lineFunctions.ts)
@@ -221,8 +223,8 @@ export async function convertBookingToWedding(bookingId: string): Promise<Weddin
     const weddingEvents: { id: string }[] = [];
     const eventOfItem = new Map<string, { id: string } | null>();
     if (ownBooking || !linesKnowFunctions) {
-      for (const type of functionTypes) {
-        weddingEvents.push(await weddingEventRepository.create({ wedding: { connect: { id: wedding.id } }, type, date: booking.weddingDate!, city: booking.city }, tx));
+      for (const { type, label } of firstFunctions) {
+        weddingEvents.push(await weddingEventRepository.create({ wedding: { connect: { id: wedding.id } }, type, ...(label ? { label } : {}), date: booking.weddingDate!, city: booking.city }, tx));
       }
     } else {
       const plan = planLineFunctions(
@@ -566,7 +568,8 @@ export async function convertLeadToWedding(
     const weddingEvent = await weddingEventRepository.create(
       {
         wedding: { connect: { id: wedding.id } },
-        type: 'WEDDING',
+        type: mainFunctionFor(carryOver.weddingType).type, // 13 Dec 2026: the event's own first function (a birthday's is "Birthday")
+        label: mainFunctionFor(carryOver.weddingType).label ?? undefined,
         date: input.weddingDate,
         venueName: input.venueName,
         city: input.city,

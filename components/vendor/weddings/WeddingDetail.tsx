@@ -27,7 +27,7 @@ export default function WeddingDetail({ id }: { id: string }) {
     let live = true;
     fetch(`/api/vendor-os/weddings/${id}`)
       .then((r) => r.json())
-      .then((b) => live && (b.success ? setW(b.data) : setError(b.error ?? 'This wedding could not be loaded.')))
+      .then((b) => live && (b.success ? setW(b.data) : setError(b.error ?? 'This event could not be loaded.')))
       .catch(() => live && setError('Could not connect — please check your connection.'));
     return () => {
       live = false;
@@ -36,7 +36,7 @@ export default function WeddingDetail({ id }: { id: string }) {
 
   const back = (
     <Link href="/vendor/weddings" className="inline-flex min-h-11 items-center gap-1 text-sm text-[var(--color-text-secondary)]">
-      <ArrowLeft className="h-4 w-4" aria-hidden /> Weddings
+      <ArrowLeft className="h-4 w-4" aria-hidden /> Events
     </Link>
   );
 
@@ -67,7 +67,7 @@ export default function WeddingDetail({ id }: { id: string }) {
         <div className="flex items-start justify-between gap-2">
           <div>
             <h1 className="font-playfair text-2xl font-bold text-[var(--color-text-primary)]">{w.customerName}</h1>
-            <p className="text-sm text-[var(--color-text-muted)]">{w.number}</p>
+            <p className="text-sm text-[var(--color-text-muted)]">{w.eventLabel} · {w.number}</p>
           </div>
           <StatusPill status={w.stage === 'COMPLETED' || w.stage === 'CANCELLED' ? 'neutral' : 'confirmed'}>{w.stageLabel}</StatusPill>
         </div>
@@ -93,7 +93,7 @@ export default function WeddingDetail({ id }: { id: string }) {
       <section aria-label="What was agreed" className="space-y-2">
         <h2 className={heading}>What was agreed{w.quotationNumber ? ` · ${w.quotationNumber}` : ''}</h2>
         <Card className="divide-y divide-[var(--color-border-subtle)]">
-          {w.agreed.length === 0 && <p className="text-sm text-[var(--color-text-secondary)]">No quotation is linked to this wedding.</p>}
+          {w.agreed.length === 0 && <p className="text-sm text-[var(--color-text-secondary)]">No quotation is linked to this event.</p>}
           {w.agreed.map((i, n) => (
             <div key={n} className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
               <div>
@@ -136,7 +136,7 @@ export default function WeddingDetail({ id }: { id: string }) {
               </div>
             </dl>
           ) : (
-            <p className="text-sm text-[var(--color-text-secondary)]">{w.moneyHidden ? 'Payments for this wedding are kept by the owner of the business.' : 'No payments are recorded for this wedding.'}</p>
+            <p className="text-sm text-[var(--color-text-secondary)]">{w.moneyHidden ? 'Payments for this event are kept by the owner of the business.' : 'No payments are recorded for this event.'}</p>
           )}
           {w.enquiryId && (
             <Link href={`/vendor/enquiries/${w.enquiryId}`} className={`${big} w-full border border-[var(--color-border-default)] text-[var(--color-text-primary)]`}>

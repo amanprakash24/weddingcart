@@ -126,7 +126,7 @@ export default function ListingScreen() {
       const res = await fetch('/api/vendor-os/listing/now', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const out = await res.json().catch(() => ({}));
       if (!res.ok || !out.success) return setNowNote({ ok: false, text: out.error ?? 'Could not change it. Please try again.' });
-      setNowNote({ ok: true, text: `${done} Couples see it now (version ${out.data?.version ?? ''}).` });
+      setNowNote({ ok: true, text: `${done} Customers see it now (version ${out.data?.version ?? ''}).` });
       setVersion((v) => v + 1);
     } catch {
       setNowNote({ ok: false, text: 'Could not reach the server. Please try again.' });
@@ -153,7 +153,7 @@ export default function ListingScreen() {
       <header>
         <h1 className="text-xl font-semibold text-[var(--color-text-primary)]">Your public listing</h1>
         <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-          Couples see the approved version{l.profileVersion ? ` (version ${l.profileVersion})` : ''}. Changes you send here are checked by Shaadi Shopping and appear once approved. <Link href={l.path} target="_blank" className="font-semibold underline underline-offset-2">See it live</Link>
+          Customers see the approved version{l.profileVersion ? ` (version ${l.profileVersion})` : ''}. Changes you send here are checked by Shaadi Shopping and appear once approved. <Link href={l.path} target="_blank" className="font-semibold underline underline-offset-2">See it live</Link>
         </p>
       </header>
 
@@ -265,7 +265,7 @@ export default function ListingScreen() {
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             <label className="block text-xs font-medium">Address<input maxLength={300} value={profile.address} onChange={(e) => setProfile({ ...profile, address: e.target.value })} className={field} /></label>
             <label className="block text-xs font-medium">City<input maxLength={60} value={profile.city} onChange={(e) => setProfile({ ...profile, city: e.target.value })} className={field} /></label>
-            <label className="block text-xs font-medium sm:col-span-2">Google Maps link <span className="font-normal text-[var(--color-text-muted)]">(optional)</span><input type="url" inputMode="url" maxLength={500} placeholder="https://maps.app.goo.gl/…" value={profile.mapLink} onChange={(e) => setProfile({ ...profile, mapLink: e.target.value })} className={field} /><span className="mt-1 block font-normal text-[var(--color-text-muted)]">{MAP_LINK_HELP} Couples use it to find you.</span></label>
+            <label className="block text-xs font-medium sm:col-span-2">Google Maps link <span className="font-normal text-[var(--color-text-muted)]">(optional)</span><input type="url" inputMode="url" maxLength={500} placeholder="https://maps.app.goo.gl/…" value={profile.mapLink} onChange={(e) => setProfile({ ...profile, mapLink: e.target.value })} className={field} /><span className="mt-1 block font-normal text-[var(--color-text-muted)]">{MAP_LINK_HELP} Customers use it to find you.</span></label>
           </div>
           <p className="mt-2 text-xs text-[var(--color-text-muted)]">Photos and your video are added on <Link href="/vendor/profile" className="underline">Business profile</Link> and checked there. The enquiry button always uses Shaadi Shopping’s number.</p>
         </section>
@@ -286,7 +286,7 @@ export default function ListingScreen() {
         {venue && l.venue && (
           <section className={card}>
             <h2 className="text-base font-semibold">Property, halls and rooms on the page</h2>
-            <p className="mb-3 text-xs text-[var(--color-text-muted)]">These are the public names and figures. Renaming a hall here changes only what couples read; your Venue OS hall names, calendar and bookings stay as they are.</p>
+            <p className="mb-3 text-xs text-[var(--color-text-muted)]">These are the public names and figures. Renaming a hall here changes only what customers read; your Venue OS hall names, calendar and bookings stay as they are.</p>
             <VenueSectionFields value={venue} onChange={setVenue} photoChoices={l.venue.photoChoices} />
           </section>
         )}

@@ -19,7 +19,7 @@ export const PRIMARY: NavItem[] = [
   { key: 'today', label: 'Today', href: '/vendor/today', icon: LayoutDashboard, isActive: (p) => p === '/vendor/today' },
   // Phase C: the venue's own enquiries (+ New Enquiry) and Shaadi Shopping's availability requests, on one screen.
   { key: 'enquiries', label: 'Enquiries', href: '/vendor/enquiries', icon: Inbox, isActive: (p) => p.startsWith('/vendor/enquiries') },
-  { key: 'weddings', label: 'Weddings', href: '/vendor/weddings', icon: Heart, isActive: (p) => p.startsWith('/vendor/weddings') },
+  { key: 'weddings', label: 'Events', href: '/vendor/weddings', icon: Heart, isActive: (p) => p.startsWith('/vendor/weddings') },
   { key: 'services', label: 'Services', href: '/vendor/services', icon: Briefcase, isActive: (p) => p.startsWith('/vendor/services') },
   // Shaadi Shopping's proposals its couples accepted that include this vendor's work (13 Oct 2026: in the menu, for the team too).
   { key: 'proposals', label: 'Proposals', href: '/vendor/proposals', icon: FileText, isActive: (p) => p.startsWith('/vendor/proposals') },

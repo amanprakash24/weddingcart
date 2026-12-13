@@ -313,8 +313,8 @@ export function createVenueSpaceService(deps: VenueSpaceDeps = defaultDeps()) {
       if (!row) throw new NotFoundError('Hall and shift', slotId);
       const now = deps.now();
       const slot = slotOf(row, now);
-      if (!slot) throw new ConflictError('This couple’s booking was closed — the hall cannot be held for them');
-      if (slot.state !== 'QUOTED' && slot.state !== 'HELD') throw new ConflictError('The couple has already accepted — the hall is theirs through the booking, not a hold');
+      if (!slot) throw new ConflictError('This customer’s booking was closed — the hall cannot be held for them');
+      if (slot.state !== 'QUOTED' && slot.state !== 'HELD') throw new ConflictError('The customer has already accepted — the hall is theirs through the booking, not a hold');
       if (slot.date < istDay(now)) throw new ConflictError('This date has passed');
       await deps.lockHall(hallKey(slot.spaceId, slot.date), async (db) => {
         // The hall and what else is on it that day are read together.

@@ -212,7 +212,7 @@ export default function VendorTodayScreen(props: VendorTodayScreenProps) {
           </p>
         </div>
         {stats > 0 && <div className={`mt-5 grid gap-3 ${stats > 2 ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-2'}`}>
-          {seesWeddings && <GlassStat delay={0.05} icon={<CalendarHeart className="h-4 w-4" aria-hidden />} label="Upcoming weddings" value={String(upcomingCount)} note={upcomingWeddings[0] ? `Next: ${upcomingWeddings[0].date}` : 'None booked yet'} />}
+          {seesWeddings && <GlassStat delay={0.05} icon={<CalendarHeart className="h-4 w-4" aria-hidden />} label="Upcoming events" value={String(upcomingCount)} note={upcomingWeddings[0] ? `Next: ${upcomingWeddings[0].date}` : 'None booked yet'} />}
           {seesEnquiries && <GlassStat delay={0.1} icon={<CircleAlert className="h-4 w-4" aria-hidden />} label="Need you today" value={enquiries === undefined ? '…' : String(needs.length)} note={todaysServices.length ? `${todaysServices.length} on today` : undefined} />}
           {seesMoney && (
             <>
@@ -253,7 +253,7 @@ export default function VendorTodayScreen(props: VendorTodayScreenProps) {
         )}
 
         {seesWeddings && (
-        <Panel title="Upcoming weddings" action={{ href: '/vendor/weddings', label: 'All weddings' }} delay={0.15}>
+        <Panel title="Upcoming events" action={{ href: '/vendor/weddings', label: 'All events' }} delay={0.15}>
           {todaysServices.length > 0 && (
             <ul className="flex flex-col gap-2">
               {todaysServices.map((s) => (
@@ -267,7 +267,7 @@ export default function VendorTodayScreen(props: VendorTodayScreenProps) {
             </ul>
           )}
           {upcomingWeddings.length === 0 && todaysServices.length === 0 ? (
-            <Empty>No weddings ahead yet. A booking you confirm shows here.</Empty>
+            <Empty>No events ahead yet. A booking you confirm shows here.</Empty>
           ) : (
             <ul className="flex flex-col">
               {upcomingWeddings.map((w) => {

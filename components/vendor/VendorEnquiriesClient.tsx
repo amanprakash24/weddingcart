@@ -84,7 +84,7 @@ export default function VendorEnquiriesClient({ initial, embedded = false }: { i
             ) : (
               <h1 className="mt-1 text-2xl font-bold text-slate-900">Availability enquiries</h1>
             )}
-            <p className="mt-1 text-sm text-slate-600">Shaadi Shopping is asking whether you can take these weddings. Answer when you can.</p>
+            <p className="mt-1 text-sm text-slate-600">Shaadi Shopping is asking whether you can take these events. Answer when you can.</p>
           </div>
           {!embedded && <Link href="/vendor/today" className="text-sm font-medium text-slate-600 underline underline-offset-4">Back to Today</Link>}
         </header>

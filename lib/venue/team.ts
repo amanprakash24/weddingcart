@@ -88,7 +88,7 @@ export function memberPermissions(role: MemberRole, seesMoney: boolean, current?
 }
 
 export const ROLE_HELP: Partial<Record<MemberRole, string>> = {
-  MANAGER: 'Enquiries, quotations, weddings, tasks and your price list — not money or settings unless you allow it.',
+  MANAGER: 'Enquiries, quotations, events, tasks and your price list — not money or settings unless you allow it.',
   EMPLOYEE: 'Only the work you give them.',
 };
 

@@ -9,6 +9,7 @@ import { computeWeddingStage, STAGE_LABELS, type WeddingStage } from '@/lib/wedd
 import { FUNCTION_TYPE_LABELS, type FunctionType } from '@/lib/wedding/functions';
 import { loadAgreementMoney } from '@/services/agreement.service';
 import { weddingWorkspaceService } from '@/services/weddingWorkspace.service';
+import { eventLabel } from '@/lib/venue/enquiry';
 import { validateFunctionForm, validateTaskForm, type FunctionErrors, type TaskErrors } from '@/lib/venue/weddingPlan';
 import type { Prisma } from '@/generated/prisma/client';
 
@@ -40,6 +41,8 @@ export interface VenueWeddingListItem {
   stageLabel: string;
   daysToGo: number | null;
   functions: string[]; // "Haldi", "Wedding" … in date order
+  // 13 Dec 2026: what is being celebrated — a venue hosts weddings, engagements, birthdays… (lib/venue/enquiry.ts EVENT_KINDS).
+  eventLabel: string;
 }
 
 export interface VenueWeddingDetail extends VenueWeddingListItem {
@@ -96,6 +99,7 @@ const LIST_SELECT = {
   weddingNumber: true,
   status: true,
   primaryDate: true,
+  weddingType: true, // the event kind it was booked for (copied from the enquiry when the booking became this record)
   city: true,
   guestCount: true,
   customerPhone: true,
@@ -119,6 +123,7 @@ export function createVenueWeddingService(deps: VenueWeddingDeps = defaultDeps()
       stageLabel: STAGE_LABELS[info.stage],
       daysToGo: info.daysToGo,
       functions: w.events.map(functionName),
+      eventLabel: eventLabel(w.weddingType),
       needsClosing: info.needsClosing,
     };
   }
@@ -142,7 +147,7 @@ export function createVenueWeddingService(deps: VenueWeddingDeps = defaultDeps()
 
     async get(id: string): Promise<VenueWeddingDetail> {
       const w = await deps.db.wedding.findUnique({ where: { id }, select: LIST_SELECT });
-      if (!w) throw new NotFoundError('Wedding', id);
+      if (!w) throw new NotFoundError('Event', id);
       const quotationId = w.sourceBooking?.quotationId ?? null;
       const [tasks, noteRows, quotation] = await Promise.all([
         deps.db.task.findMany({ where: { weddingId: id, status: { not: 'CANCELLED' } }, select: { id: true, title: true, status: true, dueAt: true, assignedToId: true }, orderBy: [{ dueAt: 'asc' }, { createdAt: 'asc' }], take: 100 }),
@@ -237,7 +242,7 @@ export function createVenueWeddingService(deps: VenueWeddingDeps = defaultDeps()
     // Give a to-do to someone who works in the business, to someone else, or to nobody (`assignTo` empty).
     async assignTask(id: string, taskId: string, assignTo: unknown): Promise<VenueWeddingDetail> {
       const w = await this.get(id); // another business's wedding is "not found" before anything is changed
-      if (!w.canEdit) throw new ValidationError('This wedding is finished — its to-do list can no longer be changed');
+      if (!w.canEdit) throw new ValidationError('This event is finished — its to-do list can no longer be changed');
       const who = await assignee(assignTo);
       if (!who.ok) throw new ValidationError(who.error);
       const { count } = await deps.db.task.updateMany({ where: { id: taskId, weddingId: id, status: { not: 'CANCELLED' } }, data: { assignedToId: who.userId } });
