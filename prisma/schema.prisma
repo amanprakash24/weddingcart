@@ -1643,6 +1643,7 @@ model Wedding {
   quoteRequests      VendorQuoteRequest[] // "Ask for a quote" from My Wedding (22 Nov 2026)
   businessExpenses   Expense[] // the owning business's own costs for this event (Venue OS money-out, 13 Dec 2026)
   supplierBills      SupplierBill[] // the owning business's supplier bills for this event (Venue OS money-out, step 2)
+  costEstimates      CostEstimateLine[] // the owning business's expected costs for this event, by category (step 3)
 
   @@index([customerPhone])
   // Record ownership (docs/wedding-os/15-record-ownership.md). Phase A: every row belongs to Shaadi Shopping by default; Phase B
@@ -2884,6 +2885,7 @@ model Business {
   expenses              Expense[] // money the business spent (Venue OS money-out, 13 Dec 2026)
   supplierBills         SupplierBill[] // what the business owes its suppliers (Venue OS money-out, step 2)
   billPayments          BillPayment[]
+  costEstimates         CostEstimateLine[] // expected costs per booking (Venue OS money-out, step 3)
 
   @@map("businesses")
 }
@@ -3598,4 +3600,25 @@ model BillPayment {
   @@index([businessId, date])
   @@index([billId])
   @@map("bill_payments")
+}
+
+// Venue OS money-out, step 3 (13 Dec 2026): what the business EXPECTS a booking to cost, one line per category — the "estimated"
+// column of the booking's cost sheet. The actual column is never stored: it is the booking's live expenses and bills. A plan, not
+// money moved: a line may be changed or cleared while the booking is open; every change is still written to finance_events.
+model CostEstimateLine {
+  id          String          @id @default(uuid())
+  weddingId   String
+  wedding     Wedding         @relation(fields: [weddingId], references: [id], onDelete: Restrict)
+  category    ExpenseCategory
+  amount      Int // rupees, 0 or more
+  updatedById String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  businessId String   @default("shaadi-shopping")
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@unique([weddingId, category])
+  @@index([businessId])
+  @@map("booking_cost_estimates")
 }

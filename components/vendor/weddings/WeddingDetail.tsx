@@ -10,6 +10,7 @@ import type { VenueWeddingDetail } from '@/services/venueWedding.service';
 import { daysWords, weddingDateWords } from './YourWeddings';
 import { WeddingFunctions, WeddingNotes, WeddingTasks } from './WeddingPlan';
 import CoupleSignInCard from '@/components/vivah-os/CoupleSignInCard';
+import CostSheet from './CostSheet';
 
 // One of the business's own weddings: who and when, the functions, what was agreed, the money and what is still to do. The functions
 // and the to-do list are planned here (WeddingPlan.tsx); the quotation and the payments are changed on the enquiry it came from,
@@ -145,6 +146,8 @@ export default function WeddingDetail({ id }: { id: string }) {
           )}
         </Card>
       </section>
+
+      {!w.moneyHidden && <CostSheet weddingId={w.id} />}
 
       <WeddingTasks w={w} onSaved={setW} />
       <WeddingNotes w={w} onSaved={setW} />
