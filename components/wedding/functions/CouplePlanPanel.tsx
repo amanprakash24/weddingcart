@@ -31,7 +31,7 @@ export default function CouplePlanPanel({ weddingId }: { weddingId: string }) {
   if (!checklist.length && budget.total === null && !budget.expenses.length) return null;
   return (
     <section aria-labelledby="couple-plan" className="rounded-xl border border-gray-200 bg-white p-4">
-      <h3 id="couple-plan" className="font-semibold">The couple’s own plan <span className="text-xs font-normal text-gray-500">· read-only, from My Wedding</span></h3>
+      <h3 id="couple-plan" className="font-semibold">The customer’s own plan <span className="text-xs font-normal text-gray-500">· read-only, from their own page</span></h3>
       <div className="mt-2 grid gap-4 sm:grid-cols-2">
         <div>
           <p className="text-sm"><b>Checklist:</b> {done} of {checklist.length} done{overdue.length > 0 && <span className="text-red-700"> · {overdue.length} overdue</span>}</p>

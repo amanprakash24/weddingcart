@@ -70,7 +70,7 @@ export function primaryDateFor(events: { type: string; date: Date }[], current: 
 // Why a function cannot be deleted, or null when it can. Nothing that has history or a promise attached is thrown away with it.
 // `vendorBookings` counts the vendors still in play (waiting, confirmed or done) — a declined or cancelled one is no longer a promise.
 export function functionDeleteBlocker(facts: { isLastFunction: boolean; vendorBookings: number; servicesWithoutVendor: number; guestReplies: number }): string | null {
-  if (facts.isLastFunction) return 'A wedding needs at least one function';
+  if (facts.isLastFunction) return 'An event needs at least one function';
   if (facts.vendorBookings > 0) return `${facts.vendorBookings === 1 ? 'A vendor is' : `${facts.vendorBookings} vendors are`} booked for this function — cancel them first`;
   if (facts.servicesWithoutVendor > 0) return `${facts.servicesWithoutVendor === 1 ? 'A quoted service is' : `${facts.servicesWithoutVendor} quoted services are`} still waiting for a vendor here — assign or remove them first`;
   if (facts.guestReplies > 0) return `Guests have already replied to this function (${facts.guestReplies}) — deleting it would lose those replies`;
