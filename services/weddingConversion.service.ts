@@ -20,6 +20,7 @@ import { leadRepository } from '@/repositories/lead.repository';
 import { enquiryRepository } from '@/repositories/enquiry.repository';
 import { consultationRepository } from '@/repositories/consultation.repository';
 import { DEFAULT_MILESTONE_SEQUENCE } from '@/lib/wedding/timeline';
+import { isWeddingKind } from '@/lib/wedding/checklist';
 import { InvalidTransitionError, NotFoundError, ConversionLockedError } from '@/lib/errors';
 import type { SourceType } from '@/services/leadInbox.service';
 import { Prisma, type Wedding, type Lead, type Enquiry, type Consultation } from '@/generated/prisma/client';
@@ -648,7 +649,7 @@ async function seedDefaultWeddingContent(
   await timelineMilestoneRepository.createMany(
     DEFAULT_MILESTONE_SEQUENCE.map((label, index) => ({
       weddingId: wedding.id,
-      label,
+      label: label === 'Wedding Day' && !isWeddingKind(wedding.weddingType) ? 'Event Day' : label, // 13 Dec 2026: a birthday's last step is its Event Day
       sortOrder: index + 1,
       status: label === 'Lead Won' ? 'DONE' : 'PENDING',
     })),
