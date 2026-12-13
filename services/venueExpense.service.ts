@@ -195,7 +195,7 @@ export function createVenueExpenseService(deps: VenueExpenseDeps = defaultDeps()
     }
     if (input.weddingId) {
       const w = await db.wedding.findFirst({ where: { id: input.weddingId }, select: { id: true } });
-      if (!w) errors.weddingId = 'This booking was not found';
+      if (!w) errors.weddingId = 'This event was not found';
     }
     return errors;
   }
