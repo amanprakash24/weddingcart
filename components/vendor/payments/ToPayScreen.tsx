@@ -107,7 +107,7 @@ export default function ToPayScreen() {
 
       <div className="grid gap-2 sm:grid-cols-3">
         <Select aria-label="Supplier" value={supplierId} onChange={(e) => setSupplierId(e.target.value)} options={[{ value: '', label: 'All suppliers' }, ...data.suppliers.map((x) => ({ value: x.id, label: x.name }))]} />
-        <Select aria-label="Booking" value={weddingId} onChange={(e) => setWeddingId(e.target.value)} options={[{ value: '', label: 'All bookings and running costs' }, ...data.bookings.map((b) => ({ value: b.id, label: b.label }))]} />
+        <Select aria-label="Event" value={weddingId} onChange={(e) => setWeddingId(e.target.value)} options={[{ value: '', label: 'All events and running costs' }, ...data.bookings.map((b) => ({ value: b.id, label: b.label }))]} />
         <Select
           aria-label="Which bills"
           value={showAll ? 'all' : 'owed'}
@@ -131,7 +131,7 @@ export default function ToPayScreen() {
             title={filtered || showAll ? 'No bills here' : 'Nothing to pay right now'}
             description={
               filtered || showAll
-                ? 'Try another supplier or booking.'
+                ? 'Try another supplier or event.'
                 : 'Record a supplier’s bill when it comes in — with a pay-by date, it shows here before it is late, and on Today.'
             }
             ctaLabel={data.canEdit && !adding && !filtered ? 'Add bill' : undefined}
