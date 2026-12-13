@@ -294,7 +294,7 @@ export default function VendorTodayScreen(props: VendorTodayScreenProps) {
         )}
 
         {seesMoney && (
-          <Panel title="Money to collect" action={{ href: '/vendor/payments', label: 'Payments' }} delay={0.2}>
+          <Panel title="Money to collect" action={{ href: '/vendor/payments', label: 'Money' }} delay={0.2}>
             {money === undefined ? (
               <Empty>Loading…</Empty>
             ) : money.due.length === 0 ? (
