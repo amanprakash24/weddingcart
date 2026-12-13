@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { handleApiError } from '@/lib/errors';
 import { venueExpenseService } from '@/services/venueExpense.service';
+import { venueBillService } from '@/services/venueBill.service';
 import { venueScoped } from '@/lib/ownership/venueEntry';
 
-// GET    /api/vendor-os/suppliers/[id] — one supplier with everything spent with them.
+// GET    /api/vendor-os/suppliers/[id] — one supplier with everything paid to them and their bills.
 // PUT    /api/vendor-os/suppliers/[id] — change its details: { name, phone?, supplies?, gstin?, notes? }.
 // PATCH  /api/vendor-os/suppliers/[id] — { archived }: archive it (not offered for new entries, history kept) or bring it back.
 // DELETE /api/vendor-os/suppliers/[id] — only one with nothing on record; one with history is archived instead.
@@ -12,7 +13,10 @@ type Ctx = { params: Promise<{ id: string }> };
 
 async function handleGET(_req: NextRequest, { params }: Ctx) {
   try {
-    return NextResponse.json({ success: true, data: await venueExpenseService.supplier((await params).id) }, { headers: { 'Cache-Control': 'no-store' } });
+    const id = (await params).id;
+    const one = await venueExpenseService.supplier(id);
+    const { bills } = await venueBillService.forSupplier(id);
+    return NextResponse.json({ success: true, data: { ...one, bills } }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (err) {
     return handleApiError(err);
   }

@@ -5,6 +5,7 @@ import VendorPaymentsScreen from '@/components/vendor/VendorPaymentsScreen';
 import MoneyToCollect from '@/components/vendor/payments/MoneyToCollect';
 import SpentScreen from '@/components/vendor/payments/SpentScreen';
 import SuppliersScreen from '@/components/vendor/payments/SuppliersScreen';
+import ToPayScreen from '@/components/vendor/payments/ToPayScreen';
 import { platformScoped } from '@/lib/ownership/entry';
 
 export const metadata = {
@@ -12,11 +13,12 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-// Money (13 Dec 2026: was "Payments"): what comes in — To collect — and, for the business's own books, what goes out — Spent and
-// Suppliers (Venue OS money-out). Only for the owner and anyone they let see money: To collect checks it here; Spent and Suppliers
+// Money (13 Dec 2026: was "Payments"): what comes in — To collect — and, for the business's own books, what goes out — To pay
+// (supplier bills), Spent and Suppliers (Venue OS money-out). Only for the owner and anyone they let see money: To collect checks it here; Spent and Suppliers
 // load through venue-scoped routes that check it on the server (lib/ownership/venueEntry.ts).
 const TABS = [
   { key: 'collect', label: 'To collect' },
+  { key: 'topay', label: 'To pay' },
   { key: 'spent', label: 'Spent' },
   { key: 'suppliers', label: 'Suppliers' },
 ] as const;
@@ -73,7 +75,7 @@ async function ToCollect() {
 
 async function VendorMoneyPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
-  const active: TabKey = tab === 'spent' || tab === 'suppliers' ? tab : 'collect';
+  const active: TabKey = tab === 'topay' || tab === 'spent' || tab === 'suppliers' ? tab : 'collect';
   return (
     <>
       <div className="mx-auto max-w-5xl px-3 pt-4 sm:px-6">
@@ -82,7 +84,7 @@ async function VendorMoneyPage({ searchParams }: { searchParams: Promise<{ tab?:
       {active === 'collect' ? (
         <ToCollect />
       ) : (
-        <div className="mx-auto max-w-5xl px-3 py-6 sm:px-6">{active === 'spent' ? <SpentScreen /> : <SuppliersScreen />}</div>
+        <div className="mx-auto max-w-5xl px-3 py-6 sm:px-6">{active === 'topay' ? <ToPayScreen /> : active === 'spent' ? <SpentScreen /> : <SuppliersScreen />}</div>
       )}
     </>
   );

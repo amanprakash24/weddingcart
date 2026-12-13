@@ -65,10 +65,12 @@ export default function SuppliersScreen() {
             {s.archived && <StatusPill status="neutral">Archived</StatusPill>}
           </div>
           <div className="shrink-0 text-right">
-            <p className="font-semibold tabular-nums text-[var(--color-text-primary)]">{inr(s.spent)}</p>
-            <p className="text-xs text-[var(--color-text-muted)]">
-              {s.expenseCount} {s.expenseCount === 1 ? 'payment' : 'payments'}
-            </p>
+            <p className="font-semibold tabular-nums text-[var(--color-text-primary)]">{inr(s.spent)} paid</p>
+            {s.owed > 0 ? (
+              <p className="text-xs font-semibold text-[var(--color-danger-text)]">{inr(s.owed)} still owed</p>
+            ) : (
+              <p className="text-xs text-[var(--color-text-muted)]">Nothing owed</p>
+            )}
           </div>
         </Card>
       </Link>

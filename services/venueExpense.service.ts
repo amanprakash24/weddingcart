@@ -40,8 +40,10 @@ export interface SupplierView {
   gstin: string | null;
   notes: string | null;
   archived: boolean;
-  spent: number; // all its expenses, reversed ones left out
+  spent: number; // paid to them: expenses + payments on their bills, reversed ones left out
   expenseCount: number;
+  owed: number; // still owed on their live bills
+  billCount: number;
 }
 
 export interface ExpenseView {
@@ -73,12 +75,27 @@ export interface SpentScreen {
   monthLabel: string;
   items: ExpenseView[];
   totals: ExpenseTotals;
+  billPayments: { total: number; count: number }; // paid on supplier bills this month (Money → To pay); not in `totals`
+  paidOut: number; // the month's money out: expenses + bill payments
   suppliers: { id: string; name: string }[]; // offered for a new entry: not archived
   bookings: BookingOption[];
   canEdit: boolean;
 }
 
 type Result<T, E> = T | { errors: E };
+
+// Per supplier, from their live bills: paid (the database's own sum of live payments), still owed, and how many.
+function billTotals(bills: { supplierId: string; amount: number; paidAmount: number }[]): Map<string, { paid: number; owed: number; count: number }> {
+  const m = new Map<string, { paid: number; owed: number; count: number }>();
+  for (const b of bills) {
+    const x = m.get(b.supplierId) ?? { paid: 0, owed: 0, count: 0 };
+    x.paid += b.paidAmount;
+    x.owed += Math.max(0, b.amount - b.paidAmount);
+    x.count += 1;
+    m.set(b.supplierId, x);
+  }
+  return m;
+}
 
 const day = (d: Date) => d.toISOString().slice(0, 10); // a @db.Date column: its UTC day is the day
 const istDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d); // a wedding's primaryDate
@@ -225,18 +242,23 @@ export function createVenueExpenseService(deps: VenueExpenseDeps = defaultDeps()
         ...(typeof query.supplierId === 'string' && query.supplierId ? { supplierId: query.supplierId } : {}),
         ...(typeof query.weddingId === 'string' && query.weddingId ? { weddingId: query.weddingId } : {}),
       };
-      const [rows, suppliers, options] = await Promise.all([
+      const [rows, suppliers, options, billAgg] = await Promise.all([
         db.expense.findMany({ where, select: EXPENSE_SELECT, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }], take: 1000 }),
         db.supplier.findMany({ where: { archivedAt: null }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
         bookings(),
+        db.billPayment.aggregate({ where: { reversedAt: null, date: { gte: asDate(from), lte: asDate(to) } }, _sum: { amount: true }, _count: { _all: true } }),
       ]);
       const who = await names(rows.flatMap((r) => [r.createdById, r.reversedById]));
       const items = (rows as ExpenseRow[]).map((r) => view(r, who));
+      const totals = expenseTotals(items.map((i) => ({ amount: i.amount, category: i.category, reversed: i.reversed !== null })));
+      const billPayments = { total: billAgg._sum.amount ?? 0, count: billAgg._count._all };
       return {
         month,
         monthLabel: monthLabel(month),
         items,
-        totals: expenseTotals(items.map((i) => ({ amount: i.amount, category: i.category, reversed: i.reversed !== null }))),
+        totals,
+        billPayments,
+        paidOut: totals.total + billPayments.total,
         suppliers,
         bookings: options,
         canEdit: canEdit(),
@@ -306,11 +328,13 @@ export function createVenueExpenseService(deps: VenueExpenseDeps = defaultDeps()
 
     async suppliers(): Promise<{ items: SupplierView[]; canEdit: boolean }> {
       ownBusinessId();
-      const [rows, sums] = await Promise.all([
+      const [rows, sums, bills] = await Promise.all([
         db.supplier.findMany({ select: { id: true, name: true, phone: true, supplies: true, gstin: true, notes: true, archivedAt: true }, orderBy: [{ archivedAt: { sort: 'asc', nulls: 'first' } }, { name: 'asc' }] }),
         db.expense.groupBy({ by: ['supplierId'], where: { supplierId: { not: null }, reversedAt: null }, _sum: { amount: true }, _count: { _all: true } }),
+        db.supplierBill.findMany({ where: { cancelledAt: null }, select: { supplierId: true, amount: true, paidAmount: true } }),
       ]);
       const bySupplier = new Map(sums.map((s) => [s.supplierId, { spent: s._sum.amount ?? 0, count: s._count._all }]));
+      const billsOf = billTotals(bills);
       return {
         items: rows.map((r) => ({
           id: r.id,
@@ -320,8 +344,10 @@ export function createVenueExpenseService(deps: VenueExpenseDeps = defaultDeps()
           gstin: r.gstin,
           notes: r.notes,
           archived: r.archivedAt !== null,
-          spent: bySupplier.get(r.id)?.spent ?? 0,
+          spent: (bySupplier.get(r.id)?.spent ?? 0) + (billsOf.get(r.id)?.paid ?? 0),
           expenseCount: bySupplier.get(r.id)?.count ?? 0,
+          owed: billsOf.get(r.id)?.owed ?? 0,
+          billCount: billsOf.get(r.id)?.count ?? 0,
         })),
         canEdit: canEdit(),
       };
@@ -336,8 +362,22 @@ export function createVenueExpenseService(deps: VenueExpenseDeps = defaultDeps()
       const who = await names(rows.flatMap((x) => [x.createdById, x.reversedById]));
       const expenses = rows.map((x) => view(x, who));
       const live = expenses.filter((e) => !e.reversed);
+      const bills = billTotals(await db.supplierBill.findMany({ where: { supplierId: id, cancelledAt: null }, select: { supplierId: true, amount: true, paidAmount: true } })).get(id);
+      const billCount = await db.supplierBill.count({ where: { supplierId: id } });
       return {
-        supplier: { id: r.id, name: r.name, phone: r.phone, supplies: r.supplies, gstin: r.gstin, notes: r.notes, archived: r.archivedAt !== null, spent: live.reduce((s, e) => s + e.amount, 0), expenseCount: live.length },
+        supplier: {
+          id: r.id,
+          name: r.name,
+          phone: r.phone,
+          supplies: r.supplies,
+          gstin: r.gstin,
+          notes: r.notes,
+          archived: r.archivedAt !== null,
+          spent: live.reduce((s, e) => s + e.amount, 0) + (bills?.paid ?? 0),
+          expenseCount: live.length,
+          owed: bills?.owed ?? 0,
+          billCount,
+        },
         expenses,
         canEdit: canEdit(),
       };
@@ -390,7 +430,9 @@ export function createVenueExpenseService(deps: VenueExpenseDeps = defaultDeps()
       ownBusinessId();
       await db.$transaction(async (tx) => {
         await auditAs(tx, actor(), 'supplier removed');
-        if ((await tx.expense.count({ where: { supplierId: id } })) > 0) throw new ConflictError('This supplier has payments on record — archive it instead');
+        if ((await tx.expense.count({ where: { supplierId: id } })) > 0 || (await tx.supplierBill.count({ where: { supplierId: id } })) > 0) {
+          throw new ConflictError('This supplier has payments or bills on record — archive it instead');
+        }
         const removed = await tx.supplier.deleteMany({ where: { id } });
         if (removed.count === 0) throw new NotFoundError('Supplier', id);
       });
