@@ -127,11 +127,11 @@ export default function ExpenseForm({
       </div>
 
       <Select
-        label="For which booking"
+        label="For which event"
         value={weddingId}
         onChange={(e) => setWeddingId(e.target.value)}
-        options={[{ value: '', label: 'Not for one booking (running cost)' }, ...bookingOptions.map((b) => ({ value: b.id, label: b.label }))]}
-        helperText="Linking a cost to a booking puts it on that booking’s cost sheet."
+        options={[{ value: '', label: 'Not for one event (running cost)' }, ...bookingOptions.map((b) => ({ value: b.id, label: b.label }))]}
+        helperText="Linking a cost to an event puts it on that event’s cost sheet."
         error={errors.weddingId}
       />
 

@@ -195,7 +195,7 @@ export function createVenueBillService(deps: VenueBillDeps = defaultDeps()) {
     const s = await db.supplier.findFirst({ where: { id: v.supplierId }, select: { archivedAt: true } });
     if (!s) errors.supplierId = 'This supplier was not found';
     else if (s.archivedAt && v.supplierId !== keepSupplierId) errors.supplierId = 'This supplier is archived — bring it back first';
-    if (v.weddingId && !(await db.wedding.findFirst({ where: { id: v.weddingId }, select: { id: true } }))) errors.weddingId = 'This booking was not found';
+    if (v.weddingId && !(await db.wedding.findFirst({ where: { id: v.weddingId }, select: { id: true } }))) errors.weddingId = 'This event was not found';
     return errors;
   }
 

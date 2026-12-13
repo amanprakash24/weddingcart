@@ -143,7 +143,7 @@ export default function ExpenseList({
               <th className="px-3 py-2 font-medium">Date</th>
               <th className="px-3 py-2 font-medium">Paid to</th>
               <th className="px-3 py-2 font-medium">For</th>
-              <th className="px-3 py-2 font-medium">Booking</th>
+              <th className="px-3 py-2 font-medium">Event</th>
               <th className="px-3 py-2 text-right font-medium">Amount</th>
               <th className="px-3 py-2 font-medium">
                 <span className="sr-only">Actions</span>
