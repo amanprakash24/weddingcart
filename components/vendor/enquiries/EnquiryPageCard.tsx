@@ -51,7 +51,7 @@ export default function EnquiryPageCard() {
         </summary>
         <div className="mt-3 space-y-3 text-sm">
           <p className="text-[var(--color-text-secondary)]">
-            Put these links where couples find you. When someone fills in the page, the enquiry appears here by itself, with where it came from.
+            Put these links where customers find you. When someone fills in the page, the enquiry appears here by itself, with where it came from.
           </p>
           <ul className="divide-y divide-[var(--color-border-subtle)] rounded-lg border border-[var(--color-border-subtle)]">
             {ENQUIRY_PAGE_PLACES.map((p) => {
@@ -70,7 +70,7 @@ export default function EnquiryPageCard() {
             })}
           </ul>
           <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-[var(--primary)] underline underline-offset-2">
-            <ExternalLink className="h-4 w-4" aria-hidden /> See your page as couples see it
+            <ExternalLink className="h-4 w-4" aria-hidden /> See your page as customers see it
           </a>
         </div>
       </details>

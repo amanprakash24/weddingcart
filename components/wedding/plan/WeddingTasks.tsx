@@ -123,7 +123,7 @@ function AddTask({ events, staff, defaultAssignee, onAdd }: { events: { id: stri
         </label>
         <label className="grid gap-1 text-xs text-gray-500">Function
           <select aria-label="Function" value={fn} onChange={(e) => setFn(e.target.value)} className={field}>
-            <option value="">Whole wedding</option>
+            <option value="">Whole event</option>
             {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.label || ev.type.charAt(0) + ev.type.slice(1).toLowerCase().replace(/_/g, ' ')}</option>)}
           </select>
         </label>

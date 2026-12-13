@@ -10,7 +10,7 @@ const dateLabel = (value: string | null) => {
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 };
-const STATUS_LABEL = { ACCEPTED: 'Accepted by the couple', BOOKED: 'Booked' } as const;
+const STATUS_LABEL = { ACCEPTED: 'Accepted by the customer', BOOKED: 'Booked' } as const;
 const STATUS_CLASS = { ACCEPTED: 'bg-amber-100 text-amber-900', BOOKED: 'bg-emerald-100 text-emerald-900' } as const;
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -32,7 +32,7 @@ export function VendorProposalList({ proposals }: { proposals: VendorProposalSum
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">From Shaadi Shopping</p>
           <h1 className="mt-1 text-2xl font-bold text-slate-900">Accepted proposals</h1>
-          <p className="mt-1 text-sm text-slate-600">Your work on proposals the couple has accepted.</p>
+          <p className="mt-1 text-sm text-slate-600">Your work on proposals the customer has accepted.</p>
         </div>
       </header>
       {proposals.length === 0 ? (
@@ -71,14 +71,14 @@ export function VendorProposalDetail({ proposal: p }: { proposal: VendorProposal
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/60">Proposal {p.number} · version {p.version}</p>
           <span className={`rounded-full px-2 py-1 text-xs font-semibold ${STATUS_CLASS[p.status]}`}>{STATUS_LABEL[p.status]}</span>
         </div>
-        <h1 className="mt-3 text-2xl font-bold">{p.wedding.name ?? 'Wedding'}</h1>
+        <h1 className="mt-3 text-2xl font-bold">{p.wedding.name ?? 'Event'}</h1>
         <p className="mt-1 text-sm text-white/80">{weddingLine(p.wedding)}</p>
       </header>
 
       <section className="rounded-2xl bg-white p-5 shadow-sm" aria-label="Your work">
         <h2 className="mb-3 text-lg font-bold text-slate-900">Your work</h2>
         <div role="table" className="text-sm">
-          {/* Scope and quantity only (25 Nov 2026): the couple's prices are never shown to a vendor. The vendor's own amount is on
+          {/* Scope and quantity only (25 Nov 2026): the customer's prices are never shown to a vendor. The vendor's own amount is on
               their booking, under Services and Payments. */}
           <div role="row" className="hidden grid-cols-[1fr_120px] border-b border-slate-100 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-400 sm:grid">
             <span role="columnheader">Service</span>
@@ -111,7 +111,7 @@ export function VendorProposalDetail({ proposal: p }: { proposal: VendorProposal
         </section>
       )}
 
-      <p className="text-xs text-slate-500">Client contact details and other services on this wedding are not shown. For any question, contact the Shaadi Shopping team.</p>
+      <p className="text-xs text-slate-500">Client contact details and other services on this event are not shown. For any question, contact the Shaadi Shopping team.</p>
     </Shell>
   );
 }

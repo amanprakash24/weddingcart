@@ -43,7 +43,7 @@ function RequestRow({ weddingId, r, onDone }: { weddingId: string; r: Req; onDon
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-gray-900">
-            {r.vendor.name} <span className="font-normal text-gray-500">· {r.vendor.category.name}{r.functions?.length ? ` · ${r.functions.map((x) => fnWords(x.weddingEvent)).join(', ')}` : ' · whole wedding'}</span>{' '}
+            {r.vendor.name} <span className="font-normal text-gray-500">· {r.vendor.category.name}{r.functions?.length ? ` · ${r.functions.map((x) => fnWords(x.weddingEvent)).join(', ')}` : ' · whole event'}</span>{' '}
             <a href={`/vendors/${r.vendor.slug}`} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-rose-600">listing</a>
           </p>
           {r.note && <p className="text-xs text-gray-600">The couple wrote: “{r.note}”</p>}
@@ -60,10 +60,10 @@ function RequestRow({ weddingId, r, onDone }: { weddingId: string; r: Req; onDon
       </div>
       {mode && (
         <div className="mt-2 flex flex-wrap items-end gap-2">
-          <label className="grid min-w-[240px] flex-1 gap-1 text-xs text-gray-500">{mode === 'QUOTED' ? 'Price and what it includes — the couple reads this' : 'Why — the couple reads this'}
-            <input aria-label={mode === 'QUOTED' ? 'Price for the couple' : 'Reason for the couple'} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} className="min-h-9 rounded-lg border border-gray-200 px-3 py-1.5 text-sm" />
+          <label className="grid min-w-[240px] flex-1 gap-1 text-xs text-gray-500">{mode === 'QUOTED' ? 'Price and what it includes — the customer reads this' : 'Why — the customer reads this'}
+            <input aria-label={mode === 'QUOTED' ? 'Price for the customer' : 'Reason for the customer'} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} className="min-h-9 rounded-lg border border-gray-200 px-3 py-1.5 text-sm" />
           </label>
-          <button type="button" disabled={busy || !note.trim()} onClick={() => answer(mode, note)} className={`${btn} bg-gray-900 text-white`}>{busy ? 'Saving…' : 'Send to the couple'}</button>
+          <button type="button" disabled={busy || !note.trim()} onClick={() => answer(mode, note)} className={`${btn} bg-gray-900 text-white`}>{busy ? 'Saving…' : 'Send to the customer'}</button>
           <button type="button" disabled={busy} onClick={() => setMode(null)} className={`${btn} text-gray-500`}>Cancel</button>
         </div>
       )}
@@ -96,8 +96,8 @@ export default function CoupleVendorRequests({ weddingId }: { weddingId: string 
   if (!data || (data.own.length === 0 && data.requests.length === 0)) return null;
   const waiting = data.requests.filter((r) => r.status === 'REQUESTED').length;
   return (
-    <section aria-label="From the couple" className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5">
-      <h2 className="text-[11px] font-bold uppercase tracking-widest text-gray-400">From the couple · vendors{waiting > 0 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-amber-800 normal-case tracking-normal">{waiting} quote{waiting === 1 ? '' : 's'} to answer</span>}</h2>
+    <section aria-label="From the customer" className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5">
+      <h2 className="text-[11px] font-bold uppercase tracking-widest text-gray-400">From the customer · vendors{waiting > 0 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-amber-800 normal-case tracking-normal">{waiting} quote{waiting === 1 ? '' : 's'} to answer</span>}</h2>
       {data.requests.length > 0 && (
         <>
           <h3 className="mt-3 text-sm font-semibold text-gray-900">Quotes they asked for</h3>
@@ -107,7 +107,7 @@ export default function CoupleVendorRequests({ weddingId }: { weddingId: string 
       )}
       {data.own.length > 0 && (
         <>
-          <h3 className="mt-4 text-sm font-semibold text-gray-900">Their own vendors <span className="font-normal text-gray-500">— hired by the couple; not our partners, no commission, not verified</span></h3>
+          <h3 className="mt-4 text-sm font-semibold text-gray-900">Their own vendors <span className="font-normal text-gray-500">— hired by the customer; not our partners, no commission, not verified</span></h3>
           <ul className="mt-1 divide-y divide-gray-100 text-sm">
             {data.own.map((o) => (
               <li key={o.id} className="py-2">

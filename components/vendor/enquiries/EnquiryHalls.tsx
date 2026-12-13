@@ -12,8 +12,8 @@ import { blockingClash, clashWords, DEFAULT_HOLD_DAYS, HOLD_DAYS, holdEnd, holdT
 import { istDay } from '@/lib/venue/calendar';
 import type { EnquirySlots } from '@/services/venueSpace.service';
 
-// "Hall and shift" on one of the venue's own enquiries (lib/venue/slots.ts): which hall this couple wants, on which date, for the
-// day, the night or the full day. Another couple or a block on the same hall and shift is a WARNING here, never a block — two
+// "Hall and shift" on one of the venue's own enquiries (lib/venue/slots.ts): which hall this customer wants, on which date, for the
+// day, the night or the full day. Another customer or a block on the same hall and shift is a WARNING here, never a block — two
 // couples can be quoted for one hall. Shown only to a business that works with halls (a venue, or anyone who added a hall).
 
 const dayWords = slotDayWords;
@@ -93,13 +93,13 @@ export default function EnquiryHalls({ enquiryId, weddingDate, closed, version =
 
       {choices.length === 0 && view.slots.length === 0 ? (
         <p className="text-sm text-[var(--color-text-secondary)]">
-          Add your halls and lawns first, then choose which one this couple wants.{' '}
+          Add your halls and lawns first, then choose which one this customer wants.{' '}
           <Link href="/vendor/availability#halls" className="inline-flex min-h-8 items-center font-semibold underline underline-offset-2">
             Add halls
           </Link>
         </p>
       ) : view.slots.length === 0 && !adding ? (
-        <p className="text-sm text-[var(--color-text-secondary)]">{closed ? 'No hall was chosen.' : 'No hall chosen yet. Add the hall, date and shift this couple wants — your calendar shows it once they accept.'}</p>
+        <p className="text-sm text-[var(--color-text-secondary)]">{closed ? 'No hall was chosen.' : 'No hall chosen yet. Add the hall, date and shift this customer wants — your calendar shows it once they accept.'}</p>
       ) : (
         <ul className="space-y-2">
           {view.slots.map((s) => (
@@ -122,21 +122,21 @@ export default function EnquiryHalls({ enquiryId, weddingDate, closed, version =
               </div>
               {removing === s.id && (
                 <p role="status" className="mt-2 text-xs text-[var(--color-danger-text)]">
-                  {s.state === 'HELD' ? 'This hall is held for the couple. Tap the bin again to remove it.' : 'This couple has already said yes. Tap the bin again to free this hall — the booking itself stays.'}
+                  {s.state === 'HELD' ? 'This hall is held for the customer. Tap the bin again to remove it.' : 'This customer has already said yes. Tap the bin again to free this hall — the booking itself stays.'}
                 </p>
               )}
               {(() => {
                 // The acceptance rule (lib/venue/slots.ts blockingClash): while this hall and shift is taken by someone else — booked,
-                // accepted, held or blocked — this couple's quotation cannot be accepted (the server refuses it).
+                // accepted, held or blocked — this customer's quotation cannot be accepted (the server refuses it).
                 const taken = s.state === 'QUOTED' ? blockingClash(s, s.clashes) : undefined;
                 if (!taken) return null;
                 return (
                   <p role="status" className="mt-2 rounded-lg bg-[var(--color-danger-bg)] p-2 text-xs text-[var(--color-danger-text)]">
                     {taken.state === 'HELD' && taken.holdUntil
-                      ? `This hall is held for another couple until ${holdTimeWords(taken.holdUntil)}. Until then this couple cannot accept the quotation for it — release that hold first, or wait for it to end.`
+                      ? `This hall is held for another customer until ${holdTimeWords(taken.holdUntil)}. Until then this customer cannot accept the quotation for it — release that hold first, or wait for it to end.`
                       : taken.state === 'BLOCKED'
-                        ? 'You have blocked this hall for this shift. This couple cannot accept the quotation for it until you free it on the calendar.'
-                        : 'Another couple has already accepted or booked this hall for this shift. This couple cannot accept the quotation for it — choose another hall or date.'}
+                        ? 'You have blocked this hall for this shift. This customer cannot accept the quotation for it until you free it on the calendar.'
+                        : 'Another customer has already accepted or booked this hall for this shift. This customer cannot accept the quotation for it — choose another hall or date.'}
                   </p>
                 );
               })()}
@@ -146,7 +146,7 @@ export default function EnquiryHalls({ enquiryId, weddingDate, closed, version =
                   <div className="mt-2 space-y-2 rounded-lg border border-[var(--color-border-default)] p-3">
                     <Select label={s.state === 'HELD' ? 'Hold it, from today, for' : 'Hold the hall, from today, for'} value={String(holdDays)} onChange={(e) => setHoldDays(Number(e.target.value))} options={HOLD_DAYS.map((d) => ({ value: String(d), label: d === 1 ? '1 day' : `${d} days` }))} className="min-h-12 text-base" />
                     <p className="text-xs text-[var(--color-text-secondary)]">
-                      Held until {holdWords(holdEnd(new Date(), holdDays, s.date).toISOString())}. Until then nobody else can hold or block this hall, and no other couple can accept a quotation for it. The hold ends by itself.
+                      Held until {holdWords(holdEnd(new Date(), holdDays, s.date).toISOString())}. Until then nobody else can hold or block this hall, and no other customer can accept a quotation for it. The hold ends by itself.
                     </p>
                     <div className="grid grid-cols-2 gap-2">
                       <button type="button" onClick={() => setHolding(null)} className="min-h-11 rounded-xl border border-[var(--color-border-default)] text-sm font-semibold text-[var(--color-text-primary)]">
@@ -162,7 +162,7 @@ export default function EnquiryHalls({ enquiryId, weddingDate, closed, version =
                     {/* Hold or change only while no one else takes the hall; a hold can always be released. */}
                     {!s.clashes.some((c) => TAKES_HALL.includes(c.state)) && (
                       <button type="button" onClick={() => { setHolding(s.id); setHoldDays(DEFAULT_HOLD_DAYS); setError(null); }} className="min-h-11 rounded-lg border border-[var(--color-border-default)] px-3 text-sm font-semibold text-[var(--color-text-primary)]">
-                        {s.state === 'HELD' ? 'Change the hold' : 'Hold for the couple'}
+                        {s.state === 'HELD' ? 'Change the hold' : 'Hold for the customer'}
                       </button>
                     )}
                     {s.state === 'HELD' && (
