@@ -7,7 +7,7 @@ import type { WeddingWorkspace, WorkspaceInvoice, WorkspaceWeddingEvent } from '
 import { isVenueCategory } from '@/lib/quotation/terms';
 import { isVendorFollowUpTask, quotedPriceFromTask, unassignedServiceFromTask } from '@/lib/booking/unassigned';
 import {
-  STAGE_LABELS, computeWeddingStage, daysFromToday, isOpenTask, listNextActions,
+  STAGE_LABELS, stageLabel, computeWeddingStage, daysFromToday, isOpenTask, listNextActions,
   type ActionTarget, type NextAction, type NextActionInput, type WeddingStage, type WeddingStageInfo,
 } from '@/lib/wedding/stage';
 import { eventLabel } from '@/lib/venue/enquiry';
@@ -47,10 +47,10 @@ export interface JourneyStep {
 
 // Booking confirmed is the commercial milestone that created the wedding, so it is always behind us; the rest follows the stage.
 // A postponed or cancelled wedding is shown by its banner, not by a step.
-export function buildJourney(stage: WeddingStage): JourneyStep[] {
+export function buildJourney(stage: WeddingStage, eventKind?: string | null): JourneyStep[] {
   const order: JourneyStep['key'][] = ['BOOKING', 'PLANNING', 'FINAL_WEEK', 'WEDDING_DAY', 'COMPLETED'];
   const labels: Record<JourneyStep['key'], string> = {
-    BOOKING: 'Booking confirmed', PLANNING: STAGE_LABELS.PLANNING, FINAL_WEEK: STAGE_LABELS.FINAL_WEEK, WEDDING_DAY: STAGE_LABELS.WEDDING_DAY, COMPLETED: STAGE_LABELS.COMPLETED,
+    BOOKING: 'Booking confirmed', PLANNING: STAGE_LABELS.PLANNING, FINAL_WEEK: STAGE_LABELS.FINAL_WEEK, WEDDING_DAY: stageLabel('WEDDING_DAY', eventKind), COMPLETED: STAGE_LABELS.COMPLETED,
   };
   const at = stage === 'POSTPONED' || stage === 'CANCELLED' ? 1 : order.indexOf(stage as JourneyStep['key']);
   return order.map((key, i) => ({
@@ -366,11 +366,11 @@ export function buildControlRoom(ws: WeddingWorkspace, now: Date = new Date()): 
     when: stage === 'PLANNING' || stage === 'FINAL_WEEK' || stage === 'WEDDING_DAY' ? whenWords(stageInfo.daysToGo) : null,
     bookingLabel: 'Booking confirmed',
     stage,
-    stageLabel: STAGE_LABELS[stage],
+    stageLabel: stageLabel(stage, ws.wedding.weddingType),
     stageInfo,
     banner: stage === 'POSTPONED' ? 'This event is postponed.' : stage === 'CANCELLED' ? 'This event was cancelled.' : null,
     eventLabel: eventLabel(ws.wedding.weddingType), // 13 Dec 2026: "Birthday", "Engagement" … shown with the number
-    journey: buildJourney(stage),
+    journey: buildJourney(stage, ws.wedding.weddingType),
     next,
     attention,
     money,

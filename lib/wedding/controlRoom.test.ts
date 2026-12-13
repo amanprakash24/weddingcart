@@ -368,3 +368,10 @@ describe('the event kind (13 Dec 2026)', () => {
     expect(buildControlRoom(ws({ wedding: { ...ws().wedding, weddingType: null } }), NOW).eventLabel).toBe('Wedding');
   });
 });
+
+describe('"Event day" on the event page (13 Dec 2026)', () => {
+  test('the journey step is "Event day" for a birthday, "Wedding day" for a wedding', () => {
+    expect(buildJourney('PLANNING', 'birthday').find((j) => j.key === 'WEDDING_DAY')?.label).toBe('Event day');
+    expect(buildJourney('PLANNING', 'wedding').find((j) => j.key === 'WEDDING_DAY')?.label).toBe('Wedding day');
+  });
+});

@@ -5,7 +5,7 @@ import { effectiveScope } from '@/lib/ownership/scope';
 import { can } from '@/lib/auth/permissions';
 import { assignable, venuePeople } from '@/services/venuePeople';
 import { checkNote, GENERAL_NOTE } from '@/lib/venue/myWork';
-import { computeWeddingStage, STAGE_LABELS, type WeddingStage } from '@/lib/wedding/stage';
+import { computeWeddingStage, stageLabel, type WeddingStage } from '@/lib/wedding/stage';
 import { FUNCTION_TYPE_LABELS, type FunctionType } from '@/lib/wedding/functions';
 import { loadAgreementMoney } from '@/services/agreement.service';
 import { weddingWorkspaceService } from '@/services/weddingWorkspace.service';
@@ -120,7 +120,7 @@ export function createVenueWeddingService(deps: VenueWeddingDeps = defaultDeps()
       date: istDay(w.primaryDate),
       guestCount: w.guestCount,
       stage: info.stage,
-      stageLabel: STAGE_LABELS[info.stage],
+      stageLabel: stageLabel(info.stage, w.weddingType),
       daysToGo: info.daysToGo,
       functions: w.events.map(functionName),
       eventLabel: eventLabel(w.weddingType),
