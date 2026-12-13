@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { Card, CardEmptyState, CardSkeleton } from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
+import type { MonthCashScreen } from '@/services/venueCostSheet.service';
 import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, istToday, shiftMonth } from '@/lib/venue/expense';
 import ExpenseForm from './ExpenseForm';
 import ExpenseList, { inr } from './ExpenseList';
@@ -33,6 +34,7 @@ export default function SpentScreen() {
 
   // Asks again (after a change) without touching the filters.
   const [tick, setTick] = useState(0);
+  const [cash, setCash] = useState<MonthCashScreen | null>(null);
   const load = () => setTick((t) => t + 1);
 
   useEffect(() => {
@@ -52,6 +54,18 @@ export default function SpentScreen() {
       live = false;
     };
   }, [key, tick]);
+
+  // The month in cash — received from customers against everything paid out (step 3). Nothing shown if it cannot be loaded.
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/vendor-os/money-month?month=${month}`)
+      .then((r) => r.json().catch(() => ({})))
+      .then((json) => live && setCash(json.success ? json.data : null))
+      .catch(() => live && setCash(null));
+    return () => {
+      live = false;
+    };
+  }, [month, tick]);
 
   const thisMonth = istToday(new Date()).slice(0, 7);
   const reversedCount = data ? data.items.filter((i) => i.reversed).length : 0;
@@ -109,6 +123,27 @@ export default function SpentScreen() {
             }}
             onCancel={() => setAdding(false)}
           />
+        </Card>
+      )}
+
+      {!filtered && cash && cash.month === month && (
+        <Card className="space-y-1">
+          <p className="text-xs text-[var(--color-text-muted)]">{cash.monthLabel} in cash</p>
+          <dl className="grid grid-cols-3 gap-2">
+            <div>
+              <dt className="text-xs text-[var(--color-text-muted)]">Came in</dt>
+              <dd className="font-semibold tabular-nums sm:text-lg">{inr(cash.moneyIn)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--color-text-muted)]">Went out</dt>
+              <dd className="font-semibold tabular-nums sm:text-lg">{inr(cash.moneyOut)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--color-text-muted)]">Left</dt>
+              <dd className={`font-semibold tabular-nums sm:text-lg ${cash.result < 0 ? 'text-[var(--color-danger-text)]' : ''}`}>{cash.result < 0 ? `−${inr(-cash.result)}` : inr(cash.result)}</dd>
+            </div>
+          </dl>
+          <p className="text-xs text-[var(--color-text-muted)]">Payments received from your customers, against expenses and supplier-bill payments dated this month.</p>
         </Card>
       )}
 
