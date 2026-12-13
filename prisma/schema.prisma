@@ -1641,6 +1641,7 @@ model Wedding {
   expenses           CoupleExpense[] // the couple's own expenses (25 Nov 2026)
   coupleBudget       Int? // the couple's own total budget (25 Nov 2026) — not totalBudget, which is the team's planning figure
   quoteRequests      VendorQuoteRequest[] // "Ask for a quote" from My Wedding (22 Nov 2026)
+  businessExpenses   Expense[] // the owning business's own costs for this event (Venue OS money-out, 13 Dec 2026)
 
   @@index([customerPhone])
   // Record ownership (docs/wedding-os/15-record-ownership.md). Phase A: every row belongs to Shaadi Shopping by default; Phase B
@@ -2878,6 +2879,8 @@ model Business {
   weddings              Wedding[]
   invoices              Invoice[]
   payments              Payment[]
+  suppliers             Supplier[] // the venue's own suppliers (Venue OS money-out, 13 Dec 2026)
+  expenses              Expense[] // money the business spent (Venue OS money-out, 13 Dec 2026)
 
   @@map("businesses")
 }
@@ -3460,4 +3463,74 @@ model ConfirmationLine {
 
   @@index([confirmationId])
   @@map("confirmation_lines")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Venue OS money-out (13 Dec 2026): a business's OWN suppliers and the money it spends. Owned records (lib/ownership/owned.ts):
+// every read and write is limited to the business of the current scope, so Shaadi Shopping, other venues and vendors never see
+// them. Expenses are never deleted and their amount never changes (database guard, migration 20261213100000): a wrong one is
+// reversed with a reason and stays on record. Every change is written to finance_events.
+// ---------------------------------------------------------------------------------------------------------------------------
+
+model Supplier {
+  id           String    @id @default(uuid())
+  name         String
+  phone        String? // 10-digit mobile
+  supplies     String? // what they supply: "Flowers", "Tent and lights"
+  gstin        String?
+  notes        String?
+  archivedAt   DateTime? // no longer offered for new entries; its history stays
+  archivedById String?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  expenses     Expense[]
+
+  businessId String   @default("shaadi-shopping")
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@unique([businessId, name])
+  @@index([businessId])
+  @@map("suppliers")
+}
+
+enum ExpenseCategory {
+  FOOD
+  DECORATION
+  STAFF
+  ELECTRICITY
+  CLEANING
+  RENT_MAINTENANCE
+  MARKETING
+  OTHER
+}
+
+model Expense {
+  id             String          @id @default(uuid())
+  date           DateTime        @db.Date
+  amount         Int // rupees, more than 0; never changed after it is recorded
+  category       ExpenseCategory
+  supplierId     String?
+  supplier       Supplier?       @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  paidTo         String? // who was paid, when not one of the business's suppliers
+  method         String // CASH / UPI / BANK / CARD / CHEQUE / OTHER
+  reference      String? // UTR, cheque number
+  note           String?
+  weddingId      String? // the booking (the business's own wedding / event) this cost belongs to; none = a running cost
+  wedding        Wedding?        @relation(fields: [weddingId], references: [id], onDelete: Restrict)
+  createdById    String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  reversedAt     DateTime?
+  reversedById   String?
+  reversalReason String?
+
+  businessId String   @default("shaadi-shopping")
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@index([businessId])
+  @@index([businessId, date])
+  @@index([weddingId])
+  @@index([supplierId])
+  @@map("business_expenses")
 }
