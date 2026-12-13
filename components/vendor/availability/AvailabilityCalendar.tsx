@@ -26,7 +26,7 @@ function BookingLine({ b }: { b: CalendarBooking }) {
     <div className="flex min-h-14 items-center justify-between gap-3 py-2">
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">{b.name}</p>
-        <p className="text-xs text-[var(--color-text-muted)]">{b.wedding ? `Wedding ${b.wedding.number}` : 'Open the enquiry'}</p>
+        <p className="text-xs text-[var(--color-text-muted)]">{b.wedding ? `Event ${b.wedding.number}` : 'Open the enquiry'}</p>
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <StatusPill status={b.confirmed ? 'confirmed' : 'dateHeld'}>{b.confirmed ? 'Confirmed' : 'Not confirmed yet'}</StatusPill>
@@ -92,7 +92,7 @@ export default function AvailabilityCalendar() {
     <header>
       <h1 className="text-xl font-bold text-[var(--color-text-primary)]">Availability</h1>
       <p className="text-sm text-[var(--color-text-muted)]">
-        {hallMode ? `Each hall’s day and night. Tap a date to see who has each hall${halls?.canBlock ? ', or to block a shift' : ''}.` : 'The dates you have already booked — from your own quotations that couples accepted.'}
+        {hallMode ? `Each hall’s day and night. Tap a date to see who has each hall${halls?.canBlock ? ', or to block a shift' : ''}.` : 'The dates you have already booked — from your own quotations that customers accepted.'}
       </p>
     </header>
   );
@@ -217,7 +217,7 @@ export default function AvailabilityCalendar() {
         ) : (pickedHere ? [pickedHere] : monthDays).every((d) => !(byDay.get(d)?.length || (hallMode && slotsByDay.get(d)?.length))) ? (
           <Card>
             <p className="text-sm text-[var(--color-text-secondary)]">
-              {pickedHere ? 'Nothing booked on this day — it is free.' : data.days.length === 0 && halls.slots.length === 0 ? 'Nothing booked yet. When a couple accepts your quotation, its date shows here.' : 'Nothing booked this month.'}
+              {pickedHere ? 'Nothing booked on this day — it is free.' : data.days.length === 0 && halls.slots.length === 0 ? 'Nothing booked yet. When a customer accepts your quotation, its date shows here.' : 'Nothing booked this month.'}
             </p>
             {data.days.length === 0 && halls.slots.length === 0 && (
               <Link href="/vendor/enquiries" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-2">
@@ -260,7 +260,7 @@ export default function AvailabilityCalendar() {
       {data.truncated && <p className="text-xs text-[var(--color-text-muted)]">Showing your first {data.days.reduce((n, d) => n + d.bookings.length, 0)} bookings — later ones are not shown here yet.</p>}
       <p className="text-xs text-[var(--color-text-muted)]">
         {hallMode
-          ? 'A couple’s hall and shift is chosen on their enquiry. It takes the hall once they accept, or while you hold it for them. A quote alone never takes a hall.'
+          ? 'A customer’s hall and shift is chosen on their enquiry. It takes the hall once they accept, or while you hold it for them. A quote alone never takes a hall.'
           : 'Only bookings made from your own quotations show here. A date is never blocked — you can still quote for a booked day.'}
       </p>
     </div>

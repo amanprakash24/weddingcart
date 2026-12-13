@@ -31,7 +31,7 @@ const LOG_TYPES = { CALL: ActivityType.CALL, WHATSAPP: ActivityType.WHATSAPP, NO
 export type LogKind = keyof typeof LOG_TYPES;
 
 // On the venue's enquiry when Shaadi Shopping brought the couple (D4, or handed over) — commission applies.
-export const VIA_SHAADI_SHOPPING_NOTE = 'This couple came to you through Shaadi Shopping — commission applies to this booking';
+export const VIA_SHAADI_SHOPPING_NOTE = 'This customer came to you through Shaadi Shopping — commission applies to this booking';
 
 const istToday = (now: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
 

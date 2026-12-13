@@ -45,7 +45,7 @@ describe('venue section (PR 5)', () => {
     const r = checkVenue({ property: { propertyType: 'BANQUET' }, spaces: [hall, { name: 'Garden Lawn', kind: 'LAWN', floatingCapacity: 800 }], sameDay: { weddings: '2', shifts: ['EVENING', 'NIGHT', 'BOGUS'], concurrent: ['Royal Hall + Garden Lawn', 'Royal Hall + Nowhere'] } }, own);
     if (!r.ok) throw new Error(r.error);
     expect(r.value.sameDay).toMatchObject({ weddings: '2', shifts: ['EVENING', 'NIGHT'], concurrent: ['Royal Hall + Garden Lawn'] });
-    expect(sameDayLine({ sameDayWeddings: '2', sameDayShifts: ['EVENING'] })).toBe('Up to 2 weddings on the same day; shifts: evening. Your Wedding Expert confirms availability for your date.');
+    expect(sameDayLine({ sameDayWeddings: '2', sameDayShifts: ['EVENING'] })).toBe('Up to 2 events on the same day; shifts: evening. Your Wedding Expert confirms availability for your date.');
     expect(sameDayLine({ sameDayWeddings: null, sameDayShifts: [] })).toBeNull();
     expect(capacityLine({ seatedCapacity: 300, floatingCapacity: 1200 })).toBe('300 seated · 1,200 floating');
   });

@@ -233,7 +233,7 @@ describe('venueSpaceService', () => {
     await expect(run(() => service.hold('e2', r.slots[0].id, { days: 1 }, 'u'))).rejects.toThrow();
     const b = await run(() => service.reserve('e2', { spaceId: 'hall', date: '2026-12-13', shift: 'DAY' }, 'u'));
     if ('errors' in b) throw new Error('unexpected');
-    await expect(run(() => service.hold('e2', b.slots[0].id, { days: 1 }, 'u'))).rejects.toThrow('The couple has already accepted');
+    await expect(run(() => service.hold('e2', b.slots[0].id, { days: 1 }, 'u'))).rejects.toThrow('The customer has already accepted');
   });
 
   it('forProposal: the couple’s halls, each with what takes it from them — and nothing for a closed enquiry or none chosen', async () => {

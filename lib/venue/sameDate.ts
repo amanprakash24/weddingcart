@@ -4,7 +4,7 @@
 // Another booking of the same business on the same date.
 export interface SameDateBooking {
   name: string; // the customer
-  confirmed: boolean; // the amount to confirm was received; false = the couple accepted, the booking is not confirmed yet
+  confirmed: boolean; // the amount to confirm was received; false = the customer accepted, the booking is not confirmed yet
   enquiryId: string | null; // the enquiry it came from — /vendor/enquiries/[id]
   wedding: { id: string; number: string } | null; // the wedding it became — /vendor/weddings/[id]
 }
@@ -38,6 +38,6 @@ export function sameDateBookings(rows: Row[], enquiryId: string): SameDateBookin
 // The heading of the warning: "You already have a confirmed booking on this date" …
 export function sameDateHeading(bookings: SameDateBooking[]): string {
   const confirmed = bookings.filter((b) => b.confirmed).length;
-  if (bookings.length === 1) return confirmed ? 'You already have a confirmed booking on this date' : 'Another couple has accepted a quotation for this date';
-  return confirmed ? `You already have ${bookings.length} bookings on this date (${confirmed} confirmed)` : `${bookings.length} other couples have accepted a quotation for this date`;
+  if (bookings.length === 1) return confirmed ? 'You already have a confirmed booking on this date' : 'Another customer has accepted a quotation for this date';
+  return confirmed ? `You already have ${bookings.length} bookings on this date (${confirmed} confirmed)` : `${bookings.length} other customers have accepted a quotation for this date`;
 }
