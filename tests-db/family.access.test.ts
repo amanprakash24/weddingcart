@@ -148,7 +148,7 @@ dbDescribe('Family access and permissions (real database)', () => {
     expect(own.activity.some((a) => a.type === 'PAYMENT_RECEIVED')).toBe(true);
     expect(full.activity.some((a) => a.type === 'PAYMENT_RECEIVED')).toBe(true);
     expect([...planning.activity, ...view.activity].some((a) => a.type === 'PAYMENT_RECEIVED')).toBe(false);
-    expect(planning.activity.map((a) => a.summary)).toEqual(['A document was added to your wedding']); // fixed customer words, never the staff summary
+    expect(planning.activity.map((a) => a.summary)).toEqual(['A document was added to your event']); // fixed customer words, never the staff summary
 
     // the guest list itself works for family (listForClient used to accept only the couple)
     expect((await guests.listForClient(weddingId, member.VIEW.userId)).length).toBe(1);

@@ -6,6 +6,7 @@ import type { ChecklistItemView } from '@/services/coupleChecklistBudget.service
 import { functionPlace, groupUpdates, needsYou, unmatchedClaimsToRaise, nextFunction, taskSummary, timeRangeWords, whenWords, type QuickAdd } from '@/lib/customer/whatsNext';
 import { functionDisplayName } from '@/lib/wedding/coupleFunctions';
 import { whatsappTo } from '@/lib/customer/myWedding';
+import { eventWords } from '@/lib/customer/eventWords';
 
 // My Wedding home: "What's next?" (Client OS PR 1, 7 Dec 2026). Answers two questions first: what is happening next, and does
 // anything need me? Everything comes from what the page already has — the payment plan the server worked out, the functions, the
@@ -96,7 +97,7 @@ export function QuickActions({ event, onQuickAdd, helpPhone }: { event: ClientPo
       {canPlan && <button type="button" onClick={() => onQuickAdd('function')} className={chip}><CalendarPlus className="h-4 w-4 text-[var(--color-primary-text)]" aria-hidden />Add a function</button>}
       {canPlan && <button type="button" onClick={() => onQuickAdd('guest')} className={chip}><UserPlus className="h-4 w-4 text-[var(--color-primary-text)]" aria-hidden />Invite a guest</button>}
       {event.access.canMoney && <a href="#payments" className={chip}><CreditCard className="h-4 w-4 text-[#15803D]" aria-hidden />Payments</a>}
-      <a href={whatsappTo(helpPhone, `Hi, I need help with our wedding ${event.weddingNumber}.`)} target="_blank" rel="noopener noreferrer" className={chip}><LifeBuoy className="h-4 w-4 text-[var(--color-primary-text)]" aria-hidden />Ask for help</a>
+      <a href={whatsappTo(helpPhone, `Hi, I need help with our ${eventWords(event.eventType).noun} ${event.weddingNumber}.`)} target="_blank" rel="noopener noreferrer" className={chip}><LifeBuoy className="h-4 w-4 text-[var(--color-primary-text)]" aria-hidden />Ask for help</a>
     </nav>
   );
 }

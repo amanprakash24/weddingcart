@@ -21,7 +21,10 @@ async function customerUserId(db: Db, mobile: string): Promise<string | null> {
 
 // The fields to put on a new wedding.
 // The task a new wedding gets while its couple cannot sign in to My Wedding yet (22 Nov 2026); closed when their code is given.
-export const COUPLE_SIGN_IN_TASK = 'Give the couple their My Wedding sign-in code';
+// 13 Dec 2026: worded for any event (a birthday's customer is not "the couple"). Tasks made before keep the old title, so both
+// titles are closed when the code is given.
+export const COUPLE_SIGN_IN_TASK = 'Give the customer their sign-in code';
+export const COUPLE_SIGN_IN_TASK_TITLES = [COUPLE_SIGN_IN_TASK, 'Give the couple their My Wedding sign-in code'];
 
 export async function weddingCustomerFields(db: Db, sourcePhone: string | null | undefined): Promise<Pick<Prisma.WeddingCreateInput, 'customerPhone' | 'customer'>> {
   const mobile = coupleMobile(sourcePhone);

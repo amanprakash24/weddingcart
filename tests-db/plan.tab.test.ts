@@ -69,7 +69,7 @@ dbDescribe('Plan tab actions (real database)', () => {
 
   test('a task with a due date, priority, owner and function — overdue shows up in the Overview; reopen, edit and cancel work', async () => {
     // the couple's sign-in code is given first (the task closes itself), so this test counts only the task it adds
-    await app.prisma.task.updateMany({ where: { weddingId, title: 'Give the couple their My Wedding sign-in code' }, data: { status: 'DONE' } });
+    await app.prisma.task.updateMany({ where: { weddingId, title: 'Give the customer their sign-in code' }, data: { status: 'DONE' } });
     const eventId = (await app.prisma.weddingEvent.findFirstOrThrow({ where: { weddingId } })).id;
     const yesterday = new Date(Date.now() - 2 * 86_400_000);
     yesterday.setUTCHours(0, 0, 0, 0);

@@ -6,6 +6,7 @@ import type { ClientPortalEvent } from '@/services/clientPortal.service';
 import type { Tasks } from '@/components/customer/WhatsNext';
 import { buildTimeline, byMonth, splitTimeline, type TimelineEntry, type TimelineKind, type TimelineTone } from '@/lib/customer/timeline';
 import { functionDisplayName } from '@/lib/wedding/coupleFunctions';
+import { eventWords } from '@/lib/customer/eventWords';
 
 // My Wedding → one timeline (Client OS PR 2, 7 Dec 2026): functions, payment due dates and dated to-dos in one list by day. Read
 // only — each entry links to where it is changed (Functions, Payments, Checklist), so nothing here can drift from those sections.
@@ -51,7 +52,7 @@ export default function WeddingTimeline({ event, tasks, today }: { event: Client
   return (
     <section id="timeline" aria-labelledby="c-timeline" className="os-glass scroll-mt-4 rounded-[22px] border bg-white p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="c-timeline" className="text-[17px] font-bold">Your wedding timeline</h2>
+        <h2 id="c-timeline" className="text-[17px] font-bold">Your {eventWords(event.eventType).noun} timeline</h2>
         {kinds.length > 1 && (
           <div role="group" aria-label="Show" className="-mx-1 flex w-full gap-1.5 overflow-x-auto px-1 [scrollbar-width:none] sm:w-auto [&::-webkit-scrollbar]:hidden">
             {(['all', ...kinds] as const).map((k) => (

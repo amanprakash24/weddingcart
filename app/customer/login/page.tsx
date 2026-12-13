@@ -1,7 +1,7 @@
 import CoupleLoginClient from '@/components/customer/CoupleLoginClient';
 
 export const metadata = {
-  title: 'Sign in to My Wedding',
+  title: 'Sign in to My Event',
   robots: { index: false, follow: false },
 };
 

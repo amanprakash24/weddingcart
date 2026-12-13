@@ -8,6 +8,7 @@ import { checklistGroup, checkChecklistItem, type ChecklistGroup } from '@/lib/w
 import { functionDisplayName } from '@/lib/wedding/coupleFunctions';
 import { SS_PLANNING, planningScope } from '@/lib/planning/ssPlanning';
 import { QUICK_ADD_EVENT, type QuickAdd } from '@/lib/customer/whatsNext';
+import { eventWords } from '@/lib/customer/eventWords';
 
 // My Wedding → Checklist (25 Nov 2026). A ready-made list dated back from the wedding day; the couple (and family who help plan) tick,
 // edit, remove and add their own. The team's own work stays under "Your expert is doing" (tasks) — never mixed in here.
@@ -133,7 +134,7 @@ export default function CoupleChecklist({ event, onItems }: { event: ClientPorta
           </label>
           <label className="grid gap-1 text-sm text-[var(--color-text-secondary)]">For which function <span className="text-xs text-[var(--color-text-muted)]">(optional)</span>
             <select aria-label="For which function" value={form.weddingEventId} onChange={(e) => setForm({ ...form, weddingEventId: e.target.value })} className={field}>
-              <option value="">Whole wedding</option>
+              <option value="">Whole {eventWords(event.eventType).noun}</option>
               {event.functions.map((f) => <option key={f.id} value={f.id}>{functionDisplayName(f)}</option>)}
             </select>
           </label>
