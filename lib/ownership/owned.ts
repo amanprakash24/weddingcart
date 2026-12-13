@@ -24,6 +24,8 @@ export const OWNED_MODELS = [
   // Venue OS money-out (13 Dec 2026): the business's own suppliers and the money it spends.
   'Supplier',
   'Expense',
+  'SupplierBill',
+  'BillPayment',
 ] as const;
 
 export type OwnedModel = (typeof OWNED_MODELS)[number];
@@ -53,6 +55,8 @@ export const PARENT_LINKS: Record<OwnedModel | ChildModel, ParentLink[]> = {
   BusinessClient: [],
   Supplier: [],
   Expense: [link('supplier', 'Supplier'), link('wedding', 'Wedding')], // its supplier and its booking, both of the same business
+  SupplierBill: [link('supplier', 'Supplier'), link('wedding', 'Wedding')],
+  BillPayment: [link('bill', 'SupplierBill')],
   Enquiry: [link('consultation', 'Consultation')],
   Quotation: [link('lead', 'Lead'), link('enquiry', 'Enquiry'), link('consultation', 'Consultation'), link('advanceInvoice', 'Invoice')],
   Booking: [link('enquiry', 'Enquiry'), link('consultation', 'Consultation'), link('quotation', 'Quotation')],
@@ -118,9 +122,11 @@ export const OWNED_RELATIONS: Partial<Record<OwnedModel | ChildModel, string[]>>
   Booking: ['enquiry', 'consultation', 'invoices', 'wedding', 'agreement', 'quotation'],
   CommercialAgreement: ['quotation', 'booking', 'confirmation'],
   Confirmation: ['quotation', 'agreement', 'invoices'],
-  Wedding: ['sourceLead', 'sourceEnquiry', 'sourceConsultation', 'sourceBooking', 'invoices', 'businessExpenses'],
-  Supplier: ['expenses'],
+  Wedding: ['sourceLead', 'sourceEnquiry', 'sourceConsultation', 'sourceBooking', 'invoices', 'businessExpenses', 'supplierBills'],
+  Supplier: ['expenses', 'bills'],
   Expense: ['supplier', 'wedding'],
+  SupplierBill: ['supplier', 'wedding', 'payments'],
+  BillPayment: ['bill'],
   Invoice: ['wedding', 'payments', 'quotation', 'booking', 'advanceForQuotation', 'confirmation'],
   Payment: ['invoice'],
   ConsultationVendorSelection: ['consultation'],

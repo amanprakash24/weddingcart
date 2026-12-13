@@ -10,19 +10,22 @@ import StatusPill from '@/components/ui/StatusPill';
 import SupplierForm from './SupplierForm';
 import ExpenseForm from './ExpenseForm';
 import ExpenseList, { inr } from './ExpenseList';
+import BillForm from './BillForm';
+import BillCard from './BillCard';
 import type { BookingOption, ExpenseView, SupplierView } from '@/services/venueExpense.service';
+import type { BillView } from '@/services/venueBill.service';
 
 // One supplier of the business's own (Venue OS money-out, 13 Dec 2026): details, everything paid to them, and the actions —
 // change, record a payment, archive / bring back, or remove one with nothing on record.
 
-type Data = { supplier: SupplierView; expenses: ExpenseView[]; canEdit: boolean };
+type Data = { supplier: SupplierView; expenses: ExpenseView[]; bills: BillView[]; canEdit: boolean };
 
 export default function SupplierDetail({ id }: { id: string }) {
   const router = useRouter();
   const [data, setData] = useState<Data | null>(null);
   const [bookings, setBookings] = useState<BookingOption[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<'view' | 'edit' | 'pay' | 'remove'>('view');
+  const [mode, setMode] = useState<'view' | 'edit' | 'pay' | 'bill' | 'remove'>('view');
   const [busy, setBusy] = useState(false);
 
   const [tick, setTick] = useState(0);
@@ -107,6 +110,7 @@ export default function SupplierDetail({ id }: { id: string }) {
               <div className="text-right">
                 <p className="text-xs text-[var(--color-text-muted)]">Paid so far</p>
                 <p className="text-xl font-semibold tabular-nums">{inr(s.spent)}</p>
+                {s.owed > 0 && <p className="text-sm font-semibold text-[var(--color-danger-text)]">{inr(s.owed)} still owed</p>}
               </div>
             </div>
             <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
@@ -136,9 +140,14 @@ export default function SupplierDetail({ id }: { id: string }) {
             {data.canEdit && (
               <div className="flex flex-wrap gap-2 pt-1">
                 {!s.archived && (
-                  <Button onClick={() => setMode('pay')} className="inline-flex min-h-11 items-center gap-1">
-                    <Plus className="h-4 w-4" /> Record a payment
-                  </Button>
+                  <>
+                    <Button onClick={() => setMode('bill')} className="inline-flex min-h-11 items-center gap-1">
+                      <Plus className="h-4 w-4" /> Record a bill
+                    </Button>
+                    <Button variant="outline" onClick={() => setMode('pay')} className="inline-flex min-h-11 items-center gap-1">
+                      <Plus className="h-4 w-4" /> Paid without a bill
+                    </Button>
+                  </>
                 )}
                 <Button variant="outline" onClick={() => setMode('edit')} className="min-h-11">
                   Change details
@@ -146,7 +155,7 @@ export default function SupplierDetail({ id }: { id: string }) {
                 <Button variant="outline" disabled={busy} onClick={() => act({ method: 'PATCH', body: JSON.stringify({ archived: !s.archived }) }, () => load())} className="min-h-11">
                   {s.archived ? 'Bring back' : 'Archive'}
                 </Button>
-                {s.expenseCount === 0 && data.expenses.length === 0 && (
+                {data.expenses.length === 0 && s.billCount === 0 && (
                   <Button variant="outline" onClick={() => setMode('remove')} className="min-h-11 text-[var(--color-danger-text)]">
                     Remove
                   </Button>
@@ -182,9 +191,29 @@ export default function SupplierDetail({ id }: { id: string }) {
         </Card>
       )}
 
-      <h3 className="text-base font-semibold text-[var(--color-text-primary)]">Payments</h3>
+      {mode === 'bill' && (
+        <Card>
+          <h3 className="mb-3 font-semibold">Bill from {s.name}</h3>
+          <BillForm suppliers={suppliersForForm} bookings={bookings} fixedSupplierId={s.id} onSaved={() => (setMode('view'), load())} onCancel={() => setMode('view')} />
+        </Card>
+      )}
+
+      <h3 className="text-base font-semibold text-[var(--color-text-primary)]">Bills</h3>
+      {data.bills.length === 0 ? (
+        <CardEmptyState title="No bills from them yet" description="Bills you record for this supplier, and what is still owed on each, show here." />
+      ) : (
+        <ul className="grid gap-2 lg:grid-cols-2">
+          {data.bills.map((b) => (
+            <li key={b.id}>
+              <BillCard bill={b} canEdit={data.canEdit} suppliers={suppliersForForm} bookings={bookings} onChanged={load} showSupplier={false} />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h3 className="text-base font-semibold text-[var(--color-text-primary)]">Paid without a bill</h3>
       {data.expenses.length === 0 ? (
-        <CardEmptyState title="Nothing paid to them yet" description="Payments you record for this supplier show here." />
+        <CardEmptyState title="Nothing paid without a bill" description="Payments made straight away, with no bill, show here." />
       ) : (
         <ExpenseList items={data.expenses} canEdit={data.canEdit} suppliers={s.archived ? [] : suppliersForForm} bookings={bookings} onChanged={() => load()} showSupplier={false} />
       )}

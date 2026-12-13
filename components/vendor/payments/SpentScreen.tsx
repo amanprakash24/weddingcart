@@ -123,6 +123,15 @@ export default function SpentScreen() {
             {reversedCount > 0 && ` · ${reversedCount} reversed, not counted`}
           </p>
         </div>
+        {!filtered && data.billPayments.count > 0 && (
+          <p className="text-sm text-[var(--color-text-secondary)]">
+            Also paid on supplier bills: <span className="font-semibold tabular-nums text-[var(--color-text-primary)]">{inr(data.billPayments.total)}</span> (
+            <a href="/vendor/payments?tab=topay" className="underline underline-offset-2">
+              To pay
+            </a>
+            ) · Paid out in all: <span className="font-semibold tabular-nums text-[var(--color-text-primary)]">{inr(data.paidOut)}</span>
+          </p>
+        )}
         {data.totals.byCategory.length > 0 && (
           <ul className="space-y-1.5">
             {data.totals.byCategory.map((c) => (

@@ -1642,6 +1642,7 @@ model Wedding {
   coupleBudget       Int? // the couple's own total budget (25 Nov 2026) — not totalBudget, which is the team's planning figure
   quoteRequests      VendorQuoteRequest[] // "Ask for a quote" from My Wedding (22 Nov 2026)
   businessExpenses   Expense[] // the owning business's own costs for this event (Venue OS money-out, 13 Dec 2026)
+  supplierBills      SupplierBill[] // the owning business's supplier bills for this event (Venue OS money-out, step 2)
 
   @@index([customerPhone])
   // Record ownership (docs/wedding-os/15-record-ownership.md). Phase A: every row belongs to Shaadi Shopping by default; Phase B
@@ -2881,6 +2882,8 @@ model Business {
   payments              Payment[]
   suppliers             Supplier[] // the venue's own suppliers (Venue OS money-out, 13 Dec 2026)
   expenses              Expense[] // money the business spent (Venue OS money-out, 13 Dec 2026)
+  supplierBills         SupplierBill[] // what the business owes its suppliers (Venue OS money-out, step 2)
+  billPayments          BillPayment[]
 
   @@map("businesses")
 }
@@ -3485,6 +3488,7 @@ model Supplier {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   expenses     Expense[]
+  bills        SupplierBill[]
 
   businessId String   @default("shaadi-shopping")
   business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
@@ -3533,4 +3537,65 @@ model Expense {
   @@index([weddingId])
   @@index([supplierId])
   @@map("business_expenses")
+}
+
+// Venue OS money-out, step 2 (13 Dec 2026): what the business OWES its suppliers, and each payment against it. Owned records.
+// paidAmount is kept by the database from the live payments (never typed). A bill is never deleted: it is cancelled with a reason,
+// and only while nothing has been paid on it. A payment is never deleted and its amount never changes: a wrong one is reversed
+// with a reason. The database refuses a payment above what is still owed (migration 20261213200000).
+model SupplierBill {
+  id           String          @id @default(uuid())
+  supplierId   String
+  supplier     Supplier        @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  billNumber   String? // the supplier's own number on the bill
+  billDate     DateTime        @db.Date
+  dueDate      DateTime?       @db.Date
+  amount       Int // rupees: the bill's total, GST included
+  gstAmount    Int? // the GST inside that total, typed by hand from the bill; no credit is worked out
+  category     ExpenseCategory
+  note         String?
+  weddingId    String? // the booking this bill is for; none = a running cost
+  wedding      Wedding?        @relation(fields: [weddingId], references: [id], onDelete: Restrict)
+  paidAmount   Int             @default(0) // kept by the database: the live payments' total
+  createdById  String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  cancelledAt  DateTime?
+  cancelledById String?
+  cancelReason String?
+  payments     BillPayment[]
+
+  businessId String   @default("shaadi-shopping")
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@index([businessId])
+  @@index([businessId, dueDate])
+  @@index([supplierId])
+  @@index([weddingId])
+  @@map("supplier_bills")
+}
+
+model BillPayment {
+  id             String       @id @default(uuid())
+  billId         String
+  bill           SupplierBill @relation(fields: [billId], references: [id], onDelete: Restrict)
+  date           DateTime     @db.Date
+  amount         Int // rupees, more than 0; never changed after it is recorded
+  method         String // CASH / UPI / BANK / CARD / CHEQUE / OTHER
+  reference      String?
+  note           String?
+  createdById    String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  reversedAt     DateTime?
+  reversedById   String?
+  reversalReason String?
+
+  businessId String   @default("shaadi-shopping")
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@index([businessId])
+  @@index([businessId, date])
+  @@index([billId])
+  @@map("bill_payments")
 }
