@@ -58,7 +58,7 @@ const STAFF_MOVES: Record<QuoteStatus, QuoteStatus[]> = {
 
 export function staffMoveProblem(from: QuoteStatus, to: QuoteStatus, note: string | null | undefined): string | null {
   if (!STAFF_MOVES[from].includes(to)) return `A request that is “${QUOTE_STATUS_WORDS[from].toLowerCase()}” cannot become “${QUOTE_STATUS_WORDS[to].toLowerCase()}”`;
-  if ((to === 'QUOTED' || to === 'NOT_AVAILABLE') && !note?.trim()) return to === 'QUOTED' ? 'Write the price and what it includes — the couple reads this' : 'Tell the couple why';
+  if ((to === 'QUOTED' || to === 'NOT_AVAILABLE') && !note?.trim()) return to === 'QUOTED' ? 'Write the price and what it includes — the customer reads this' : 'Tell the customer why';
   if (note && note.trim().length > 500) return 'Keep the note under 500 characters';
   return null;
 }

@@ -44,7 +44,7 @@ export default function ConvertToWeddingDialog({
         notes: notes.trim() || undefined,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create Wedding Workspace');
+      setError(err instanceof Error ? err.message : 'Could not create the event');
       setSubmitting(false);
     }
   };
@@ -56,7 +56,7 @@ export default function ConvertToWeddingDialog({
     >
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
         <div className="px-5 py-4 border-b border-gray-100">
-          <h2 className="font-bold text-gray-900">Create Wedding Workspace</h2>
+          <h2 className="font-bold text-gray-900">Create event</h2>
           <p className="text-xs text-gray-500 mt-0.5">
             Hands this off to Operations. Sales access becomes read-only after this.
           </p>
@@ -64,7 +64,7 @@ export default function ConvertToWeddingDialog({
 
         <form onSubmit={handleSubmit} className="p-5 space-y-3">
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Wedding Date *</label>
+            <label className="block text-xs font-medium text-gray-600 mb-1">Event date *</label>
             <input type="date" required value={weddingDate} onChange={(e) => setWeddingDate(e.target.value)} className={inputClass} />
           </div>
           <div>
@@ -79,7 +79,7 @@ export default function ConvertToWeddingDialog({
             <label className="block text-xs font-medium text-gray-600 mb-1">Notes</label>
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Optional" className={inputClass} />
           </div>
-          <p className="text-xs text-gray-500">The wedding can be created once the confirmation payment is recorded on the agreement.</p>
+          <p className="text-xs text-gray-500">The event can be created once the confirmation payment is recorded on the agreement.</p>
 
           {error && <p className="text-xs text-red-500">{error}</p>}
 

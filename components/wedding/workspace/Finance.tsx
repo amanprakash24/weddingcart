@@ -355,7 +355,7 @@ function InvoiceCard({
             </label>
           )}
           <label className={`grid gap-1 text-xs text-gray-600 ${action.kind === 'credit' ? 'sm:col-span-2' : 'sm:col-span-3'}`}>
-            {action.kind === 'credit' ? 'Why (printed on the credit note the couple sees)' : 'Why is this invoice cancelled?'}
+            {action.kind === 'credit' ? 'Why (printed on the credit note the customer sees)' : 'Why is this invoice cancelled?'}
             <input aria-label={action.kind === 'credit' ? 'Credit note reason' : 'Cancellation reason'} value={action.reason} maxLength={300} onChange={(e) => setAction({ ...action, reason: e.target.value })} className="min-h-10 rounded-lg border border-gray-300 px-2.5 text-sm" />
           </label>
           <div className="flex gap-2 sm:col-span-3">

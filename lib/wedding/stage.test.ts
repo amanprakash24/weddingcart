@@ -150,7 +150,7 @@ describe('computeNextAction — priority order', () => {
   test('on the wedding day "on track" says so', () => {
     const a = computeNextAction(wedding({ primaryDate: plusDays(0), functionDates: [plusDays(0)] }));
     expect(a.kind).toBe('ON_TRACK');
-    expect(a.title).toContain('wedding day');
+    expect(a.title).toContain('event day');
   });
 
   test('6. an open task', () => {
@@ -201,7 +201,7 @@ describe('computeNextAction — priority order', () => {
 
   test('3. a draft invoice must be sent — and beats a missing coordinator', () => {
     const a = computeNextAction(wedding({ invoices: [draftInvoice], coordinatorName: null }));
-    expect(a).toMatchObject({ kind: 'INVOICE_PAYMENT', priority: 3, title: 'Send the invoice to the couple', target: 'money' });
+    expect(a).toMatchObject({ kind: 'INVOICE_PAYMENT', priority: 3, title: 'Send the invoice to the customer', target: 'money' });
   });
 
   test('3. an advance invoice still in draft says "Send advance invoice"', () => {
@@ -211,7 +211,7 @@ describe('computeNextAction — priority order', () => {
 
   test('3. several drafts: never a single loose amount; an advance among them leads', () => {
     const two = computeNextAction(wedding({ invoices: [draftInvoice, draftInvoice] }));
-    expect(two.title).toBe('Send 2 draft invoices to the couple');
+    expect(two.title).toBe('Send 2 draft invoices to the customer');
     const withAdvance = computeNextAction(wedding({ invoices: [draftInvoice, { ...draftInvoice, isAdvance: true }] }));
     expect(withAdvance.title).toBe('Send advance invoice');
     expect(withAdvance.detail).toBe('1 other draft invoice is also waiting.');
@@ -331,7 +331,7 @@ describe('computeNextAction — wedding day, closing, and outcomes', () => {
   const past = { primaryDate: plusDays(-2), functionDates: [plusDays(-2)] };
 
   test('after the last day with nothing else open, the action is to close the wedding', () => {
-    expect(computeNextAction(wedding(past))).toMatchObject({ kind: 'CLOSE_WEDDING', title: 'Mark wedding as completed' });
+    expect(computeNextAction(wedding(past))).toMatchObject({ kind: 'CLOSE_WEDDING', title: 'Mark event as completed' });
   });
 
   test('after the last day, money owed comes before closing (payment is collected after the wedding)', () => {
@@ -364,7 +364,7 @@ describe('checkCompletion', () => {
 
   test('not allowed before the last day, and the reason is only the calendar', () => {
     const c = checkCompletion(wedding({ primaryDate: plusDays(3), functionDates: [plusDays(3)] }));
-    expect(c).toEqual({ allowed: false, reason: 'The wedding has not reached its last day yet.', warnings: [] });
+    expect(c).toEqual({ allowed: false, reason: 'The event has not reached its last day yet.', warnings: [] });
   });
 
   test('allowed on the last day with no warnings when everything is settled', () => {
@@ -405,9 +405,9 @@ describe('invoice states feed the next action (issued invoices are not "unsent")
     expect(computeNextAction(wedding({ invoices: [{ status: 'PAID', outstanding: 0, isAdvance: true }] })).kind).toBe('ON_TRACK');
   });
 
-  test('a balance invoice still in draft is "Send the invoice to the couple"; the paid advance beside it does not hide it', () => {
+  test('a balance invoice still in draft is "Send the invoice to the customer"; the paid advance beside it does not hide it', () => {
     const a = computeNextAction(wedding({ invoices: [{ status: 'PAID', outstanding: 0, isAdvance: true }, { status: 'DRAFT', outstanding: 60_000 }] }));
-    expect(a.title).toBe('Send the invoice to the couple');
+    expect(a.title).toBe('Send the invoice to the customer');
   });
 });
 
