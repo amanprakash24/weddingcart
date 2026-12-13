@@ -44,7 +44,7 @@ function EstimateForm({ sheet, onSaved, onCancel }: { sheet: CostSheetScreen; on
   }
   return (
     <form onSubmit={save} className="space-y-3" noValidate>
-      <p className="text-sm text-[var(--color-text-secondary)]">What you expect this booking to cost, in rupees. Leave a line blank if it does not apply.</p>
+      <p className="text-sm text-[var(--color-text-secondary)]">What you expect this event to cost, in rupees. Leave a line blank if it does not apply.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {sheet.categories.map((c) => (
           <Input
@@ -154,7 +154,7 @@ export default function CostSheet({ weddingId }: { weddingId: string }) {
 
           {nothing ? (
             <p className="rounded-lg bg-[var(--color-bg-surface-muted)] p-3 text-sm text-[var(--color-text-secondary)]">
-              No estimates or costs yet. {s.canEdit ? 'Add what you expect this booking to cost; ' : ''}costs show here when you record an expense or a supplier bill for this booking in{' '}
+              No estimates or costs yet. {s.canEdit ? 'Add what you expect this event to cost; ' : ''}costs show here when you record an expense or a supplier bill for this booking in{' '}
               <Link href="/vendor/payments?tab=spent" className="underline underline-offset-2">
                 Money
               </Link>

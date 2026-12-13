@@ -63,7 +63,7 @@ export function createVenueCostSheetService(deps: VenueCostSheetDeps = defaultDe
       where: { id },
       select: { id: true, status: true, primaryDate: true, sourceBooking: { select: { name: true, quotationId: true } } },
     });
-    if (!w) throw new NotFoundError('Booking', id);
+    if (!w) throw new NotFoundError('Event', id);
     return w;
   }
 
@@ -90,7 +90,7 @@ export function createVenueCostSheetService(deps: VenueCostSheetDeps = defaultDe
         categories: EXPENSE_CATEGORIES.map((c) => ({ category: c, label: EXPENSE_CATEGORY_LABELS[c], estimate: est.get(c) ?? null })),
         costCount: { expenses: expenses.length, bills: bills.length },
         canEdit: mayEdit() && open,
-        editNote: !mayEdit() ? null : open ? null : 'This booking is closed — its estimates stay as they were.',
+        editNote: !mayEdit() ? null : open ? null : 'This event is closed — its estimates stay as they were.',
       };
     },
 
@@ -98,7 +98,7 @@ export function createVenueCostSheetService(deps: VenueCostSheetDeps = defaultDe
     async saveEstimates(weddingId: string, lines: unknown): Promise<{ data: CostSheetScreen } | { errors: Partial<Record<ExpenseCategory, string>> }> {
       const businessId = ownBusinessId();
       const w = await booking(weddingId);
-      if (w.status === 'COMPLETED' || w.status === 'CANCELLED') return { errors: { OTHER: 'This booking is closed — its estimates cannot change.' } };
+      if (w.status === 'COMPLETED' || w.status === 'CANCELLED') return { errors: { OTHER: 'This event is closed — its estimates cannot change.' } };
       const checked = validateEstimates(lines);
       if (!checked.ok) return { errors: checked.errors };
       const by = actor();
