@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   ],
   alternates: { canonical: `${BASE_URL}/blog` },
   openGraph: {
-    title: 'Wedding Blog — Tips, Trends & Real Weddings | ShaadiShopping',
+    title: 'Wedding Blog — Tips, Trends & Real Weddings',
     description:
       'Expert wedding advice, trends, and inspiration for couples planning their dream wedding in India.',
     url: `${BASE_URL}/blog`,
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Wedding Blog — Tips, Trends & Real Weddings | ShaadiShopping',
+    title: 'Wedding Blog — Tips, Trends & Real Weddings',
     description: 'Expert wedding advice, trends, and inspiration for couples planning their dream wedding in India.',
     images: ['/opengraph-image'],
   },

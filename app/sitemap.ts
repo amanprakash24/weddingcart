@@ -56,8 +56,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Patna city landing page (other Bihar cities added via biharCityRoutes above)
     { url: `${BASE_URL}/cities/patna`,            lastModified: STATIC_LAST_MODIFIED, changeFrequency: 'weekly',  priority: 0.95 },
     // Venue landing pages — indexed per robots.ts and each page's own metadata
-    // 14 Dec 2026: the main Patna venues page was missing; the four service pages bring in families who search for the service.
-    { url: `${BASE_URL}/venues/patna`,                    lastModified: new Date('2026-12-14'), changeFrequency: 'weekly',  priority: 0.95 },
+    // 14 Dec 2026: the four service pages bring in families who search for the service. (/venues/patna is a 308 to
+    // /cities/patna/venue, which is listed below, so it is not listed itself.)
     { url: `${BASE_URL}/wedding-planner-patna`,           lastModified: new Date('2026-12-14'), changeFrequency: 'monthly', priority: 0.9 },
     { url: `${BASE_URL}/destination-wedding-bihar`,       lastModified: new Date('2026-12-14'), changeFrequency: 'monthly', priority: 0.85 },
     { url: `${BASE_URL}/venues/patna/lawn-wedding-venues`, lastModified: new Date('2026-12-14'), changeFrequency: 'weekly',  priority: 0.85 },
@@ -66,6 +66,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE_URL}/venues/patna/saguna-mor`,    lastModified: STATIC_LAST_MODIFIED, changeFrequency: 'weekly',  priority: 0.9 },
     { url: `${BASE_URL}/venues/patna/boring-road`,   lastModified: STATIC_LAST_MODIFIED, changeFrequency: 'weekly',  priority: 0.85 },
     { url: `${BASE_URL}/venues/patna/bailey-road`,   lastModified: STATIC_LAST_MODIFIED, changeFrequency: 'weekly',  priority: 0.85 },
+    { url: `${BASE_URL}/venues/patna/rajeev-nagar`,      lastModified: new Date('2026-12-14'), changeFrequency: 'weekly',  priority: 0.9 },
+    { url: `${BASE_URL}/venues/patna/patliputra-colony`, lastModified: new Date('2026-12-14'), changeFrequency: 'weekly',  priority: 0.9 },
     { url: `${BASE_URL}/venues/patna/kankarbagh`,    lastModified: STATIC_LAST_MODIFIED, changeFrequency: 'weekly',  priority: 0.85 },
     // High-value blog posts pinned at top priority
     { url: `${BASE_URL}/blog/court-marriage-registration-patna-bihar`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: 'monthly', priority: 0.92 },
