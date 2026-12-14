@@ -25,11 +25,11 @@ export const FACILITIES = ['Halls', 'Lawns', 'Hotel rooms', 'Wedding-only rooms'
 export const SPACE_KINDS = { HALL: 'Hall', LAWN: 'Lawn', ROOFTOP: 'Rooftop', POOLSIDE: 'Poolside', OPEN_AREA: 'Open area', OTHER: 'Other' } as const;
 export type SpaceKind = keyof typeof SPACE_KINDS;
 
-export const SAME_DAY = { '1': 'One wedding a day', '2': 'Up to 2 weddings on the same day', '3': 'Up to 3 weddings on the same day', '4+': '4 or more weddings on the same day', DEPENDS: 'Depends on the spaces booked' } as const;
+export const SAME_DAY = { '1': 'One event a day', '2': 'Up to 2 events on the same day', '3': 'Up to 3 events on the same day', '4+': '4 or more events on the same day', DEPENDS: 'Depends on the spaces booked' } as const;
 export type SameDay = keyof typeof SAME_DAY;
 export const SHIFTS = { MORNING: 'Morning', EVENING: 'Evening', NIGHT: 'Night', FULL_DAY: 'Full day' } as const;
 
-export const ROOM_AUDIENCE: Record<RoomAudience, string> = { ANYONE: 'Bookable by anyone', WEDDING_GUESTS: 'Wedding guests only', BOTH: 'Anyone, and wedding guests' };
+export const ROOM_AUDIENCE: Record<RoomAudience, string> = { ANYONE: 'Bookable by anyone', WEDDING_GUESTS: 'Event guests only', BOTH: 'Anyone, and event guests' };
 
 export const MAX_SPACES = 10;
 export const MAX_ROOM_TYPES = 10;

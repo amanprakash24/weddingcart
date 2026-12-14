@@ -46,7 +46,7 @@ export default function SendToVenuePanel({ sourceType, sourceId, onSent, readOnl
         setMessage(
           status === 'NOT_ON_VIVAH_OS'
             ? { tone: 'warn', text: `${venueName} is not on Vivah OS yet — nothing was sent. Call them.` }
-            : { tone: 'ok', text: status === 'ADDED_TO_OPEN' ? `Sent — ${venueName} already had this couple, so it was added to that enquiry.` : `Sent to ${venueName}’s Vivah OS. It is in their Enquiries now.` }
+            : { tone: 'ok', text: status === 'ADDED_TO_OPEN' ? `Sent — ${venueName} already had this customer, so it was added to that enquiry.` : `Sent to ${venueName}’s Vivah OS. It is in their Enquiries now.` }
         );
         setVendorId('');
         onSent();
@@ -62,9 +62,9 @@ export default function SendToVenuePanel({ sourceType, sourceId, onSent, readOnl
   return (
     <section className="mt-4 rounded-2xl border border-gray-100 bg-white p-5" aria-label="Send to a venue">
       <h2 className="text-[11px] font-bold uppercase tracking-widest text-gray-400">Send to a venue</h2>
-      <p className="mt-1 text-sm text-gray-600">Puts this couple in a venue’s own Vivah OS Enquiries, marked “Shaadi Shopping” — commission applies when they book.</p>
+      <p className="mt-1 text-sm text-gray-600">Puts this customer in a venue’s own Vivah OS Enquiries, marked “Shaadi Shopping” — commission applies when they book.</p>
       {readOnly ? (
-        <p className="mt-3 text-sm text-gray-500">This enquiry is closed or already a wedding.</p>
+        <p className="mt-3 text-sm text-gray-500">This enquiry is closed or already an event.</p>
       ) : venues === null && !message ? (
         <p className="mt-3 text-sm text-gray-500">Loading venues…</p>
       ) : venues && venues.length === 0 ? (

@@ -33,7 +33,7 @@ export interface GettingStarted {
 const STEPS: { key: StartKey; needs: Permission; title: string; why: string; href: string; done: (f: StartFacts) => boolean }[] = [
   { key: 'PRICE_LIST', needs: 'catalog', title: 'Add what you offer and your prices', why: 'Each item becomes a one-tap line when you make a quotation.', href: '/vendor/offerings', done: (f) => f.offerings > 0 },
   { key: 'UPI', needs: 'settings', title: 'Add your UPI ID', why: 'So your customers can pay you from the link you send them.', href: '/vendor/settings', done: (f) => f.hasUpi },
-  { key: 'ENQUIRY', needs: 'enquiries', title: 'Add your first enquiry', why: 'Someone who called, walked in or messaged you about a wedding.', href: '/vendor/enquiries/new', done: (f) => f.enquiries > 0 },
+  { key: 'ENQUIRY', needs: 'enquiries', title: 'Add your first enquiry', why: 'Someone who called, walked in or messaged you about a wedding, birthday or any other event.', href: '/vendor/enquiries/new', done: (f) => f.enquiries > 0 },
   { key: 'QUOTATION', needs: 'quotations', title: 'Send your first quotation', why: 'Open an enquiry, make the quotation and send the link — they accept it on their phone.', href: '/vendor/enquiries', done: (f) => f.quotationsSent > 0 },
 ];
 

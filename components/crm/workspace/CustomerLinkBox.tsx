@@ -25,7 +25,7 @@ export default function CustomerLinkBox({ quotation, customerName, eventDate, on
   const call = async (method: 'POST' | 'DELETE') => {
     if (busy) return;
     if (method === 'POST' && quotation.hasCustomerLink && !window.confirm('Create a new link? The link you shared earlier will stop working.')) return;
-    if (method === 'DELETE' && !window.confirm('Turn off the link? The couple will no longer be able to open it.')) return;
+    if (method === 'DELETE' && !window.confirm('Turn off the link? The customer will no longer be able to open it.')) return;
     setBusy(true);
     setError(null);
     setCopied(null);
@@ -60,9 +60,9 @@ export default function CustomerLinkBox({ quotation, customerName, eventDate, on
         <b className="font-bold text-gray-900">Proposal link</b>
         <span className="text-xs text-gray-500">
           {quotation.customerViewedAt
-            ? `Opened by the couple on ${formatQuoteDate(quotation.customerViewedAt)}`
+            ? `Opened by the customer on ${formatQuoteDate(quotation.customerViewedAt)}`
             : quotation.linkOnEarlierVersion
-              ? 'The couple’s link (made for an earlier version) now shows this one'
+              ? 'The customer’s link (made for an earlier version) now shows this one'
               : quotation.hasCustomerLink
                 ? 'Link active · not opened yet'
                 : 'No link yet'}

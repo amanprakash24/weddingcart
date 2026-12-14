@@ -21,7 +21,7 @@ export default function TimelineMilestones({
 }) {
   return (
     <div className="bg-white rounded-2xl border border-gray-100 p-5">
-      <h2 className="text-sm font-semibold text-gray-900 mb-3">Wedding Timeline</h2>
+      <h2 className="text-sm font-semibold text-gray-900 mb-3">Event Timeline</h2>
       {milestones.length === 0 ? (
         <p className="text-sm text-gray-400">No milestones yet.</p>
       ) : (

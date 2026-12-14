@@ -72,7 +72,7 @@ dbDescribe('a couple who came through Shaadi Shopping (D4, real database)', () =
   test('venue A adds Shaadi Shopping’s couple → linked, told “through Shaadi Shopping”, and Shaadi Shopping is told on its record', async () => {
     const e = await add(0, `+91 ${COUPLE}`);
     expect(e.viaShaadiShopping).toBe(true);
-    expect(e.history.map((h) => h.summary)).toContain('This couple came to you through Shaadi Shopping — commission applies to this booking');
+    expect(e.history.map((h) => h.summary)).toContain('This customer came to you through Shaadi Shopping — commission applies to this booking');
     const stored = await runAsSystem('test check', () => app.prisma.consultation.findUniqueOrThrow({ where: { id: e.id }, select: { platformMatch: true, businessId: true } }));
     expect(stored).toEqual({ platformMatch: `CONSULTATION:${platformConsultationId}`, businessId: scopes[0].businessId });
     const note = await app.prisma.activityLog.findFirst({ where: { consultationId: platformConsultationId, summary: { contains: 'added this couple to its own Vivah OS enquiries' } } });

@@ -104,7 +104,7 @@ export default function YourWork() {
                     ) : (
                       <span className="font-semibold">{t.enquiry.name}</span>
                     )}
-                    {t.enquiry.weddingDate && /^\d{4}-\d{2}-\d{2}$/.test(t.enquiry.weddingDate) ? ` · wedding ${weddingDateWords(t.enquiry.weddingDate)}` : ''}
+                    {t.enquiry.weddingDate && /^\d{4}-\d{2}-\d{2}$/.test(t.enquiry.weddingDate) ? ` · event ${weddingDateWords(t.enquiry.weddingDate)}` : ''}
                   </p>
                 )}
                 {t.wedding && (

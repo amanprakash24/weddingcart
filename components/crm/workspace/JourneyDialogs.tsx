@@ -154,11 +154,11 @@ export function BookingDialog({ defaults, onSave, onClose }: { defaults: Booking
 export function ConfirmBookingDialog({ confirmationAmount, onSave, onClose }: { confirmationAmount: number; onSave: () => Promise<string | null>; onClose: () => void }) {
   const { saving, error, submit } = useSubmit(onSave);
   const lines = [
-    'Sets up the wedding workspace for this couple',
+    'Sets up the event for this customer',
     confirmationAmount > 0 ? `Needs the ₹${confirmationAmount.toLocaleString('en-IN')} confirmation payment to be received (checked by the system)` : null,
-    'Moves the booking invoice, with its payments, onto the wedding',
+    'Moves the booking invoice, with its payments, onto the event',
     'Creates a confirmation task for each vendor assigned in the quote',
-    'Makes this lead read-only — the wedding takes over',
+    'Makes this lead read-only — the event takes over',
   ].filter((l): l is string => Boolean(l));
   return (
     <Modal title="Confirm this booking?" onClose={onClose}>

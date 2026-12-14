@@ -8,6 +8,7 @@ import { ownVendorProblem, QUOTE_STATUS_WORDS, type OwnVendorInput } from '@/lib
 import { serviceStatus, whatsappTo } from '@/lib/customer/myWedding';
 import { functionDisplayName } from '@/lib/wedding/coupleFunctions';
 import { SS_PLANNING } from '@/lib/planning/ssPlanning';
+import { eventWords } from '@/lib/customer/eventWords';
 
 // My Wedding → Vendors (22 Nov 2026): booked through the planner, the couple's own outside vendors (clearly not partners), finding
 // vendors listed on Shaadi Shopping with "Ask for a quote", and what happened to each request.
@@ -38,7 +39,7 @@ export default function CoupleVendors({ event }: { event: ClientPortalEvent }) {
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   const fnPicker = (selected: string[], onChange: (next: string[]) => void) => (
     <fieldset className="grid gap-1">
-      <legend className="text-sm text-[var(--color-text-secondary)]">For which functions? <span className="text-xs text-[var(--color-text-muted)]">(none = the whole wedding)</span></legend>
+      <legend className="text-sm text-[var(--color-text-secondary)]">For which functions? <span className="text-xs text-[var(--color-text-muted)]">(none = the whole {eventWords(event.eventType).noun})</span></legend>
       <div className="flex flex-wrap gap-1.5">
         {event.functions.map((f) => (
           <label key={f.id} className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-sm font-semibold ${selected.includes(f.id) ? 'border-[var(--primary)] bg-[var(--color-primary-subtle-bg)] text-[var(--color-primary-text)]' : 'border-[var(--color-border-default)] bg-white text-[var(--color-text-secondary)]'}`}>
@@ -122,7 +123,7 @@ export default function CoupleVendors({ event }: { event: ClientPortalEvent }) {
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--color-primary-border,#DDD6FE)] bg-[var(--color-primary-subtle-bg)] px-3.5 py-3">
           <div className="min-w-0">
             <p className="font-semibold">Shaadi Shopping <span className="font-normal text-[var(--color-text-muted)]">· Wedding planning &amp; coordination</span></p>
-            <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">{event.functions.length ? `All functions: ${event.functions.map(fnLabel).join(', ')}` : 'Your whole wedding'}</p>
+            <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">{event.functions.length ? `All functions: ${event.functions.map(fnLabel).join(', ')}` : `Your whole ${eventWords(event.eventType).noun}`}</p>
           </div>
           <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-[var(--color-primary-text)]">Your planner · {SS_PLANNING.included}</span>
         </div>
@@ -244,7 +245,7 @@ export default function CoupleVendors({ event }: { event: ClientPortalEvent }) {
                       ) : event.canAskForQuotes ? (
                         <button type="button" onClick={() => setAsking({ vendor: l, note: '', fns: [] })} className="min-h-11 rounded-xl bg-[var(--primary)] px-3 text-sm font-bold text-white">Ask for a quote</button>
                       ) : (
-                        <a href={whatsappTo('+917646028228', `Hi, we are planning our wedding ${event.weddingNumber} and would like a quote from ${l.name} (${l.category.name}).`)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-xl bg-[#DCF3E5] px-3 text-sm font-bold text-[#14532D]">Ask Shaadi Shopping</a>
+                        <a href={whatsappTo('+917646028228', `Hi, we are planning our ${eventWords(event.eventType).noun} ${event.weddingNumber} and would like a quote from ${l.name} (${l.category.name}).`)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-xl bg-[#DCF3E5] px-3 text-sm font-bold text-[#14532D]">Ask Shaadi Shopping</a>
                       )}
                     </div>
                     {asking?.vendor.id === l.id && (

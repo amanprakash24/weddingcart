@@ -4,7 +4,7 @@ import { whatsappUrl } from '@/lib/crm/journeyMessage';
 import { BUDGET_LABELS } from '@/lib/planPreview';
 import type { LeadWorkspace } from './types';
 
-// Client and wedding facts in one card (it replaces the separate Customer and Wedding Details cards).
+// Client and event facts in one card (it replaces the separate Customer and Wedding Details cards).
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="grid grid-cols-[104px_1fr] gap-3 py-1.5 text-sm">
@@ -19,15 +19,15 @@ export default function ClientCard({ customer, details, sourceType }: { customer
   const chat = whatsappUrl(customer.phone, '');
   const money = (n: number | null) => (n != null ? `₹${n.toLocaleString('en-IN')}` : null);
   return (
-    <section className="rounded-2xl border border-gray-100 bg-white p-5" aria-label="Client and wedding">
-      <h2 className="mb-2 font-sans text-[11px] font-bold uppercase tracking-widest text-gray-400">Client &amp; wedding</h2>
+    <section className="rounded-2xl border border-gray-100 bg-white p-5" aria-label="Client and event">
+      <h2 className="mb-2 font-sans text-[11px] font-bold uppercase tracking-widest text-gray-400">Client &amp; event</h2>
       <dl className="m-0">
         <Row label="Customer">{customer.name ?? '—'}</Row>
         <Row label="Phone">{customer.phone}</Row>
         {customer.email && <Row label="Email">{customer.email}</Row>}
         <Row label="Came from">{SOURCE_LABELS[sourceType]}</Row>
         <Row label="City">{customer.city ?? '—'}</Row>
-        <Row label="Wedding date">{details.date ?? '—'}</Row>
+        <Row label="Event date">{details.date ?? '—'}</Row>
         {details.type && <Row label="Type">{details.type}</Row>}
         <Row label="Guests">{details.guestCount != null ? details.guestCount : '—'}</Row>
         {details.venueType && <Row label="Venue type">{details.venueType}</Row>}

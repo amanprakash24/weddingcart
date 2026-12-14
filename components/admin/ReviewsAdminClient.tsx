@@ -17,7 +17,7 @@ const TABS: { id: Status; label: string }[] = [
   { id: 'PUBLISHED', label: 'Published' },
   { id: 'HIDDEN', label: 'Hidden' },
 ];
-const shareText = `Thank you for planning your wedding with Shaadi Shopping! We would love to hear how it went — it takes a minute: ${REVIEW_PAGE_URL}`;
+const shareText = `Thank you for planning your event with Shaadi Shopping! We would love to hear how it went — it takes a minute: ${REVIEW_PAGE_URL}`;
 
 export default function ReviewsAdminClient() {
   const [tab, setTab] = useState<Status>('PENDING');

@@ -88,11 +88,11 @@ export default function ConfirmationsBox({ quotation, readOnly, onChanged }: { q
           </button>
         )}
       </div>
-      {list.length === 0 && !picking && <p className="text-xs text-gray-600">The couple can confirm some services now and the rest later. Each confirmation gets its own 25% to confirm it and its own invoices.</p>}
+      {list.length === 0 && !picking && <p className="text-xs text-gray-600">The customer can confirm some services now and the rest later. Each confirmation gets its own 25% to confirm it and its own invoices.</p>}
 
       {picking && (
         <form onSubmit={(e) => { e.preventDefault(); void run(() => send(`/api/quotations/${quotation.id}/confirmations`, picking), () => setPicking(null)); }} className="grid gap-2 rounded-lg bg-gray-50 p-2">
-          <p className="text-xs text-gray-700">Tick the services the couple confirmed. Their price, share of the discount and GST are taken from this quotation and frozen.</p>
+          <p className="text-xs text-gray-700">Tick the services the customer confirmed. Their price, share of the discount and GST are taken from this quotation and frozen.</p>
           <ul className="grid gap-1">
             {open.map((i) => (
               <li key={i.id}>
@@ -105,7 +105,7 @@ export default function ConfirmationsBox({ quotation, readOnly, onChanged }: { q
             ))}
           </ul>
           <label className="grid gap-1 text-xs text-gray-600 sm:max-w-xs">How did they confirm?
-            <select aria-label="How the couple confirmed" value={picking.channel} onChange={(e) => setPicking({ ...picking, channel: e.target.value })} className={field}>
+            <select aria-label="How the customer confirmed" value={picking.channel} onChange={(e) => setPicking({ ...picking, channel: e.target.value })} className={field}>
               {CHANNELS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
           </label>

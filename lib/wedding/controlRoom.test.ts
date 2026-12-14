@@ -98,10 +98,10 @@ describe('stage and journey (from the merged stage engine)', () => {
 
   test('postponed and cancelled show a banner, and no step is "current"', () => {
     const p = buildControlRoom(ws({ wedding: { ...ws().wedding, status: 'POSTPONED' } }), NOW);
-    expect(p.banner).toBe('This wedding is postponed.');
+    expect(p.banner).toBe('This event is postponed.');
     expect(p.journey.some((j) => j.state === 'current')).toBe(false);
     expect(p.canResume).toBe(true);
-    expect(buildControlRoom(ws({ wedding: { ...ws().wedding, status: 'CANCELLED' } }), NOW).banner).toBe('This wedding was cancelled.');
+    expect(buildControlRoom(ws({ wedding: { ...ws().wedding, status: 'CANCELLED' } }), NOW).banner).toBe('This event was cancelled.');
   });
 
   test('postpone/cancel only before the wedding day; completing only once the last day has come', () => {
@@ -147,7 +147,7 @@ describe('next action reuses the merged engine — and the locked money wording'
     const over = ws({ wedding: { ...ws().wedding, primaryDate: day(-2) }, events: [fn('e1', 'WEDDING', null, day(-2))] });
     expect(buildControlRoom(over, NOW).next.kind).toBe('INVOICE_PAYMENT');
     over.finance.invoices = [invoice({ id: 'a', kind: 'ADVANCE', status: 'PAID', total: 50000, amountPaid: 50000 })];
-    expect(buildControlRoom(over, NOW).next.title).toBe('Mark wedding as completed');
+    expect(buildControlRoom(over, NOW).next.title).toBe('Mark event as completed');
   });
 
   test('an ordinary open task is the next step, not an "issue" — and never repeats an overdue task already listed', () => {
@@ -358,5 +358,20 @@ describe('vendor follow-up tasks are shown as vendors, not as tasks', () => {
     const view = buildControlRoom(w, NOW);
     expect(view.vendors[0]).toMatchObject({ state: 'pending', vendorBookingId: 'vb1', weddingEventId: 'e1' });
     expect(view.next.target).toBe('plan');
+  });
+});
+
+describe('the event kind (13 Dec 2026)', () => {
+  test('the page says what kind of event it is', () => {
+    expect(buildControlRoom(ws(), NOW).eventLabel).toBe('Wedding');
+    expect(buildControlRoom(ws({ wedding: { ...ws().wedding, weddingType: 'birthday' } }), NOW).eventLabel).toBe('Birthday');
+    expect(buildControlRoom(ws({ wedding: { ...ws().wedding, weddingType: null } }), NOW).eventLabel).toBe('Wedding');
+  });
+});
+
+describe('"Event day" on the event page (13 Dec 2026)', () => {
+  test('the journey step is "Event day" for a birthday, "Wedding day" for a wedding', () => {
+    expect(buildJourney('PLANNING', 'birthday').find((j) => j.key === 'WEDDING_DAY')?.label).toBe('Event day');
+    expect(buildJourney('PLANNING', 'wedding').find((j) => j.key === 'WEDDING_DAY')?.label).toBe('Wedding day');
   });
 });

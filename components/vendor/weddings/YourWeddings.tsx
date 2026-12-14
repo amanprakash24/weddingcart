@@ -35,7 +35,7 @@ export default function YourWeddings() {
         if (!live) return;
         if (body.success) setItems(body.data);
         else if (status === 403 || status === 404) setHidden(true); // not this person's work, or not a business of its own
-        else setError(body.error ?? 'Your weddings could not be loaded. Please try again.');
+        else setError(body.error ?? 'Your events could not be loaded. Please try again.');
       })
       .catch(() => live && setError('Could not connect — please check your connection.'));
     return () => {
@@ -46,9 +46,9 @@ export default function YourWeddings() {
   if (hidden) return null;
 
   return (
-    <section aria-label="Your weddings" className="space-y-3">
+    <section aria-label="Your events" className="space-y-3">
       <div>
-        <h1 className="font-playfair text-2xl font-bold text-[var(--color-text-primary)]">Your Weddings</h1>
+        <h1 className="font-playfair text-2xl font-bold text-[var(--color-text-primary)]">Your Events</h1>
         <p className="text-sm text-[var(--color-text-muted)]">Your own confirmed bookings — only your business can see these.</p>
       </div>
 
@@ -56,9 +56,9 @@ export default function YourWeddings() {
       {!items && !error && <CardSkeleton lines={2} />}
       {items && items.length === 0 && (
         <Card>
-          <p className="text-sm font-semibold text-[var(--color-text-primary)]">No weddings yet</p>
+          <p className="text-sm font-semibold text-[var(--color-text-primary)]">No events yet</p>
           <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-            A wedding appears here when a booking is confirmed: send a quotation from{' '}
+            A wedding, engagement, birthday or any other event appears here when its booking is confirmed: send a quotation from{' '}
             <Link href="/vendor/enquiries" className="underline underline-offset-2">Enquiries</Link>, and record the payment that confirms it.
           </p>
         </Card>
@@ -75,7 +75,7 @@ export default function YourWeddings() {
                     <span className="shrink-0 text-xs text-[var(--color-text-muted)]">{w.number}</span>
                   </div>
                   <p className="text-sm text-[var(--color-text-secondary)]">
-                    {[weddingDateWords(w.date), w.guestCount ? `${w.guestCount.toLocaleString('en-IN')} guests` : null, w.functions.join(', ')].filter(Boolean).join(' · ')}
+                    {[w.eventLabel, weddingDateWords(w.date), w.guestCount ? `${w.guestCount.toLocaleString('en-IN')} guests` : null, w.functions.filter((f) => f !== w.eventLabel).join(', ')].filter(Boolean).join(' · ')}
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusPill status={TONE[w.stage]}>{w.stageLabel}</StatusPill>

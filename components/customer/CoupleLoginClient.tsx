@@ -16,7 +16,7 @@ import { shaadiWhatsAppLink } from '@/lib/shaadiContact';
 // Shopping (services/coupleLogin.service.ts). One step, no message is sent. Every kind of "no" gets the same sentence, so the page
 // never says which numbers have a login.
 const POINTS = ['Every function, date and venue', 'Guests and their RSVPs', 'What you have paid and what is due', 'Quotations, invoices and your vendors'];
-const HELP = shaadiWhatsAppLink('Hi, I need my My Wedding sign-in code.');
+const HELP = shaadiWhatsAppLink('Hi, I need my My Event sign-in code.');
 const spaced = (phone: string) => (phone.length > 5 ? `${phone.slice(0, 5)} ${phone.slice(5)}` : phone);
 const EMPTY = ['', '', '', '', '', ''];
 
@@ -104,14 +104,14 @@ export default function CoupleLoginClient({ redirectPath = '/my-wedding' }: { re
           <div className="hidden lg:block"><VivahOsLogo size={64} tone="light" product="CLIENT" /></div>
           <div className="mt-8 lg:mt-0">
             <p className="text-[11px] font-semibold tracking-[0.18em] text-[#C4B5FD]">MY WEDDING</p>
-            <h2 className="mt-2 text-[2rem] font-semibold leading-[1.1] lg:text-[3rem]">Your wedding,<br />all in one place.</h2>
+            <h2 className="mt-2 text-[2rem] font-semibold leading-[1.1] lg:text-[3rem]">Your event,<br />all in one place.</h2>
             <ul className="mt-6 hidden space-y-3 text-[15px] text-white/85 lg:block">
               {POINTS.map((p) => (
                 <li key={p} className="flex items-center gap-3"><span className="h-2 w-2 rounded-full bg-[#C4B5FD]" aria-hidden />{p}</li>
               ))}
             </ul>
           </div>
-          <p className="hidden text-[13px] text-white/70 lg:block">One wedding, one Wedding ID.</p>
+          <p className="hidden text-[13px] text-white/70 lg:block">One event, one ID.</p>
         </div>
       </div>
 
@@ -122,11 +122,11 @@ export default function CoupleLoginClient({ redirectPath = '/my-wedding' }: { re
             <CoupleResetCode initialPhone={phone} redirectPath={redirectPath} helpLink={HELP} onBack={() => { setResetting(false); setDigits(EMPTY); setError(''); }} />
           ) : notCouple ? (
             <div className="flex flex-col gap-4">
-              <h1 className="font-cormorant text-[2.1rem] font-semibold leading-[1.1] lg:text-[2.75rem]">No wedding on this number</h1>
+              <h1 className="font-cormorant text-[2.1rem] font-semibold leading-[1.1] lg:text-[2.75rem]">No event on this number</h1>
               <p className="text-[15px] leading-relaxed text-[var(--color-text-muted)]">
                 {notCouple === 'vendor'
                   ? <>+91 {spaced(phone)} is set up for a business (Venue OS or Vendor OS), not for a wedding. If you meant to open your business, open it here.</>
-                  : <>+91 {spaced(phone)} is not set up for My Wedding.</>}{' '}
+                  : <>+91 {spaced(phone)} is not set up for My Event.</>}{' '}
                 If you are getting married, message us and we will link your wedding.
               </p>
               {notCouple === 'vendor' && (
@@ -140,7 +140,7 @@ export default function CoupleLoginClient({ redirectPath = '/my-wedding' }: { re
           ) : (
             <>
               <div>
-                <h1 className="font-cormorant text-[2rem] font-semibold leading-[1.1] lg:text-[2.75rem]">Sign in to your wedding</h1>
+                <h1 className="font-cormorant text-[2rem] font-semibold leading-[1.1] lg:text-[2.75rem]">Sign in to your event</h1>
                 <p className="mt-2 text-[15px] leading-relaxed text-[var(--color-text-muted)]">Use your mobile number and the 6-digit login code your venue or Shaadi Shopping gave you.</p>
               </div>
 
@@ -189,13 +189,13 @@ export default function CoupleLoginClient({ redirectPath = '/my-wedding' }: { re
 
                 {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
                 <button type="submit" disabled={loading || phone.length !== 10 || code.length !== 6} className="mt-1 h-[54px] rounded-[14px] bg-[var(--primary)] text-base font-semibold text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-55">
-                  {loading ? 'Opening…' : 'Open my wedding'}
+                  {loading ? 'Opening…' : 'Open my event'}
                 </button>
               </form>
 
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/70 bg-[var(--color-primary-subtle-bg)] px-5 py-4">
                 <div>
-                  <p className="text-sm font-semibold">No code, or wedding not showing?</p>
+                  <p className="text-sm font-semibold">No code, or event not showing?</p>
                   <p className="text-[13px] text-[var(--color-text-muted)]">Ask your venue, or message us.</p>
                 </div>
                 <a href={HELP} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-[var(--color-primary-text)] hover:bg-white/70">
@@ -205,7 +205,7 @@ export default function CoupleLoginClient({ redirectPath = '/my-wedding' }: { re
 
               <div className="flex items-start gap-3 rounded-2xl border border-[var(--color-border-default)] p-4">
                 <ShieldCheck className="mt-px h-5 w-5 shrink-0 text-[var(--color-primary-text)]" aria-hidden />
-                <p className="text-[13px] leading-relaxed text-[var(--color-text-secondary)]">Keep your code to yourself. After you sign in, you can choose your own code in My Wedding.</p>
+                <p className="text-[13px] leading-relaxed text-[var(--color-text-secondary)]">Keep your code to yourself. After you sign in, you can choose your own code in My Event.</p>
               </div>
 
               <p className="text-[13px] text-[var(--color-text-muted)]">Run a venue or vendor business? <Link href="/vendor/login" className="inline-flex min-h-11 items-center font-semibold text-[var(--color-primary-text)] underline-offset-2 hover:underline">Vendor sign in</Link></p>

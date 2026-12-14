@@ -78,7 +78,7 @@ function rupees(raw: unknown): number | null {
 }
 
 // Returns the clean enquiry, or one error per field — so the phone form can show each message under its own box. The same rules
-// for the venue's team ("+ New Enquiry") and for the couple on the venue's enquiry page.
+// for the venue's team ("+ New Enquiry") and for the customer on the venue's enquiry page.
 export function validateNewEnquiry(input: Record<string, unknown>, today: string): { ok: true; value: NewEnquiry } | { ok: false; errors: Record<string, string> } {
   const errors: Record<string, string> = {};
   const name = typeof input.name === 'string' ? input.name.trim().replace(/\s+/g, ' ') : '';
@@ -179,7 +179,7 @@ export interface FollowUp {
 }
 
 export type NextAction =
-  | { kind: 'PAYMENT_TO_CHECK'; label: string } // the couple said "I have paid" on their link — look in the bank, then say so
+  | { kind: 'PAYMENT_TO_CHECK'; label: string } // the customer said "I have paid" on their link — look in the bank, then say so
   | { kind: 'HOLD_ENDING'; label: string } // a hall held for them ends within a day — call them before it frees itself
   | { kind: 'CALL'; label: string } // nobody has spoken to them yet
   | { kind: 'FOLLOW_UP_OVERDUE'; label: string; followUpId: string }
@@ -188,10 +188,10 @@ export type NextAction =
   | { kind: 'SCHEDULE'; label: string } // spoken to, nothing planned
   // The venue's own quotation for this enquiry (lib/venue/quotation.ts):
   | { kind: 'BOOKED'; label: string } // the amount to confirm was received — the booking is confirmed
-  | { kind: 'QUOTE_ACCEPTED'; label: string } // the couple said yes; the amount to confirm is still to come
-  | { kind: 'QUOTE_CHANGES'; label: string } // the couple asked for changes
+  | { kind: 'QUOTE_ACCEPTED'; label: string } // the customer said yes; the amount to confirm is still to come
+  | { kind: 'QUOTE_CHANGES'; label: string } // the customer asked for changes
   | { kind: 'QUOTE_DRAFT'; label: string } // written, not sent
-  | { kind: 'QUOTE_WAITING'; label: string } // sent, the couple has not answered
+  | { kind: 'QUOTE_WAITING'; label: string } // sent, the customer has not answered
   | { kind: 'CLOSED'; label: string };
 
 const istDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
@@ -199,8 +199,8 @@ const dayWords = (iso: string) => new Intl.DateTimeFormat('en-IN', { day: 'numer
 const firstName = (name: string) => name.split(' ')[0];
 
 // One primary action per enquiry (audit brief §13): the earliest open follow-up decides; with none, call them if nobody has yet,
-// otherwise plan the next step. A quotation changes it: the couple's answer (yes / changes) comes before everything; a draft waits
-// to be sent and a sent one waits for the couple — but a follow-up that is due is still shown first.
+// otherwise plan the next step. A quotation changes it: the customer's answer (yes / changes) comes before everything; a draft waits
+// to be sent and a sent one waits for the customer — but a follow-up that is due is still shown first.
 // holdEnds: the hold on one of their halls that ends soonest, when it ends within a day (lib/venue/slots.ts) — they are called first.
 export function nextAction(e: { name: string; contacted: boolean; closed: boolean; followUps: FollowUp[]; quote?: QuoteStage | null; booked?: boolean; paymentToCheck?: boolean; holdEnds?: { at: string; hall: string } | null }, now: Date = new Date()): NextAction {
   const who = firstName(e.name);
@@ -228,7 +228,7 @@ export function nextAction(e: { name: string; contacted: boolean; closed: boolea
   return { kind: 'SCHEDULE', label: `Plan the next step with ${who}` };
 }
 
-// "Today's Work" order: the couple's answer first, then what is late, then today, then the rest.
+// "Today's Work" order: the customer's answer first, then what is late, then today, then the rest.
 export const ACTION_ORDER: NextAction['kind'][] = ['PAYMENT_TO_CHECK', 'QUOTE_ACCEPTED', 'HOLD_ENDING', 'QUOTE_CHANGES', 'FOLLOW_UP_OVERDUE', 'CALL', 'FOLLOW_UP_TODAY', 'QUOTE_DRAFT', 'SCHEDULE', 'QUOTE_WAITING', 'FOLLOW_UP_LATER', 'BOOKED', 'CLOSED'];
 
 // Opens a chat with the venue's OWN customer, from the venue's own tool. (Public marketplace pages are different: there every

@@ -25,8 +25,8 @@ function happened(e: CodeHistoryEntry): string {
   switch (e.kind) {
     case 'GIVEN': return `First code given by ${e.by}`;
     case 'REPLACED': return `New code given by ${e.by}`;
-    case 'RESET_ON_WHATSAPP': return 'The couple chose a new code with “Forgot your code?”';
-    case 'CHANGED_BY_THEMSELVES': return 'The couple chose their own code';
+    case 'RESET_ON_WHATSAPP': return 'The customer chose a new code with “Forgot your code?”';
+    case 'CHANGED_BY_THEMSELVES': return 'The customer chose their own code';
   }
 }
 
@@ -97,12 +97,12 @@ export default function CoupleSignInSearch() {
 
   const first = result?.found ? result.name?.trim().split(' ')[0] : undefined;
   const message = (m: string, code: string) =>
-    `Namaste${first ? ` ${first} ji` : ''}! Here is your new My Wedding (Vivah OS) login code.\n\nOpen ${window.location.origin}/customer/login\nMobile: ${spaced(m)}\nLogin code: ${code}\n\nAfter signing in, please choose your own code. Next time you can also use "Forgot your code?" on the sign-in page.`;
+    `Namaste${first ? ` ${first} ji` : ''}! Here is your new Vivah OS login code.\n\nOpen ${window.location.origin}/customer/login\nMobile: ${spaced(m)}\nLogin code: ${code}\n\nAfter signing in, please choose your own code. Next time you can also use "Forgot your code?" on the sign-in page.`;
 
   return (
     <div className="max-w-2xl space-y-4">
       <form onSubmit={find} className={`${card} space-y-3`}>
-        <label htmlFor="couple-search" className="block text-xs font-semibold text-gray-600">Couple&apos;s mobile number</label>
+        <label htmlFor="couple-search" className="block text-xs font-semibold text-gray-600">Customer&apos;s mobile number</label>
         <div className="flex flex-wrap gap-2">
           <input
             id="couple-search"
@@ -118,7 +118,7 @@ export default function CoupleSignInSearch() {
             <Search className="h-4 w-4" aria-hidden /> {busy && !result ? 'Finding…' : 'Find'}
           </button>
         </div>
-        <p className="text-xs text-gray-500">Couples can reset their own code on WhatsApp with &quot;Forgot your code?&quot; on the sign-in page. Use this when that did not work.</p>
+        <p className="text-xs text-gray-500">Customers can reset their own code on WhatsApp with &quot;Forgot your code?&quot; on the sign-in page. Use this when that did not work.</p>
       </form>
 
       {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
@@ -126,7 +126,7 @@ export default function CoupleSignInSearch() {
       {result && !result.found && (
         <div className={card}>
           <p className="text-sm font-semibold text-gray-900">No couple sign-in has +91 {spaced(result.mobile)}.</p>
-          <p className="mt-1 text-sm text-gray-600">Their wedding may have a different number, or My Wedding was never given to them. Open the wedding and use its &quot;My Wedding sign-in&quot; card.</p>
+          <p className="mt-1 text-sm text-gray-600">Their event may have a different number, or its sign-in was never given to them. Open the event and use its sign-in card.</p>
         </div>
       )}
 
@@ -140,7 +140,7 @@ export default function CoupleSignInSearch() {
           </div>
 
           <div>
-            <p className="mb-1.5 text-xs font-semibold text-gray-600">Weddings this sign-in opens</p>
+            <p className="mb-1.5 text-xs font-semibold text-gray-600">Events this sign-in opens</p>
             {result.weddings.length === 0 ? (
               <p className="text-sm text-gray-600">None yet.</p>
             ) : (
@@ -190,7 +190,7 @@ export default function CoupleSignInSearch() {
           ) : confirming ? (
             <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
               <p className="text-sm text-gray-800">
-                <strong>Is this the right couple?</strong> {result.hasCode ? 'Their current code stops working, and they are signed out everywhere.' : 'This gives them their first login code.'}
+                <strong>Is this the right customer?</strong> {result.hasCode ? 'Their current code stops working, and they are signed out everywhere.' : 'This gives them their first login code.'}
               </p>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={giveNewCode} disabled={busy} className={dark}>{busy ? 'Making…' : 'Yes, give a new code'}</button>
