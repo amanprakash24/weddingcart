@@ -20,7 +20,7 @@ dbDescribe('Couple vendors and quote requests (real database)', () => {
   let vendorA = '';
   let vendorB = '';
   let draftVendor = '';
-  let originalStatus: { id: string; status: 'DRAFT' | 'PENDING_VERIFICATION' | 'PUBLISHED' }[] = [];
+  let originalStatus: { id: string; status: 'DRAFT' | 'PENDING_VERIFICATION' | 'PUBLISHED' | 'ARCHIVED' }[] = [];
 
   const errorOf = async (p: Promise<unknown>) => (await p.then(() => null, (e: Error) => e)) as Error | null;
   const vendorBookings = () => app.prisma.vendorBooking.count({ where: { weddingId } });

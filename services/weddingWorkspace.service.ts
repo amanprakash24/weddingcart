@@ -134,6 +134,9 @@ export interface WeddingWorkspaceFinance {
       reference: string | null;
       recordedByName: string | null;
       receiptId: string | null;
+      reversalReason: string | null; // 7 Dec 2026: set on a payment recorded by mistake and reversed (status REVERSED)
+      reversedAt: Date | null;
+      reversedByName: string | null;
     }[];
     paymentLinks: {
       id: string;
@@ -190,7 +193,7 @@ export interface WeddingWorkspace {
   finance: WeddingWorkspaceFinance;
   guests: {
     id: string; name: string; phone: string | null; email: string | null; category: string | null;
-    accompanyingGuests: number; rsvpStatus: string; rsvpToken: string;
+    accompanyingGuests: number; childrenCount: number; rsvpStatus: string; rsvpToken: string; invitedAt?: Date | string | null;
     notes: string | null; side: string | null; familyGroup: string | null; relation: string | null; isVip: boolean; pairedGuestId: string | null;
     functionResponses: { status: string; weddingEvent: { id: string; type: string; label: string | null } }[];
   }[];
@@ -554,7 +557,7 @@ export const weddingWorkspaceService = {
       .filter((vb) => vb.status !== 'CANCELLED' && vb.status !== 'DECLINED')
       .reduce((sum, vb) => sum + vb.agreedPrice, 0);
 
-    const payerNames = await resolveUserNames(invoices.flatMap((inv) => inv.payments.map((p) => p.recordedById)));
+    const payerNames = await resolveUserNames(invoices.flatMap((inv) => inv.payments.flatMap((p) => [p.recordedById, p.reversedById])));
     const financeInvoices = invoices.map((inv) => {
       const amountPaid = inv.payments
         .filter((p) => p.status === 'SUCCESS')
@@ -598,6 +601,9 @@ export const weddingWorkspaceService = {
           reference: p.reference,
           recordedByName: p.recordedById ? (payerNames.get(p.recordedById) ?? null) : null,
           receiptId: p.receiptId,
+          reversalReason: p.reversalReason,
+          reversedAt: p.reversedAt,
+          reversedByName: p.reversedById ? (payerNames.get(p.reversedById) ?? null) : null,
         })),
         paymentLinks: inv.paymentLinks.map((l) => ({
           id: l.id,
@@ -1212,7 +1218,8 @@ export const weddingWorkspaceService = {
   async searchVendors(q: string) {
     if (q.trim().length < 2) return [];
     const vendors = await prisma.vendor.findMany({
-      where: { name: { contains: q.trim(), mode: 'insensitive' } },
+      // An archived vendor (7 Dec 2026) is not offered for new bookings.
+      where: { name: { contains: q.trim(), mode: 'insensitive' }, status: { not: 'ARCHIVED' } },
       select: { id: true, name: true, city: true, category: { select: { name: true } } },
       orderBy: { name: 'asc' },
       take: 10,

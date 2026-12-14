@@ -11,6 +11,7 @@
 // Pure: no database, no framework, no clock except the optional `now`. Dates are compared as calendar days in India
 // (Asia/Kolkata), because a wedding date is a day, not an instant.
 import type { WeddingStatus, TaskStatus } from '@/generated/prisma/enums';
+import { eventLabel } from '@/lib/venue/enquiry';
 
 // ---------- Stage ----------
 
@@ -20,6 +21,12 @@ export type WeddingStage = OperationalStage | ExceptionStage;
 
 // The normal path, in order. (Booking Confirmed is what created the wedding; it is not on this path.)
 export const OPERATIONAL_STAGES: readonly OperationalStage[] = ['PLANNING', 'FINAL_WEEK', 'WEDDING_DAY', 'COMPLETED'];
+
+// The stage's name for one event (13 Dec 2026, founder): "Event day" for a birthday, engagement …; "Wedding day" for a wedding
+// or an event whose kind is missing or unknown. Kinds are lib/venue/enquiry.ts EVENT_KINDS ids (Wedding.weddingType).
+export function stageLabel(stage: WeddingStage, eventKind?: string | null): string {
+  return stage === 'WEDDING_DAY' && eventLabel(eventKind?.trim()) !== 'Wedding' ? 'Event day' : STAGE_LABELS[stage];
+}
 
 export const STAGE_LABELS: Record<WeddingStage, string> = {
   PLANNING: 'Planning',
@@ -204,12 +211,12 @@ export function listNextActions(input: NextActionInput): NextAction[] {
   // A wedding that is over, or off, has no planning to do. Money can still be owed after it, though — payment is collected
   // after the wedding in this business — so a completed wedding still surfaces its invoice/payment action below.
   if (info.stage === 'CANCELLED') {
-    return [{ kind: 'NOTHING_TO_DO', priority: 7, title: 'This wedding was cancelled', detail: null, target: 'overview' }];
+    return [{ kind: 'NOTHING_TO_DO', priority: 7, title: 'This event was cancelled', detail: null, target: 'overview' }];
   }
   if (info.stage === 'POSTPONED') {
     return [{
       kind: 'RESUME_WEDDING', priority: 7, title: 'Resume planning once the new date is fixed',
-      detail: 'This wedding is postponed.', target: 'overview',
+      detail: 'This event is postponed.', target: 'overview',
     }];
   }
   const completed = info.stage === 'COMPLETED';
@@ -224,7 +231,7 @@ export function listNextActions(input: NextActionInput): NextAction[] {
       actions.push({
         kind: 'CRITICAL_OVERDUE', priority: 1, target: 'plan',
         title: critical.length === 1 ? `Overdue: ${critical[0].title}` : `${critical.length} overdue tasks, starting with "${critical[0].title}"`,
-        detail: close ? 'The wedding is close — these cannot wait.' : 'High-priority work is past its date.',
+        detail: close ? 'The event is close — these cannot wait.' : 'High-priority work is past its date.',
       });
     }
   }
@@ -262,10 +269,10 @@ export function listNextActions(input: NextActionInput): NextAction[] {
     const others = draft.length - 1;
     actions.push({
       kind: 'INVOICE_PAYMENT', priority: 3, target: 'money',
-      title: advance ? 'Send advance invoice' : draft.length === 1 ? 'Send the invoice to the couple' : `Send ${draft.length} draft invoices to the couple`,
+      title: advance ? 'Send advance invoice' : draft.length === 1 ? 'Send the invoice to the customer' : `Send ${draft.length} draft invoices to the customer`,
       detail: advance && others > 0
         ? `${others} other draft ${plural(others, 'invoice is', 'invoices are')} also waiting.`
-        : 'It is still a draft — the couple cannot pay it yet.',
+        : 'It is still a draft — the customer cannot pay it yet.',
     });
   } else if (owing.length > 0) {
     const hasLink = owing.some((i) => i.hasActivePaymentLink);
@@ -275,7 +282,7 @@ export function listNextActions(input: NextActionInput): NextAction[] {
     else title = advance ? 'Advance payment pending' : `Payments pending on ${owing.length} invoices`;
     actions.push({
       kind: 'INVOICE_PAYMENT', priority: 3, target: 'money', title,
-      detail: hasLink ? 'A payment link has been sent — follow up if it is unpaid.' : 'Share a payment link so the couple can pay.',
+      detail: hasLink ? 'A payment link has been sent — follow up if it is unpaid.' : 'Share a payment link so the customer can pay.',
     });
   }
 
@@ -284,7 +291,7 @@ export function listNextActions(input: NextActionInput): NextAction[] {
     if (!filled(input.coordinatorName)) {
       actions.push({
         kind: 'MISSING_COORDINATOR', priority: 4, target: 'overview',
-        title: 'Assign a coordinator', detail: 'Nobody on the team is looking after this wedding yet.',
+        title: 'Assign a coordinator', detail: 'Nobody on the team is looking after this event yet.',
       });
     }
 
@@ -315,10 +322,10 @@ export function listNextActions(input: NextActionInput): NextAction[] {
   if (actions.length === 0) {
     actions.push(
       info.needsClosing
-        ? { kind: 'CLOSE_WEDDING', priority: 7, target: 'overview', title: 'Mark wedding as completed', detail: 'The last day has passed and nothing else is open.' }
+        ? { kind: 'CLOSE_WEDDING', priority: 7, target: 'overview', title: 'Mark event as completed', detail: 'The last day has passed and nothing else is open.' }
         : completed
-          ? { kind: 'NOTHING_TO_DO', priority: 7, target: 'overview', title: 'This wedding is complete', detail: null }
-          : { kind: 'ON_TRACK', priority: 7, target: 'overview', title: info.stage === 'WEDDING_DAY' ? 'It is the wedding day — everything is on track' : 'Everything is on track', detail: null }
+          ? { kind: 'NOTHING_TO_DO', priority: 7, target: 'overview', title: 'This event is complete', detail: null }
+          : { kind: 'ON_TRACK', priority: 7, target: 'overview', title: info.stage === 'WEDDING_DAY' ? 'It is the event day — everything is on track' : 'Everything is on track', detail: null }
     );
   }
 
@@ -341,10 +348,10 @@ export interface CompletionCheck {
 
 export function checkCompletion(input: NextActionInput): CompletionCheck {
   const info = computeWeddingStage(input);
-  if (info.stage === 'COMPLETED') return { allowed: false, reason: 'This wedding is already completed.', warnings: [] };
-  if (info.stage === 'CANCELLED') return { allowed: false, reason: 'A cancelled wedding cannot be completed.', warnings: [] };
-  if (info.stage === 'POSTPONED') return { allowed: false, reason: 'Resume the wedding before completing it.', warnings: [] };
-  if (!info.canComplete) return { allowed: false, reason: 'The wedding has not reached its last day yet.', warnings: [] };
+  if (info.stage === 'COMPLETED') return { allowed: false, reason: 'This event is already completed.', warnings: [] };
+  if (info.stage === 'CANCELLED') return { allowed: false, reason: 'A cancelled event cannot be completed.', warnings: [] };
+  if (info.stage === 'POSTPONED') return { allowed: false, reason: 'Resume the event before completing it.', warnings: [] };
+  if (!info.canComplete) return { allowed: false, reason: 'The event has not reached its last day yet.', warnings: [] };
 
   const warnings: string[] = [];
   const openTasks = input.tasks.filter(isOpenTask).length;

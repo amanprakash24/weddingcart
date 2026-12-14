@@ -47,6 +47,10 @@ async function loadRouteWith(
   return { POST: route.POST, create };
 }
 
+// Photos must be our own onboarding uploads (8 Dec 2026): an image in our Cloudinary account, under the onboarding folder.
+process.env.CLOUDINARY_CLOUD_NAME = 'test-cloud';
+const ownPhoto = (name: string) => `https://res.cloudinary.com/test-cloud/image/upload/v1/shaadishopping/vendor-onboarding/${name}.jpg`;
+
 // Matches the exact shape components/VendorOnboardingClient.tsx submits:
 // businessName/ownerName/ownerPhone/ownerEmail/category/city/priceMin/
 // priceMax/experience/description/instagram/website (spread from `form`)
@@ -66,9 +70,9 @@ const VALID_BODY = {
   instagram: '@royalwedding',
   website: 'https://royalwedding.example.com',
   portfolioImages: [
-    'https://cdn.example.com/1.jpg',
-    'https://cdn.example.com/2.jpg',
-    'https://cdn.example.com/3.jpg',
+    ownPhoto('1'),
+    ownPhoto('2'),
+    ownPhoto('3'),
   ],
 };
 
@@ -224,7 +228,7 @@ describe('POST /api/vendor-applications — request validation', () => {
     const { POST, create } = await loadRouteWith(store);
 
     const res = await POST(
-      postRequest({ ...VALID_BODY, portfolioImages: Array.from({ length: 11 }, (_, i) => `https://cdn.example.com/${i}.jpg`) })
+      postRequest({ ...VALID_BODY, portfolioImages: Array.from({ length: 11 }, (_, i) => ownPhoto(`${i}`)) })
     );
 
     expect(res.status).toBe(400);
@@ -246,7 +250,7 @@ describe('POST /api/vendor-applications — request validation', () => {
     const { POST, create } = await loadRouteWith(store);
 
     const res = await POST(
-      postRequest({ ...VALID_BODY, foodMenuImages: Array.from({ length: 6 }, (_, i) => `https://cdn.example.com/menu-${i}.jpg`) })
+      postRequest({ ...VALID_BODY, foodMenuImages: Array.from({ length: 6 }, (_, i) => ownPhoto(`menu-${i}`)) })
     );
 
     expect(res.status).toBe(400);
@@ -301,11 +305,11 @@ describe('POST /api/vendor-applications — request validation', () => {
     const store = makeLoginAttemptStore();
     const { POST, create } = await loadRouteWith(store);
 
-    const res = await POST(postRequest({ ...VALID_BODY, coverImage: 'https://cdn.example.com/cover.jpg' }));
+    const res = await POST(postRequest({ ...VALID_BODY, coverImage: ownPhoto('cover') }));
 
     expect(res.status).toBe(201);
     const [input] = create.mock.calls[0] as [Record<string, unknown>];
-    expect(input.coverImage).toBe('https://cdn.example.com/cover.jpg');
+    expect(input.coverImage).toBe(ownPhoto('cover'));
   });
 
   test('an invalid coverImage, when present, is rejected before the service is invoked', async () => {
@@ -327,6 +331,28 @@ describe('POST /api/vendor-applications — request validation', () => {
     expect(res.status).toBe(201);
     const [input] = create.mock.calls[0] as [Record<string, unknown>];
     expect(input.capabilities).toEqual(['HALDI', 'SANGEET']);
+  });
+
+  // The Venues block's property, halls and rooms (PR 5) must reach the service: the schema must not drop it as an unknown key.
+  test("each category block's venue section reaches vendorApplicationService.create", async () => {
+    const store = makeLoginAttemptStore();
+    const { POST, create } = await loadRouteWith(store);
+    const venue = { property: { propertyType: 'BANQUET' }, spaces: [{ name: 'Main Hall', seatedCapacity: 300 }] };
+    const res = await POST(postRequest({ ...VALID_BODY, categoryBlocks: { 'cat-1': { pricing: { priceType: 'ON_QUOTE' }, venue } } }));
+    expect(res.status).toBe(201);
+    const [input] = create.mock.calls[0] as [{ categoryBlocks: Record<string, { venue?: unknown }> }];
+    expect(input.categoryBlocks['cat-1'].venue).toEqual(venue);
+  });
+
+  // The category's question section (PR 6) must reach the service too.
+  test("each category block's answers reach vendorApplicationService.create", async () => {
+    const store = makeLoginAttemptStore();
+    const { POST, create } = await loadRouteWith(store);
+    const answers = { cuisines: ['Bihari'], minGuests: 100 };
+    const res = await POST(postRequest({ ...VALID_BODY, categoryBlocks: { 'cat-1': { pricing: { priceType: 'ON_QUOTE' }, answers } } }));
+    expect(res.status).toBe(201);
+    const [input] = create.mock.calls[0] as [{ categoryBlocks: Record<string, { answers?: unknown }> }];
+    expect(input.categoryBlocks['cat-1'].answers).toEqual(answers);
   });
 
   test('an invalid capability value is rejected before the service is invoked', async () => {
@@ -362,6 +388,39 @@ describe('POST /api/vendor-applications — existing category-existence behavior
     const res = await POST(postRequest(VALID_BODY));
 
     expect(res.status).toBe(404);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('POST /api/vendor-applications — photos must be our own uploads (8 Dec 2026)', () => {
+  const foreign = [
+    'https://cdn.example.com/1.jpg', // another website
+    'https://res.cloudinary.com/someone-else/image/upload/v1/shaadishopping/vendor-onboarding/1.jpg', // another Cloudinary account
+    'https://res.cloudinary.com/test-cloud/image/upload/v1/shaadishopping/vendors/1.jpg', // our permanent vendor media, not an upload
+    'https://res.cloudinary.com/test-cloud/video/upload/v1/shaadishopping/vendor-onboarding/1.mp4', // a video sent as a photo
+  ];
+
+  for (const url of foreign) {
+    test(`refuses ${url} in Our Work photos, menu photos or the cover — before anything is saved`, async () => {
+      for (const body of [
+        { ...VALID_BODY, portfolioImages: [ownPhoto('a'), url] },
+        { ...VALID_BODY, foodMenuImages: [url] },
+        { ...VALID_BODY, coverImage: url },
+      ]) {
+        const { POST, create } = await loadRouteWith(makeLoginAttemptStore());
+        const res = await POST(postRequest(body));
+        expect(res.status).toBe(400);
+        const json = await res.json();
+        expect(json.error).toContain('did not upload properly');
+        expect(create).not.toHaveBeenCalled();
+      }
+    });
+  }
+
+  test('our own uploads go through', async () => {
+    const { POST, create } = await loadRouteWith(makeLoginAttemptStore());
+    const res = await POST(postRequest({ ...VALID_BODY, foodMenuImages: [ownPhoto('menu-1')] }));
+    expect(res.status).toBe(201);
     expect(create).toHaveBeenCalledTimes(1);
   });
 });

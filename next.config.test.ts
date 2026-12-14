@@ -106,4 +106,12 @@ describe('client invitations (static pages in public/invitations/<slug>/)', () =
     expect(h['x-robots-tag']).toBe('noindex, nofollow');
     expect(h['x-content-type-options']).toBe('nosniff');
   });
+
+  test('client brochures open at their short address, and are never indexed', async () => {
+    expect(await rewriteFor('/brochures/imperial-garden-engagement')).toBe('/brochures/imperial-garden-engagement/index.html');
+    expect(await rewriteFor('/brochures/imperial-garden-engagement/img/logo.png')).toBeNull();
+    const h = await headersFor('/brochures/imperial-garden-engagement');
+    expect(h['x-robots-tag']).toBe('noindex, nofollow');
+    expect(h['x-content-type-options']).toBe('nosniff');
+  });
 });

@@ -8,8 +8,8 @@ const { createCoupleLoginService, createCoupleLookupService } = await import('./
 type Login = { id: string; loginCodeHash: string | null; roles: { role: string }[]; _count: { businessMemberships: number } };
 const couple = (over: Partial<Login> = {}): Login => ({ id: 'u-couple', loginCodeHash: 'hash', roles: [{ role: 'CUSTOMER' }], _count: { businessMemberships: 0 }, ...over });
 
-function setup(opts: { wedding?: { customerId?: string | null; customerPhone?: string | null; bookingPhone?: string | null } | null; login?: Login | null } = {}) {
-  const w = opts.wedding === null ? null : { id: 'w1', weddingNumber: 'KUS-WED-2026-0002', business: { name: 'Kush Travel' }, customerId: opts.wedding?.customerId ?? null, customerPhone: opts.wedding?.customerPhone === undefined ? '9876543210' : opts.wedding.customerPhone, sourceBooking: { name: 'Priya Sharma', phone: opts.wedding?.bookingPhone ?? null } };
+function setup(opts: { wedding?: { customerId?: string | null; customerPhone?: string | null; bookingPhone?: string | null; weddingType?: string | null } | null; login?: Login | null } = {}) {
+  const w = opts.wedding === null ? null : { id: 'w1', weddingNumber: 'KUS-WED-2026-0002', weddingType: opts.wedding?.weddingType ?? null, business: { name: 'Kush Travel' }, customerId: opts.wedding?.customerId ?? null, customerPhone: opts.wedding?.customerPhone === undefined ? '9876543210' : opts.wedding.customerPhone, sourceBooking: { name: 'Priya Sharma', phone: opts.wedding?.bookingPhone ?? null } };
   const db = {
     wedding: {
       findFirst: mock(async () => w),
@@ -80,15 +80,17 @@ describe('replacing a code (the founder only — checked by the route)', () => {
 
 describe('status', () => {
   test('each state the wedding page shows', async () => {
-    expect(await setup({ wedding: { customerPhone: null } }).service.status('w1')).toEqual({ state: 'NO_MOBILE' });
-    expect(await setup().service.status('w1')).toEqual({ state: 'NOT_SET_UP', mobile: '9876543210' });
-    expect(await setup({ wedding: { customerId: 'u-couple' }, login: couple() }).service.status('w1', true)).toEqual({ state: 'HAS_LOGIN', mobile: '9876543210', hasCode: true, linked: true, canReplace: true });
-    expect(await setup({ login: couple() }).service.status('w1')).toEqual({ state: 'HAS_LOGIN', mobile: '9876543210', hasCode: true, linked: false, canReplace: false });
-    expect(await setup({ wedding: { customerId: 'u-other' }, login: couple() }).service.status('w1', true)).toEqual({ state: 'OTHER_LOGIN', mobile: '9876543210' });
+    expect(await setup({ wedding: { customerPhone: null } }).service.status('w1')).toEqual({ state: 'NO_MOBILE', eventKind: null });
+    expect(await setup().service.status('w1')).toEqual({ state: 'NOT_SET_UP', mobile: '9876543210', eventKind: null });
+    // 13 Dec 2026: the card is told the kind of event, to name the page (My Birthday …)
+    expect(await setup({ wedding: { weddingType: 'birthday' } }).service.status('w1')).toEqual({ state: 'NOT_SET_UP', mobile: '9876543210', eventKind: 'birthday' });
+    expect(await setup({ wedding: { customerId: 'u-couple' }, login: couple() }).service.status('w1', true)).toEqual({ state: 'HAS_LOGIN', mobile: '9876543210', hasCode: true, linked: true, canReplace: true, eventKind: null });
+    expect(await setup({ login: couple() }).service.status('w1')).toEqual({ state: 'HAS_LOGIN', mobile: '9876543210', hasCode: true, linked: false, canReplace: false, eventKind: null });
+    expect(await setup({ wedding: { customerId: 'u-other' }, login: couple() }).service.status('w1', true)).toEqual({ state: 'OTHER_LOGIN', mobile: '9876543210', eventKind: null });
   });
 
   test('falls back to the booking’s phone when the wedding has none stored', async () => {
-    expect(await setup({ wedding: { customerPhone: null, bookingPhone: '+91 91234 56789' } }).service.status('w1')).toEqual({ state: 'NOT_SET_UP', mobile: '9123456789' });
+    expect(await setup({ wedding: { customerPhone: null, bookingPhone: '+91 91234 56789' } }).service.status('w1')).toEqual({ state: 'NOT_SET_UP', mobile: '9123456789', eventKind: null });
   });
 });
 

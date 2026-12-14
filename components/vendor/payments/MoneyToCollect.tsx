@@ -7,15 +7,15 @@ import StatusPill from '@/components/ui/StatusPill';
 import { whatsappTo } from '@/lib/venue/enquiry';
 import { balanceReminderMessage, daysToWeddingWords, weddingDayWords, type CollectionItem, type VenueCollections } from '@/lib/venue/collections';
 
-// "Money to collect" — the business's OWN bookings and what each couple still owes, the nearest wedding first. Phone-first: one
-// card per booking, one tap to open it, one tap to remind the couple from the business's own WhatsApp. Loaded venue-scoped from
+// "Money to collect" — the business's OWN bookings and what each customer still owes, the nearest wedding first. Phone-first: one
+// card per booking, one tap to open it, one tap to remind the customer from the business's own WhatsApp. Loaded venue-scoped from
 // /api/vendor-os/collections; nothing is shown to a member who may not see money, or to a login that is not a business of its own.
 // `compact` is the short form for Today: the two totals and a way in, no list.
 
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
 function Booking({ item, from }: { item: CollectionItem; from: { businessName: string; payOnLink: boolean } }) {
-  const when = [item.weddingDate ? weddingDayWords(item.weddingDate) : 'No wedding date', daysToWeddingWords(item.daysToWedding)].filter(Boolean).join(' · ');
+  const when = [item.weddingDate ? weddingDayWords(item.weddingDate) : 'No event date', daysToWeddingWords(item.daysToWedding)].filter(Boolean).join(' · ');
   const late = item.daysToWedding !== null && item.daysToWedding < 0 && item.outstanding > 0;
   return (
     <Card className="space-y-2">
@@ -113,7 +113,7 @@ export default function MoneyToCollect({ compact = false }: { compact?: boolean 
     <section aria-label="Money to collect" className="space-y-3">
       <div>
         <h1 className="font-playfair text-2xl font-bold text-[var(--color-text-primary)]">Money to collect</h1>
-        <p className="text-sm text-[var(--color-text-muted)]">Your own bookings and what each couple still has to pay — only your business can see these.</p>
+        <p className="text-sm text-[var(--color-text-muted)]">Your own bookings and what each customer still has to pay — only your business can see these.</p>
       </div>
 
       {error && <p role="alert" className="text-sm text-[var(--color-danger-text)]">{error}</p>}
@@ -124,7 +124,7 @@ export default function MoneyToCollect({ compact = false }: { compact?: boolean 
         <Card>
           <p className="text-sm font-semibold text-[var(--color-text-primary)]">No bookings yet</p>
           <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-            A booking appears here when a couple accepts your quotation: send one from{' '}
+            A booking appears here when a customer accepts your quotation: send one from{' '}
             <Link href="/vendor/enquiries" className="underline underline-offset-2">Enquiries</Link>.
           </p>
         </Card>

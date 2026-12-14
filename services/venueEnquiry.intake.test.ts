@@ -134,7 +134,7 @@ describe('handed over by Shaadi Shopping (platformRef)', () => {
     const { service, enquiries, history, match } = setup();
     await runInScope(VENUE, () => service.intake(neha({ channel: 'SHAADI_SHOPPING' }), { sourceDetail: null, actorId: null, platformRef: 'ENQUIRY:ss-1' }));
     expect(enquiries[0].data).toMatchObject({ channel: 'SHAADI_SHOPPING', platformMatch: 'ENQUIRY:ss-1', platformMatchedAt: NOW, assignedToId: 'u-owner' });
-    expect(history.map((h) => h.summary)).toEqual(['Enquiry added — shaadi shopping', 'This couple came to you through Shaadi Shopping — commission applies to this booking']);
+    expect(history.map((h) => h.summary)).toEqual(['Enquiry added — shaadi shopping', 'This customer came to you through Shaadi Shopping — commission applies to this booking']);
     expect(match.find).not.toHaveBeenCalled();
   });
 
@@ -143,7 +143,7 @@ describe('handed over by Shaadi Shopping (platformRef)', () => {
     const { service, db, history } = setup({ clients: { '9876543210': 'c-neha' }, enquiries: [open] });
     expect(await runInScope(VENUE, () => service.intake(neha({ channel: 'SHAADI_SHOPPING' }), { sourceDetail: null, actorId: null, platformRef: 'CONSULTATION:ss-2' }))).toEqual({ id: 'e-old', repeat: true });
     expect(db.consultation.update).toHaveBeenCalledWith({ where: { id: 'e-old' }, data: { platformMatch: 'CONSULTATION:ss-2', platformMatchedAt: NOW } });
-    expect(history.map((h) => h.summary)).toEqual(['Enquired again — shaadi shopping', 'This couple came to you through Shaadi Shopping — commission applies to this booking']);
+    expect(history.map((h) => h.summary)).toEqual(['Enquired again — shaadi shopping', 'This customer came to you through Shaadi Shopping — commission applies to this booking']);
   });
 });
 

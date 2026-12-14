@@ -1,13 +1,14 @@
+import { checkMapLink } from '@/lib/location/mapLink';
 import { NextRequest, NextResponse } from 'next/server';
 import { vendorService } from '@/services/vendor.service';
 import { requireAdmin } from '@/lib/adminAuth';
 import { handleApiError } from '@/lib/errors';
 import type { VendorStatus } from '@/generated/prisma/client';
 import { platformScoped } from '@/lib/ownership/entry';
-import { withoutOwnerContact } from '@/lib/vendor/publicVendor';
+import { toPublicVendor } from '@/lib/vendor/publicVendor';
 import { readJsonBody } from '@/lib/readJsonBody';
 
-const VALID_STATUSES: VendorStatus[] = ['DRAFT', 'PENDING_VERIFICATION', 'PUBLISHED'];
+const VALID_STATUSES: VendorStatus[] = ['DRAFT', 'PENDING_VERIFICATION', 'PUBLISHED', 'ARCHIVED'];
 
 async function handleGET(req: NextRequest) {
   try {
@@ -60,8 +61,8 @@ async function handleGET(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      // Owner name/phone/email only for an admin; everyone else gets the public fields.
-      data: isAdmin ? result.data : result.data.map(withoutOwnerContact),
+      // The full row only for an admin; everyone else gets the allow-listed public fields (lib/vendor/publicVendor.ts).
+      data: isAdmin ? result.data : result.data.map(toPublicVendor),
       total: result.total,
       page,
       limit,
@@ -113,6 +114,9 @@ async function handlePOST(req: NextRequest) {
       status,
       faqs,
     } = body;
+    // The listing's own Google Maps link (9 Dec 2026): only a Google Maps address, or "" to clear it; left out = unchanged.
+    const mapLinkCheck = body.mapLink === undefined ? null : checkMapLink(body.mapLink);
+    if (mapLinkCheck && !mapLinkCheck.ok) return NextResponse.json({ success: false, error: mapLinkCheck.error, issues: [{ path: ['mapLink'], message: mapLinkCheck.error }] }, { status: 400 });
 
     const vendor = await vendorService.create({
       name,
@@ -124,6 +128,7 @@ async function handlePOST(req: NextRequest) {
       address,
       area,
       mapEmbedUrl,
+      ...(mapLinkCheck?.ok ? { mapLink: mapLinkCheck.value } : {}),
       priceMin,
       priceMax,
       priceUnit,

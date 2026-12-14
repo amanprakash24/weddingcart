@@ -12,7 +12,7 @@ const ctx = (pathname: string, tab: string | null = null, section: string | null
 
 describe('primary navigation', () => {
   test('is exactly Today, Leads & Quotes, Weddings, Vendors, Invoices — in that order', () => {
-    expect(PRIMARY.map((item) => item.label)).toEqual(['Today', 'Leads & Quotes', 'Weddings', 'Vendors', 'Invoices']);
+    expect(PRIMARY.map((item) => item.label)).toEqual(['Today', 'Leads & Quotes', 'Events', 'Vendors', 'Invoices']);
   });
 
   test('the old workflow screens are not primary navigation', () => {

@@ -1,4 +1,6 @@
 import { vendorRepository } from '@/repositories/vendor.repository';
+import { recordVersion } from '@/services/profileVersionRecord';
+import { listingPriceCopy } from '@/lib/vendorCategories/pricing';
 import { categoryRepository } from '@/repositories/category.repository';
 import { prisma } from '@/lib/prisma';
 import { NotFoundError } from '@/lib/errors';
@@ -46,6 +48,7 @@ export interface VendorCreateData {
   address?: string;
   area?: string;
   mapEmbedUrl?: string;
+  mapLink?: string; // checked by the route (lib/location/mapLink.ts)
   priceMin: number;
   priceMax: number;
   priceUnit?: VendorPriceUnit;
@@ -69,10 +72,12 @@ export interface VendorCreateData {
 function buildWhere(params: VendorSearchParams): Prisma.VendorWhereInput {
   const where: Prisma.VendorWhereInput = {};
 
-  if (params.category) where.category = { slug: params.category };
+  // Primary or "also offers" (PR 3): every listing has a category row for its primary category, kept in step by the database.
+  if (params.category) where.categories = { some: { category: { slug: params.category } } };
   if (params.city) where.city = params.city;
   if (params.featured) where.isFeatured = true;
-  if (params.status) where.status = Array.isArray(params.status) ? { in: params.status } : params.status;
+  // No status asked for (the team's "all"): every vendor except the archived ones (7 Dec 2026) — only asking for ARCHIVED shows them.
+  where.status = params.status ? (Array.isArray(params.status) ? { in: params.status } : params.status) : { not: 'ARCHIVED' };
   if (params.minRating !== undefined) where.rating = { gte: params.minRating };
   if (params.minPrice !== undefined) where.priceMin = { gte: params.minPrice };
   if (params.maxPrice !== undefined) where.priceMax = { lte: params.maxPrice };
@@ -148,6 +153,7 @@ export const vendorService = {
       address: data.address,
       area: data.area,
       mapEmbedUrl: data.mapEmbedUrl,
+      mapLink: data.mapLink,
       priceMin: data.priceMin,
       priceMax: data.priceMax,
       priceUnit: data.priceUnit,
@@ -189,15 +195,25 @@ export const vendorService = {
         if (!category) throw new NotFoundError('Category', categorySlug);
       }
 
-      const vendor = await vendorRepository.update(id, data, tx);
+      let vendor = await vendorRepository.update(id, data, tx);
+      // Once the main category has a price (PR 4), the listing's price fields are its copy: an older screen cannot change them.
+      const primaryPrice = listingPriceCopy(await tx.vendorCategory.findFirst({ where: { vendorId: id, isPrimary: true }, select: { priceType: true, priceUnit: true, priceFrom: true, priceTo: true } }));
+      if (primaryPrice && (vendor.priceMin !== primaryPrice.priceMin || vendor.priceMax !== primaryPrice.priceMax || vendor.priceUnit !== primaryPrice.priceUnit)) {
+        vendor = await vendorRepository.update(id, primaryPrice, tx);
+      }
 
       const { packages, faqs } = relations ?? {};
       if (packages) {
-        await tx.vendorPackage.deleteMany({ where: { vendorId: id } });
+        // The form's package list is the MAIN category's (PR 4): packages of the listing's other categories are set in the
+        // per-category Pricing editor and are left alone here.
+        const primary = await tx.vendorCategory.findFirst({ where: { vendorId: id, isPrimary: true }, select: { id: true } });
+        // A package the vendor hid is not on this form, so it is kept (PR 8).
+        await tx.vendorPackage.deleteMany({ where: { vendorId: id, hidden: false, OR: [{ vendorCategoryId: null }, ...(primary ? [{ vendorCategoryId: primary.id }] : [])] } });
         if (packages.length) {
           await tx.vendorPackage.createMany({
             data: packages.map((p) => ({
               vendorId: id,
+              vendorCategoryId: primary?.id ?? null,
               name: p.name,
               description: p.description,
               price: p.price,
@@ -217,6 +233,8 @@ export const vendorService = {
         }
       }
 
+      // Every public state is a version (PR 8); an edit that changes nothing public adds none.
+      await recordVersion(tx, id, { reason: 'Edited by the team (Vendors form)' });
       return vendor;
     });
   },

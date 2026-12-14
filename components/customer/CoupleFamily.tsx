@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { UserPlus, Trash2 } from 'lucide-react';
 import { FAMILY_ROLES, FAMILY_ROLE_WORDS, type FamilyRole } from '@/lib/customer/familyAccess';
+import { eventWords } from '@/lib/customer/eventWords';
 import type { FamilyMemberView } from '@/services/family.service';
 
 // My Wedding → Family (23 Nov 2026). The couple adds family members and chooses what each can do. A new sign-in's code is shown here
@@ -11,7 +12,8 @@ import type { FamilyMemberView } from '@/services/family.service';
 const field = 'min-h-11 w-full rounded-xl border border-[var(--color-border-default)] bg-white px-3 text-base';
 const whatsappTo = (mobile: string, text: string) => `https://wa.me/91${mobile}?text=${encodeURIComponent(text)}`;
 
-export default function CoupleFamily({ weddingId, coupleNames }: { weddingId: string; coupleNames: string }) {
+export default function CoupleFamily({ weddingId, coupleNames, eventKind }: { weddingId: string; coupleNames: string; eventKind?: string | null }) {
+  const ev = eventWords(eventKind);
   const base = `/api/customer/weddings/${weddingId}/family`;
   const [members, setMembers] = useState<FamilyMemberView[] | null>(null);
   const [form, setForm] = useState<{ name: string; mobile: string; relation: string; role: FamilyRole } | null>(null);
@@ -66,8 +68,8 @@ export default function CoupleFamily({ weddingId, coupleNames }: { weddingId: st
 
   const message = given
     ? given.code
-      ? `Namaste ${given.name} ji! ${coupleNames} have added you to our wedding on My Wedding (Shaadi Shopping).\n\nOpen ${typeof window !== 'undefined' ? window.location.origin : ''}/customer/login\nMobile: ${given.mobile}\nLogin code: ${given.code}\n\nAfter signing in, please choose your own code.`
-      : `Namaste ${given.name} ji! ${coupleNames} have added you to our wedding on My Wedding (Shaadi Shopping). Sign in at ${typeof window !== 'undefined' ? window.location.origin : ''}/customer/login with your mobile and your own code.`
+      ? `Namaste ${given.name} ji! ${coupleNames} have added you to our ${ev.noun} on ${ev.pageName} (Shaadi Shopping).\n\nOpen ${typeof window !== 'undefined' ? window.location.origin : ''}/customer/login\nMobile: ${given.mobile}\nLogin code: ${given.code}\n\nAfter signing in, please choose your own code.`
+      : `Namaste ${given.name} ji! ${coupleNames} have added you to our ${ev.noun} on ${ev.pageName} (Shaadi Shopping). Sign in at ${typeof window !== 'undefined' ? window.location.origin : ''}/customer/login with your mobile and your own code.`
     : '';
 
   return (
@@ -80,7 +82,7 @@ export default function CoupleFamily({ weddingId, coupleNames }: { weddingId: st
           </button>
         )}
       </div>
-      <p className="mt-1 text-xs text-[var(--color-text-muted)]">Family members sign in to My Wedding with their own mobile and code. Only you can add or remove them.</p>
+      <p className="mt-1 text-xs text-[var(--color-text-muted)]">Family members sign in to {ev.pageName} with their own mobile and code. Only you can add or remove them.</p>
 
       {given && (
         <div role="status" className="mt-3 space-y-2 rounded-2xl border border-[#FCD34D]/70 bg-[#FEF3C7]/85 p-4 text-sm text-[#78350F]">

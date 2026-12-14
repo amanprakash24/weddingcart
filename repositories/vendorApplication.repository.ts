@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { Prisma, type VendorApplication } from '@/generated/prisma/client';
+import { Prisma } from '@/generated/prisma/client';
 import { withPrismaErrors } from '@/lib/errors';
 
 type Tx = Prisma.TransactionClient;
@@ -7,7 +7,8 @@ type Tx = Prisma.TransactionClient;
 // category is a required relation and every current caller needs it (the
 // admin display flattens it to a name, and approval needs category.slug) —
 // included by default rather than composed separately in the service.
-const withCategory = { category: true } satisfies Prisma.VendorApplicationInclude;
+// media: each uploaded photo, menu card and video with its review (PR 2), in upload order.
+const withCategory = { category: true, media: { orderBy: [{ position: 'asc' }, { id: 'asc' }] } } satisfies Prisma.VendorApplicationInclude;
 export type VendorApplicationWithCategory = Prisma.VendorApplicationGetPayload<{ include: typeof withCategory }>;
 
 export interface FindManyParams {
@@ -50,9 +51,7 @@ export const vendorApplicationRepository = {
     );
   },
 
-  async delete(id: string, tx: Tx | typeof prisma = prisma): Promise<VendorApplication> {
-    return withPrismaErrors('VendorApplication', () => tx.vendorApplication.delete({ where: { id } }));
-  },
+  // No delete (8 Dec 2026): an application is archived, never erased — vendorApplicationService.updateStatus(…'ARCHIVED').
 
   async count(where?: Prisma.VendorApplicationWhereInput, tx: Tx | typeof prisma = prisma): Promise<number> {
     return tx.vendorApplication.count({ where });

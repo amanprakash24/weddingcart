@@ -102,7 +102,7 @@ export default function VendorCodeLoginClient({ redirectPath = '/workspace', tea
               <>Your enquiries, quotations<br className="hidden sm:block" /> and bookings, in one place.</>
             )}
           </h1>
-          <p className="mt-4 max-w-md text-sm leading-relaxed text-[#E9D9C3]/80">{team ? 'For the Shaadi Shopping team.' : 'For venues and wedding professionals working with Shaadi Shopping.'}</p>
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-[#E9D9C3]/80">{team ? 'For the Shaadi Shopping team.' : 'For venues and event professionals working with Shaadi Shopping.'}</p>
         </div>
         {team && <p className="relative mt-8 hidden text-xs text-[#E9D9C3]/50 lg:block">Powered by Vivah OS</p>}
       </div>

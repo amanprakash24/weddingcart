@@ -59,7 +59,8 @@ export const categoryRepository = {
   // Mirrors the live `/api/categories` behavior: vendorCount is computed from
   // real Vendor rows, not trusted as a stored/denormalized field.
   async countVendors(categoryId: string, tx: Tx | typeof prisma = prisma): Promise<number> {
-    return tx.vendor.count({ where: { categoryId } });
+    // Every listing found under it, primary or "also offers" (PR 3): a category in use by either cannot be removed.
+    return tx.vendor.count({ where: { categories: { some: { categoryId } } } });
   },
 
   async count(where?: Prisma.CategoryWhereInput, tx: Tx | typeof prisma = prisma): Promise<number> {
