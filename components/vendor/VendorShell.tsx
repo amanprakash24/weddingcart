@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
-import { ArrowLeftRight, LogOut, MoreHorizontal, Store, X } from 'lucide-react';
+import { ArrowLeftRight, LogOut, MoreHorizontal, Store, X, Globe } from 'lucide-react';
 import { canSeeScreen, screenOf, type WorkspaceView } from '@/lib/auth/workspaceView';
 import { PHONE_BAR, PHONE_MORE, PRIMARY, TO_CHECK_CHANGED } from './vendorNav';
 import VivahOsLogo, { VivahOsMark } from '@/components/vivah-os/VivahOsLogo';
@@ -12,6 +12,8 @@ import { osFontClasses } from '@/app/fonts/osFonts';
 import OsBackdrop from '@/components/os/OsBackdrop';
 import LoginCodeReminder from './LoginCodeReminder';
 import { PRODUCT_NAME, type Product } from '@/lib/productName';
+import { PROFILE_STEP_WORDS, type ProfileStep } from '@/lib/venue/profile';
+import { readStored, writeStored } from '@/lib/browserStorage';
 
 // Operational shell for Vendor OS — the "Venue Owner" experience reuses this unchanged (a category-filtered
 // view within it, not a separate role/shell, per docs/wedding-os/11-vivah-os-ux-architecture.md §3). Mirrors
@@ -28,10 +30,14 @@ export default function VendorShell({ children }: { children: ReactNode }) {
   const [moreOpenOn, setMoreOpenOn] = useState<string | null>(null);
   const moreOpen = moreOpenOn === pathname;
   const setMoreOpen = (open: boolean | ((was: boolean) => boolean)) => setMoreOpenOn(((typeof open === 'function' ? open(moreOpen) : open) ? pathname : null));
-  // First sign-in (6 Oct 2026): until the business profile has a name, a logo and three photos, every Vendor OS screen leads to
-  // /vendor/profile and the navigation is put away. 'checking' shows nothing of the page behind it, so a new vendor never sees a
-  // dashboard flash by. A login that is not a vendor business (the API answers "no") is simply let through.
-  const [gate, setGate] = useState<'checking' | 'setup' | 'open'>('checking');
+  // The business profile (name, logo, three photos) is ASKED FOR, not required (7 Dec 2026, founder's decision — it was a
+  // first-sign-in gate from 6 Oct): a vendor sees its bookings at once, and a strip on every screen asks for what is missing until
+  // it is done. 'checking' only waits for the first answer (it may send a member of several businesses to "Choose Workspace").
+  const [gate, setGate] = useState<'checking' | 'open'>('checking');
+  const [profileMissing, setProfileMissing] = useState<ProfileStep[]>([]);
+  // "Later" hides the strip for this visit (this browser tab); it comes back next time until the profile is done.
+  // (Read lazily: nothing shows before the first profile answer, so the server render never differs.)
+  const [laterHidden, setLaterHidden] = useState(() => typeof window !== 'undefined' && readStored('profile-strip-later', 'session') === '1');
   // The business this person is working in, and what they may see of it (7 Oct 2026). Until the server has said, the menu shows
   // nothing rather than everything. null after loading = the older single-owner case could not be read: the full menu, as before.
   const [ws, setWs] = useState<(WorkspaceView & { name: string; home: string; several: boolean; product?: Product }) | null | undefined>(undefined);
@@ -41,26 +47,32 @@ export default function VendorShell({ children }: { children: ReactNode }) {
   // "I have paid" claims from the business's own couples that wait to be checked — a mark on Enquiries, on every screen.
   const [toCheck, setToCheck] = useState(0);
   const onProfile = pathname.startsWith('/vendor/profile');
+  // Screens reached from the sidebar's footer links, not the tab bar: their own name, never "Today".
+  const footerLabel = onProfile ? 'Business profile' : pathname.startsWith('/vendor/listing') ? 'Public listing' : 'Today';
   const onLogin = pathname.startsWith('/vendor/login');
 
   useEffect(() => {
     if (onLogin) return;
     let live = true;
     fetch('/api/vendor-os/profile')
-      .then((r) => r.json())
+      .then((r) => {
+        // Signed out on another device (or the account is gone): proxy.ts only checks the cookie, so the refusal shows up here.
+        if (r.status === 401 && live) window.location.replace('/vendor/login');
+        return r.json();
+      })
       .then((b) => {
         if (!live) return;
         // A member of several businesses who has not said which one they are working in.
         if (b.chooseWorkspace) return void window.location.replace('/workspace');
-        const setup = Boolean(b.success && b.data?.canEdit && b.data.missing?.length > 0);
-        if (setup && !onProfile) window.location.replace('/vendor/profile');
-        else setGate(setup ? 'setup' : 'open');
+        // Only someone who may edit the profile (the owner, a manager with the right) is asked for it.
+        setProfileMissing(b.success && b.data?.canEdit && Array.isArray(b.data.missing) ? b.data.missing : []);
+        setGate('open');
       })
       .catch(() => live && setGate('open'));
     return () => {
       live = false;
     };
-  }, [pathname, onLogin, onProfile]);
+  }, [pathname, onLogin]);
 
   useEffect(() => {
     if (onLogin) return;
@@ -114,7 +126,7 @@ export default function VendorShell({ children }: { children: ReactNode }) {
   const phoneMore = shown(PHONE_MORE);
   const active = primary.find((item) => item.isActive(pathname));
   // The browser tab names the product: "Enquiries · Venue OS" (the pages' own titles cannot know whether this is a venue).
-  const tabTitle = ws === undefined || isLogin ? null : `${active?.label ?? (pathname.startsWith('/vendor/profile') ? 'Business profile' : 'Today')} · ${productName}`;
+  const tabTitle = ws === undefined || isLogin ? null : `${active?.label ?? footerLabel} · ${productName}`;
   useEffect(() => {
     if (tabTitle) document.title = tabTitle;
   }, [tabTitle]);
@@ -127,26 +139,6 @@ export default function VendorShell({ children }: { children: ReactNode }) {
   const vendorName = session?.user?.name ?? 'Vendor';
 
   if (gate === 'checking' || misplaced) return <div className={`os-theme ${osFontClasses} min-h-screen`} aria-busy="true" />;
-  // Setting up: the profile page alone, with a way out.
-  if (gate === 'setup') {
-    return (
-      <div className={`os-theme ${osFontClasses} min-h-screen`}>
-        <div className="flex h-14 items-center justify-end gap-5 bg-[var(--color-bg-inverse)] px-5">
-          <span className="mr-auto"><VivahOsLogo size={30} tone="light" byline={false} product={product} /></span>
-          {ws?.several && (
-            <a href="/workspace" className="flex h-12 items-center gap-1.5 text-xs font-medium text-[#E9D9C3]/80 hover:text-white">
-              <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden /> Switch business
-            </a>
-          )}
-          <button type="button" onClick={logout} className="flex h-12 items-center gap-1.5 text-xs font-medium text-[#E9D9C3]/80 hover:text-white">
-            <LogOut className="h-3.5 w-3.5" aria-hidden /> Log out
-          </button>
-        </div>
-        {children}
-      </div>
-    );
-  }
-
   // `side`: a row in the desktop sidebar (dark). `compact`: a tab in the phone's bottom bar. Otherwise a row in the phone's More
   // sheet. Every row and tab is at least 44px tall.
   const navLink = (item: (typeof PRIMARY)[number], compact = false, side = false) => {
@@ -205,6 +197,9 @@ export default function VendorShell({ children }: { children: ReactNode }) {
           <Link href="/vendor/profile" className="flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm text-[#CBD5E1] hover:bg-white/[0.06] hover:text-white">
             <Store className="h-4 w-4" aria-hidden /> Business profile
           </Link>
+          <Link href="/vendor/listing" className="flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm text-[#CBD5E1] hover:bg-white/[0.06] hover:text-white">
+            <Globe className="h-4 w-4" aria-hidden /> Public listing
+          </Link>
           {ws?.several && (
             <a href="/workspace" className="flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm text-[#CBD5E1] hover:bg-white/[0.06] hover:text-white">
               <ArrowLeftRight className="h-4 w-4" aria-hidden /> Switch business
@@ -225,7 +220,7 @@ export default function VendorShell({ children }: { children: ReactNode }) {
           <VivahOsMark size={30} />
           <span className="flex min-w-0 flex-col leading-tight">
             <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-primary-text)]">{productName}</span>
-            <span className="truncate text-sm font-bold text-[var(--color-text-primary)]">{active?.label ?? 'Today'}{ws?.several ? ` · ${ws.name}` : ''}</span>
+            <span className="truncate text-sm font-bold text-[var(--color-text-primary)]">{active?.label ?? footerLabel}{ws?.several ? ` · ${ws.name}` : ''}</span>
           </span>
         </span>
         <button type="button" onClick={logout} aria-label="Log out" className="rounded-lg p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-bg-surface-muted)]">
@@ -234,6 +229,24 @@ export default function VendorShell({ children }: { children: ReactNode }) {
       </header>
 
       <LoginCodeReminder />
+      {profileMissing.length > 0 && !onProfile && !laterHidden && (
+        <div role="status" className="mx-3 mt-3 flex max-w-5xl flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-[#5B3A12] sm:mx-6 md:mx-8 lg:mx-auto">
+          <span className="min-w-0 flex-1">
+            <strong className="font-semibold">Finish your business profile:</strong> add {profileMissing.map((m) => PROFILE_STEP_WORDS[m]).join(', ').replace(/, ([^,]*)$/, ' and $1')}. They appear on every quotation and invoice you send.
+          </span>
+          <Link href="/vendor/profile" className="inline-flex min-h-11 items-center rounded-full bg-[#2A0614] px-4 font-semibold text-white">Finish profile</Link>
+          <button
+            type="button"
+            onClick={() => {
+              writeStored('profile-strip-later', '1', 'session');
+              setLaterHidden(true);
+            }}
+            className="min-h-11 px-2 text-[#5B3A12]/80 hover:text-[#5B3A12]"
+          >
+            Later
+          </button>
+        </div>
+      )}
       <div className="pb-28 md:pb-0">{children}</div>
 
       {/* Mobile bottom navigation */}

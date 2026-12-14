@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { checkChecklistItem, checklistGroup, checklistSeed, CHECKLIST_TEMPLATE, redatedDue } from './checklist';
+import { checkChecklistItem, checklistGroup, checklistSeed, CHECKLIST_TEMPLATE, EVENT_CHECKLIST, isWeddingKind, redatedDue, WEDDING_TEMPLATE_KEYS } from './checklist';
 import { bookedByCategory, budgetCategoryFor, budgetSummary, checkExpense, checkPlanned, checkTotal } from './coupleBudget';
 
 describe('the ready-made checklist', () => {
@@ -121,5 +121,40 @@ describe('ready-made dates follow the wedding day', () => {
   });
   test('an unknown key is left alone', () => {
     expect(redatedDue('nope', '2027-03-01', today, '2026-12-23')).toBeUndefined();
+  });
+});
+
+describe('the checklist for birthdays and other events (13 Dec 2026)', () => {
+  const titles = (kind: string | null, fns: string[] = ['WEDDING']) => checklistSeed('2027-06-01', fns, '2026-12-13', kind).map((s) => s.title);
+  test('a wedding, or a missing or unknown kind, keeps the wedding list', () => {
+    expect(titles('wedding')).toContain('Plan the baraat — ghodi or car, band, route');
+    expect(titles(null)).toEqual(titles('wedding'));
+    expect(titles('hindu')).toEqual(titles('wedding'));
+  });
+  test('a birthday gets the event list with its own items — nothing from a wedding', () => {
+    const t = titles('birthday', ['OTHER']);
+    expect(t).toContain('Order the cake');
+    expect(t).toContain('Get the return gifts');
+    expect(t).toContain('Book the venue');
+    expect(t.some((x) => /baraat|pandit|bridal|lehenga|sherwani|wedding/i.test(x))).toBe(false);
+  });
+  test('each kind gets its own items, and only its own', () => {
+    expect(titles('engagement', ['ENGAGEMENT'])).toContain('Choose the rings');
+    expect(titles('birthday')).not.toContain('Choose the rings');
+    expect(titles('griha_pravesh', ['GRIHA_PRAVESH'])).toContain('Book pandit ji and choose the muhurat');
+    expect(titles('griha_pravesh')).not.toContain('Book the venue'); // it is at home
+    expect(titles('corporate')).not.toContain('Get the outfits ready');
+    expect(titles('corporate')).toContain('Confirm the stage, sound and projector');
+  });
+  test('event items have their own keys and follow the day when it moves', () => {
+    const keys = EVENT_CHECKLIST.map((t) => t.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys.some((k) => WEDDING_TEMPLATE_KEYS.has(k))).toBe(false);
+    expect(redatedDue('bd-cake', '2027-07-01', '2026-12-13', '2027-05-25')?.toISOString().slice(0, 10)).toBe('2027-06-24');
+  });
+  test('isWeddingKind', () => {
+    expect(isWeddingKind('wedding')).toBe(true);
+    expect(isWeddingKind(null)).toBe(true);
+    expect(isWeddingKind('birthday')).toBe(false);
   });
 });

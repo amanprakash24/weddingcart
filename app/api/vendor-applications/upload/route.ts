@@ -27,7 +27,8 @@ cloudinary.config({
 const RATE_LIMIT_PREFIX = 'onboarding-upload:';
 // An application uploads up to 5 photos (3 work + 2 menu); this leaves room for
 // retries and a couple of applications from one shared (mobile-carrier) IP.
-const RATE_LIMIT = { max: 20, windowMinutes: 15 };
+// 60 (was 20, 8 Dec 2026): a venue also uploads photos for each hall and lawn (PR 5).
+const RATE_LIMIT = { max: 60, windowMinutes: 15 };
 // multipart framing adds a little on top of the file itself.
 const MAX_BODY_BYTES = MAX_ONBOARDING_IMAGE_BYTES + 64 * 1024;
 

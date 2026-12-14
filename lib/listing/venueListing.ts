@@ -24,5 +24,6 @@ export function toListing(row: VendorWithRelations): VenueListing {
     packages: row.packages.map((p) => ({ id: p.id, name: p.name, price: p.price, features: p.features, isPerPlate: p.isPerPlate })),
     faqs: row.faqs.map((f) => ({ q: f.question, a: f.answer })),
     mapEmbedUrl: row.mapEmbedUrl,
+    mapLink: row.mapLink,
   };
 }

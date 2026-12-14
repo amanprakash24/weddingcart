@@ -100,7 +100,7 @@ export function createPaymentSubmissionService(deps: PaymentSubmissionDeps = def
   async function utrAlreadyUsed(client: Pick<PaymentSubmissionDeps['db'], 'paymentSubmission' | 'payment'> | Tx, quotationId: string, utr: string): Promise<boolean> {
     const claimed = await client.paymentSubmission.count({ where: { quotationId, utr, status: { in: ['PENDING', 'VERIFIED'] } } });
     if (claimed > 0) return true;
-    const paid = await client.payment.findFirst({ where: { reference: { equals: utr, mode: 'insensitive' }, invoice: { quotationId } }, select: { id: true } });
+    const paid = await client.payment.findFirst({ where: { status: 'SUCCESS', reference: { equals: utr, mode: 'insensitive' }, invoice: { quotationId } }, select: { id: true } });
     return paid !== null;
   }
 

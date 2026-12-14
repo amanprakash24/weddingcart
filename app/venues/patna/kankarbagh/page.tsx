@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { JsonLd } from '@/components/JsonLd';
 import { vendorRepository } from '@/repositories/vendor.repository';
-import { toLocalityVenues } from '@/lib/venues/localityVendors';
+import { areaVenueRows, toLocalityVenues } from '@/lib/venues/localityVendors';
 import { LocalityVenuesPage } from '@/components/venues/LocalityVenuesPage';
 
 const AREA_LABEL = 'Kankarbagh';
@@ -126,10 +126,10 @@ const EMPTY_NOTE =
 
 export default async function KankarbaghVenuesPage() {
   const { data: vendors } = await vendorRepository.findMany({
-    where: { city: 'Patna', area: AREA_LABEL, status: 'PUBLISHED', category: { slug: 'venue' } },
+    where: { city: 'Patna', area: AREA_LABEL, status: 'PUBLISHED', categories: { some: { category: { slug: 'venue' } } } },
   });
   const venues = toLocalityVenues(
-    vendors.map((v) => ({ name: v.name, slug: v.slug, rating: v.rating, guestCapacity: v.guestCapacity, venueType: v.venueType, priceMin: v.priceMin, priceMax: v.priceMax, features: v.features, image: v.image })),
+    areaVenueRows(vendors),
     AREA_LABEL
   );
 
@@ -137,7 +137,7 @@ export default async function KankarbaghVenuesPage() {
     <>
       <JsonLd data={breadcrumbSchema} />
       <JsonLd data={faqSchema} />
-      {venues[0] && <JsonLd data={buildLocalBusinessSchema({ ...venues[0], reviewCount: vendors[0].reviewCount })} />}
+      {venues[0] && <JsonLd data={buildLocalBusinessSchema({ ...venues[0], reviewCount: vendors.find((v) => `/venues/${v.slug}` === venues[0].href)?.reviewCount ?? 0 })} />}
 
       <LocalityVenuesPage
         breadcrumbLabel={AREA_LABEL}

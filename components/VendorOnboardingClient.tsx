@@ -1,10 +1,17 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { readStored, removeStored, writeStored } from '@/lib/browserStorage';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { CheckCircle, ArrowLeft, Sparkles, Phone, Mail, MapPin, Briefcase, IndianRupee, Star, AtSign, Globe, ChevronDown, ImagePlus, X, Video } from 'lucide-react';
+import { CheckCircle, ArrowLeft, Phone, Mail, MapPin, Briefcase, IndianRupee, Star, AtSign, Globe, ChevronDown, ImagePlus, X, Video } from 'lucide-react';
 import { Category } from '@/types';
+import { MAX_ADDITIONAL, MAX_CATEGORIES } from '@/lib/vendorCategories/limits';
+import CategoryPricingFields, { emptyPricing, pricingPayload, type PricingDraft } from '@/components/vendorCategories/CategoryPricingFields';
+import CategoryQuestionsFields, { answersPayload, type AnswersDraft } from '@/components/vendorCategories/CategoryQuestionsFields';
+import { questionsFor } from '@/lib/vendorCategories/questions';
+import VenueSectionFields, { emptyVenue, venuePayload, type VenueDraft } from '@/components/vendorCategories/VenueSectionFields';
+import { VENUE_SLUG } from '@/lib/vendorCategories/blocks';
 import { INDIAN_MOBILE_ERROR, normalizeIndianMobile } from '@/lib/indianPhone';
 import { extractFieldErrors, summarizeFieldErrors, type FieldErrors } from '@/lib/apiFieldErrors';
 import { ONBOARDING_VIDEO_LIMITS } from '@/lib/onboardingUpload';
@@ -19,14 +26,18 @@ const FIELD_LABELS: Record<string, string> = {
   ownerName: 'Owner name',
   ownerPhone: 'Phone number',
   ownerEmail: 'Email address',
-  category: 'Category',
+  category: 'Main category',
+  additionalCategoryIds: 'Also offer',
   city: 'City',
+  address: 'Full address',
+  mapLink: 'Google Maps link',
   priceMin: 'Minimum price',
   priceMax: 'Maximum price',
   portfolioImages: 'Our Work images',
   foodMenuImages: 'Menu images',
   tourVideo: 'Tour video',
 };
+import { checkMapLink, MAP_LINK_HELP } from '@/lib/location/mapLink';
 import { FUNCTION_TYPES, FUNCTION_TYPE_LABELS } from '@/lib/wedding/functions';
 
 const CITIES = [
@@ -55,6 +66,8 @@ const EMPTY_FORM = {
   ownerEmail:   '',
   category:     '',
   city:         '',
+  address:      '',
+  mapLink:      '',
   priceMin:     '',
   priceMax:     '',
   experience:   '',
@@ -62,7 +75,28 @@ const EMPTY_FORM = {
   instagram:    '',
   website:      '',
   capabilities: [] as string[],
+  // "Also offer" (PR 3): other categories besides the main one — 4 in total at most (lib/vendorCategories/limits.ts).
+  additionalCategoryIds: [] as string[],
 };
+
+// Save and resume (PR 7, decision 6): the form is kept as a draft on the vendor's own device only — nothing is sent until they
+// submit. Coming back offers "Continue where you left off"; submitting clears it. Uploaded photos are kept by their address.
+const DRAFT_KEY = 'ss-vendor-registration-draft-v1';
+const DRAFT_DAYS = 30;
+type Draft = {
+  savedAt: number; form: typeof EMPTY_FORM; images: [string, string, string]; menuImages: [string, string]; tourVideo: string;
+  pricing: Record<string, PricingDraft>; answers: Record<string, AnswersDraft>; venue: VenueDraft;
+};
+function readDraft(): Draft | null {
+  try {
+    const d = JSON.parse(readStored(DRAFT_KEY) ?? 'null') as Draft | null;
+    if (!d || typeof d.savedAt !== 'number' || Date.now() - d.savedAt > DRAFT_DAYS * 86_400_000) return null;
+    return d;
+  } catch {
+    return null;
+  }
+}
+const clearDraft = () => removeStored(DRAFT_KEY);
 
 export default function VendorOnboardingClient() {
   const [form, setForm]             = useState(EMPTY_FORM);
@@ -79,6 +113,55 @@ export default function VendorOnboardingClient() {
   const [videoUploading, setVideoUploading] = useState(false);
   const [videoError, setVideoError]         = useState('');
 
+  // Each chosen category's price and packages (PR 4), keyed by category id.
+  const [pricing, setPricing] = useState<Record<string, PricingDraft>>({});
+  const [answers, setAnswers] = useState<Record<string, AnswersDraft>>({}); // each chosen category's questions (PR 6)
+  // The Venues section (PR 5): property, spaces, rooms, same-day capacity.
+  const [venue, setVenue] = useState<VenueDraft>(emptyVenue);
+  // null = not decided yet (a saved draft is on offer and must not be overwritten); true once the form may save.
+  const [offeredDraft, setOfferedDraft] = useState<Draft | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
+  useEffect(() => {
+    // Read after the first paint (the server has no storage), then offer it.
+    void Promise.resolve().then(() => {
+      const d = readDraft();
+      if (d) setOfferedDraft(d);
+      else setDraftReady(true);
+    });
+  }, []);
+  useEffect(() => {
+    if (!draftReady || submitted) return;
+    const touched = JSON.stringify(form) !== JSON.stringify(EMPTY_FORM) || images.some(Boolean) || menuImages.some(Boolean) || Boolean(tourVideo);
+    if (!touched) return;
+    const t = setTimeout(() => {
+      // Storage full or refused: the form still works, only the draft is not kept.
+      writeStored(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), form, images, menuImages, tourVideo, pricing, answers, venue } satisfies Draft));
+    }, 800);
+    return () => clearTimeout(t);
+  }, [draftReady, submitted, form, images, menuImages, tourVideo, pricing, answers, venue]);
+  const continueDraft = () => {
+    const d = offeredDraft;
+    if (!d) return;
+    setForm({ ...EMPTY_FORM, ...d.form });
+    setImages(d.images ?? ['', '', '']);
+    setMenuImages(d.menuImages ?? ['', '']);
+    setTourVideo(d.tourVideo ?? '');
+    setPricing(d.pricing ?? {});
+    setAnswers(d.answers ?? {});
+    if (d.venue) setVenue(d.venue);
+    setOfferedDraft(null);
+    setDraftReady(true);
+  };
+  const discardDraft = () => {
+    clearDraft();
+    setOfferedDraft(null);
+    setDraftReady(true);
+  };
+
+  const chosenCategories = [form.category, ...form.additionalCategoryIds]
+    .map((id) => categories.find((c) => c.id === id))
+    .filter((c): c is Category => Boolean(c));
+
   const isVenue = categories.find((c) => c.id === form.category)?.name?.toLowerCase().includes('venue') ?? false;
 
   useEffect(() => {
@@ -92,8 +175,30 @@ export default function VendorOnboardingClient() {
     // Editing a field clears its own error so the message doesn't linger.
     setFieldErrors((prev) => (prev[key] ? Object.fromEntries(Object.entries(prev).filter(([k]) => k !== key)) : prev));
   };
+  const toggleAdditional = (id: string) =>
+    setForm((f) => ({
+      ...f,
+      additionalCategoryIds: f.additionalCategoryIds.includes(id)
+        ? f.additionalCategoryIds.filter((c) => c !== id)
+        : f.additionalCategoryIds.length >= MAX_ADDITIONAL ? f.additionalCategoryIds : [...f.additionalCategoryIds, id],
+    }));
   const toggleCapability = (value: string) =>
     setForm((f) => ({ ...f, capabilities: f.capabilities.includes(value) ? f.capabilities.filter((c) => c !== value) : [...f.capabilities, value] }));
+
+  // One photo to our storage, for a hall or lawn (PR 5); the URL, or null with the reason shown.
+  const uploadOne = async (file: File): Promise<string | null> => {
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(UPLOAD_ENDPOINT, { method: 'POST', body: fd });
+      const data = await res.json();
+      if (data.success) return data.url as string;
+      setError(data.error || 'Image upload failed. Please try again.');
+    } catch {
+      setError('Image upload failed. Please try again.');
+    }
+    return null;
+  };
 
   const handleImageUpload = async (index: 0 | 1 | 2, file: File) => {
     setImgUploading((prev) => { const n = [...prev] as [boolean,boolean,boolean]; n[index] = true; return n; });
@@ -199,6 +304,23 @@ export default function VendorOnboardingClient() {
       setError('Please wait — the tour video is still uploading.');
       return;
     }
+    // A venue's page shows its address and map; the map link is optional but must be a Google Maps link (lib/location/mapLink.ts).
+    if (isVenue && form.address.trim().length < 5) {
+      setFieldErrors({ address: "Please add the venue's full address." });
+      setError(`Please fix: ${FIELD_LABELS.address}.`);
+      return;
+    }
+    const mapLink = checkMapLink(form.mapLink);
+    if (!mapLink.ok) {
+      setFieldErrors({ mapLink: mapLink.error });
+      setError(`Please fix: ${FIELD_LABELS.mapLink}.`);
+      return;
+    }
+    const unpriced = chosenCategories.find((c) => !pricing[c.id]?.priceType);
+    if (unpriced) {
+      setError(`Please add your price for ${unpriced.name}.`);
+      return;
+    }
     if (images.some((url) => !url)) {
       setError(PHOTOS_MISSING);
       return;
@@ -213,8 +335,10 @@ export default function VendorOnboardingClient() {
         body: JSON.stringify({
           ...form,
           ownerPhone,
-          priceMin: Number(form.priceMin) || 0,
-          priceMax: Number(form.priceMax) || 0,
+          categoryBlocks: Object.fromEntries(chosenCategories.map((c) => [
+            c.id,
+            { ...pricingPayload(pricing[c.id] ?? emptyPricing()), answers: answersPayload(c.slug ?? '', answers[c.id] ?? {}), ...(c.slug === VENUE_SLUG && { venue: venuePayload(venue) }) },
+          ])),
           portfolioImages: images,
           ...(menus.length > 0 && { foodMenuImages: menus }),
           ...(tourVideo && { tourVideo }),
@@ -222,6 +346,7 @@ export default function VendorOnboardingClient() {
       });
       const data = await res.json();
       if (data.success) {
+        clearDraft();
         setSubmitted(true);
       } else {
         // A 400 carries `issues` naming the failing field(s); show them per
@@ -270,42 +395,80 @@ export default function VendorOnboardingClient() {
     );
   }
 
+  // The three steps at the top of the form (8 Dec 2026 brief). The form stays one page; a step ticks once its required answers
+  // are in. "Categories & Services" points at the prices once a category is chosen (the categories themselves are chosen above).
+  const steps = [
+    { id: 'vr-business', label: 'Business Details', done: Boolean(form.businessName.trim() && form.category && form.city.trim() && (!isVenue || form.address.trim().length >= 5)) },
+    { id: chosenCategories.length ? 'vr-services' : 'vr-business', label: 'Categories & Services', done: chosenCategories.length > 0 && chosenCategories.every((c) => Boolean(pricing[c.id]?.priceType)) },
+    { id: 'vr-contact', label: 'Portfolio & Contact', done: Boolean(form.ownerName.trim() && form.ownerPhone.trim() && form.ownerEmail.trim() && images.every(Boolean)) },
+  ];
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-rose-50">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-gray-950 to-gray-800 pt-36 pb-14 px-4 text-center relative overflow-hidden">
-        <div className="absolute inset-0 opacity-10"
-          style={{ backgroundImage: 'radial-gradient(circle at 20% 50%, #f59e0b 0%, transparent 50%), radial-gradient(circle at 80% 50%, #f43f5e 0%, transparent 50%)' }}
-        />
-        <motion.div
-          className="relative z-10 max-w-2xl mx-auto"
-          initial="hidden"
-          animate="show"
-          variants={stagger(0.15, 0.1)}
-        >
-          <motion.div variants={fadeUp} className="inline-flex items-center gap-2 bg-white/10 border border-white/20 text-white px-4 py-1.5 rounded-full text-sm mb-4">
-            <Sparkles className="w-4 h-4 text-amber-300" /> Vendor Partnership
-          </motion.div>
-          <motion.h1 variants={fadeUp} className="text-3xl sm:text-4xl font-bold text-white mb-3 font-playfair">
-            Grow Your Business with <span className="text-amber-400">ShaadiShopping</span>
+    <div className="min-h-screen bg-[#FBF7F0]">
+      {/* Header (8 Dec 2026 brief): warm ivory, maroon serif heading, restrained gold. Compact, so the form starts high on a phone;
+          the top padding clears the fixed navbar. */}
+      <header className="relative overflow-hidden px-5 pb-8 pt-32 text-center sm:pb-10 sm:pt-36">
+        {/* One quiet wedding motif: a thin gold mandap arch behind the heading. */}
+        <svg aria-hidden viewBox="0 0 400 220" className="pointer-events-none absolute left-1/2 top-24 h-[220px] w-[400px] -translate-x-1/2 text-[#C5A46D] opacity-[0.18] sm:top-28 sm:h-[260px] sm:w-[480px]" fill="none" stroke="currentColor" strokeWidth="1.2">
+          <path d="M40 220V110C40 50 120 12 200 12s160 38 160 98v110" />
+          <path d="M70 220V116c0-48 62-80 130-80s130 32 130 80v104" />
+          <circle cx="200" cy="12" r="4" fill="currentColor" stroke="none" />
+        </svg>
+        <motion.div className="relative mx-auto max-w-2xl" initial="hidden" animate="show" variants={stagger(0.12, 0.05)}>
+          <motion.p variants={fadeUp} className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#9A7B3F]">
+            Shaadi Shopping · Vendor Partnership
+          </motion.p>
+          <motion.h1 variants={fadeUp} className="mt-3 font-playfair text-[30px] leading-[1.15] text-[#6E1434] sm:text-[44px]">
+            <span className="block">Grow your business</span>
+            <span className="block">with Shaadi Shopping</span>
           </motion.h1>
-          <motion.p variants={fadeUp} className="text-white/70 text-sm">
-            Reach thousands of couples planning their dream wedding. Fill in your details below and our team will onboard you.
+          <motion.div variants={fadeUp} aria-hidden className="mx-auto mt-4 h-px w-14 bg-[#C5A46D]" />
+          <motion.p variants={fadeUp} className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-[#5B4B44] [text-wrap:balance]">
+            Connect with couples planning their dream wedding and showcase your services to the right audience.
           </motion.p>
         </motion.div>
-      </div>
+      </header>
 
       {/* Form */}
-      <div className="max-w-3xl mx-auto px-4 py-12">
+      <div className="mx-auto max-w-3xl px-4 pb-14">
+        {offeredDraft && (
+          <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <p className="flex-1">You started this form on {new Date(offeredDraft.savedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}. Continue where you left off?</p>
+            <button type="button" onClick={continueDraft} className="min-h-10 rounded-full bg-gray-900 px-4 text-xs font-semibold text-white">Continue</button>
+            <button type="button" onClick={discardDraft} className="min-h-10 rounded-full px-3 text-xs font-semibold text-amber-900">Start again</button>
+          </div>
+        )}
         <motion.form
           onSubmit={handleSubmit}
-          className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 space-y-8"
+          className="space-y-8 rounded-3xl border border-[#EFE6D8] bg-white p-5 shadow-[0_8px_30px_rgba(110,20,52,0.06)] sm:p-8"
           initial="hidden"
           animate="show"
           variants={stagger(0.08, 0.2)}
         >
-          {/* Business Info */}
           <motion.div variants={fadeUp}>
+            <h2 className="font-playfair text-xl text-[#6E1434] sm:text-2xl">Join our wedding vendor network</h2>
+            {draftReady && !offeredDraft && <p className="mt-1 text-xs text-gray-400">Your answers are saved on this device as you type.</p>}
+            {/* Where you are in the form: each step ticks when its required answers are in; tap one to jump to it. */}
+            <ol className="mt-5 grid grid-cols-3 gap-2" aria-label="Form progress">
+              {steps.map((st, i) => {
+                const current = !st.done && steps.slice(0, i).every((x) => x.done);
+                return (
+                  <li key={st.label}>
+                    <a href={`#${st.id}`} aria-current={current ? 'step' : undefined} className="group block focus:outline-none">
+                      <span className={`block h-1 rounded-full ${st.done ? 'bg-[#C5A46D]' : current ? 'bg-[#6E1434]' : 'bg-[#EFE6D8]'}`} />
+                      <span className="mt-2 flex items-start gap-1.5 text-[11px] font-semibold leading-tight sm:text-xs">
+                        <span className={`mt-px inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] ${st.done ? 'bg-[#C5A46D] text-white' : current ? 'bg-[#6E1434] text-white' : 'bg-[#EFE6D8] text-[#9A8A7E]'}`}>{st.done ? '✓' : i + 1}</span>
+                        <span className={`${st.done || current ? 'text-[#3B1C26]' : 'text-[#9A8A7E]'} group-focus-visible:underline`}>{st.label}</span>
+                      </span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ol>
+          </motion.div>
+
+          {/* Business Info */}
+          <motion.div variants={fadeUp} id="vr-business" className="scroll-mt-28">
             <h2 className="text-lg font-bold text-gray-900 mb-5 flex items-center gap-2">
               <div className="w-7 h-7 bg-amber-100 rounded-lg flex items-center justify-center">
                 <Briefcase className="w-4 h-4 text-amber-600" />
@@ -325,12 +488,17 @@ export default function VendorOnboardingClient() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Category <span className="text-rose-500">*</span></label>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Main category <span className="text-rose-500">*</span></label>
                 <div className="relative">
                   <select
                     required
                     value={form.category}
-                    onChange={(e) => set('category', e.target.value)}
+                    onChange={(e) => {
+                      const main = e.target.value;
+                      set('category', main);
+                      // The main category is never also an "also offer" one.
+                      setForm((f) => ({ ...f, additionalCategoryIds: f.additionalCategoryIds.filter((c) => c !== main) }));
+                    }}
                     className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-300 appearance-none bg-white"
                   >
                     <option value="">Select category</option>
@@ -341,6 +509,27 @@ export default function VendorOnboardingClient() {
                   <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                 </div>
               </div>
+
+              {form.category && categories.length > 1 && (
+                <fieldset className="sm:col-span-2">
+                  <legend className="block text-sm font-medium text-gray-700 mb-1">Also offer <span className="font-normal text-gray-400">(optional)</span></legend>
+                  <p className="mb-2 text-xs text-gray-500">
+                    For example, a hotel with a banquet hall can also offer Accommodation. Up to {MAX_ADDITIONAL} more, {MAX_CATEGORIES} in total.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {categories.filter((c) => c.id !== form.category).map((c) => {
+                      const on = form.additionalCategoryIds.includes(c.id);
+                      const full = !on && form.additionalCategoryIds.length >= MAX_ADDITIONAL;
+                      return (
+                        <label key={c.id} className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium ${on ? 'border-amber-400 bg-amber-50 text-amber-800' : 'border-gray-200 bg-white text-gray-600'} ${full ? 'cursor-not-allowed opacity-50' : ''}`}>
+                          <input type="checkbox" className="h-3.5 w-3.5 accent-amber-500" checked={on} disabled={full} onChange={() => toggleAdditional(c.id)} />
+                          {c.name}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              )}
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">City <span className="text-rose-500">*</span></label>
@@ -356,6 +545,43 @@ export default function VendorOnboardingClient() {
                     {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label htmlFor="vr-address" className="block text-sm font-medium text-gray-700 mb-1.5">
+                  Full address {isVenue ? <span className="text-rose-500">*</span> : <span className="text-gray-400 font-normal">(optional)</span>}
+                </label>
+                <input
+                  id="vr-address"
+                  value={form.address}
+                  onChange={(e) => set('address', e.target.value)}
+                  maxLength={300}
+                  autoComplete="street-address"
+                  placeholder="e.g. Plot 12, Near HP Petrol Pump, Kurji, Patna 800010"
+                  aria-invalid={Boolean(fieldErrors.address)}
+                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-300"
+                />
+                <p className="mt-1 text-xs text-gray-400">Separate the parts with commas. Couples see it on your page, with a map.</p>
+                {fieldErrors.address && <p className="mt-1 text-xs text-rose-600">{fieldErrors.address}</p>}
+              </div>
+
+              <div className="sm:col-span-2">
+                <label htmlFor="vr-maplink" className="block text-sm font-medium text-gray-700 mb-1.5">
+                  Google Maps link <span className="text-gray-400 font-normal">(optional)</span>
+                </label>
+                <input
+                  id="vr-maplink"
+                  type="url"
+                  inputMode="url"
+                  value={form.mapLink}
+                  onChange={(e) => set('mapLink', e.target.value)}
+                  maxLength={500}
+                  placeholder="https://maps.app.goo.gl/…"
+                  aria-invalid={Boolean(fieldErrors.mapLink)}
+                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-300"
+                />
+                <p className="mt-1 text-xs text-gray-400">{MAP_LINK_HELP} Couples use it to find you.</p>
+                {fieldErrors.mapLink && <p className="mt-1 text-xs text-rose-600">{fieldErrors.mapLink}</p>}
               </div>
 
               <div className="sm:col-span-2">
@@ -397,36 +623,6 @@ export default function VendorOnboardingClient() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Starting Price (₹)</label>
-                <div className="relative">
-                  <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-                  <input
-                    type="number"
-                    min="0"
-                    value={form.priceMin}
-                    onChange={(e) => set('priceMin', e.target.value)}
-                    placeholder="e.g. 25000"
-                    className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-300"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Maximum Price (₹)</label>
-                <div className="relative">
-                  <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-                  <input
-                    type="number"
-                    min="0"
-                    value={form.priceMax}
-                    onChange={(e) => set('priceMax', e.target.value)}
-                    placeholder="e.g. 100000"
-                    className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-300"
-                  />
-                </div>
-              </div>
-
               <div className="sm:col-span-2">
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">About Your Business</label>
                 <textarea
@@ -440,8 +636,48 @@ export default function VendorOnboardingClient() {
             </div>
           </motion.div>
 
+          {/* Prices: one box per chosen category (vendor registration plan, PR 4) */}
+          {chosenCategories.length > 0 && (
+            <motion.div variants={fadeUp} id="vr-services" className="scroll-mt-28">
+              <h2 className="text-lg font-bold text-gray-900 mb-1 flex items-center gap-2">
+                <div className="w-7 h-7 bg-amber-100 rounded-lg flex items-center justify-center">
+                  <IndianRupee className="w-4 h-4 text-amber-600" />
+                </div>
+                Your prices
+              </h2>
+              <p className="mb-4 text-xs text-gray-500">Couples see these on your listing once approved. Choose &ldquo;Contact for a customised quotation&rdquo; if you do not publish a price.</p>
+              <div className="space-y-4">
+                {chosenCategories.map((c) => (
+                  <div key={c.id} className="rounded-2xl border border-gray-200 p-4">
+                    <h3 className="mb-3 text-sm font-semibold text-gray-900">{c.name}{c.id === form.category ? ' (main)' : ''}</h3>
+                    <CategoryPricingFields
+                      slug={c.slug ?? ""}
+                      name={c.name}
+                      idPrefix={`price-${c.id}`}
+                      value={pricing[c.id] ?? emptyPricing()}
+                      onChange={(v) => setPricing((p) => ({ ...p, [c.id]: v }))}
+                    />
+                    {questionsFor(c.slug ?? '').length > 0 && (
+                      <div className="mt-5 border-t border-gray-100 pt-4">
+                        <h4 className="mb-1 text-sm font-semibold text-gray-900">About your {c.name.toLowerCase()} service</h4>
+                        <p className="mb-3 text-xs text-gray-500">Optional, but couples decide faster with these answers.</p>
+                        <CategoryQuestionsFields slug={c.slug ?? ''} idPrefix={`q-${c.id}`} value={answers[c.id] ?? {}} onChange={(v) => setAnswers((a) => ({ ...a, [c.id]: v }))} />
+                      </div>
+                    )}
+                    {c.slug === VENUE_SLUG && (
+                      <div className="mt-5 border-t border-gray-100 pt-4">
+                        <h4 className="mb-3 text-sm font-semibold text-gray-900">Your venue</h4>
+                        <VenueSectionFields value={venue} onChange={setVenue} upload={uploadOne} />
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          )}
+
           {/* Contact Info */}
-          <motion.div variants={fadeUp}>
+          <motion.div variants={fadeUp} id="vr-contact" className="scroll-mt-28">
             <h2 className="text-lg font-bold text-gray-900 mb-5 flex items-center gap-2">
               <div className="w-7 h-7 bg-rose-100 rounded-lg flex items-center justify-center">
                 <Phone className="w-4 h-4 text-rose-500" />

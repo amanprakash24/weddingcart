@@ -1,5 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import type { PipelineStage } from '@/generated/prisma/client';
+import { eventLabel } from '@/lib/venue/enquiry';
+import { FUNCTION_TYPE_LABELS, type FunctionType } from '@/lib/wedding/functions';
 
 const OPEN_TASK_STATUSES = ['PENDING', 'IN_PROGRESS'] as const;
 
@@ -209,7 +211,7 @@ export const commandCenterService = {
         id: event.id,
         weddingId: event.weddingId,
         name: coupleName || event.wedding.customer?.name || event.wedding.weddingNumber,
-        type: event.label || event.type,
+        type: `${eventLabel(event.wedding.weddingType)} · ${event.label || FUNCTION_TYPE_LABELS[event.type as FunctionType] || event.type}`, // 13 Dec 2026: "Birthday · Other" → the event's kind first
         date: dateValue(event.date),
         location: event.venueName || event.venueAddress || event.city,
         guestCount: event.wedding.guestCount,

@@ -8,7 +8,8 @@ import { readJsonBody } from '@/lib/readJsonBody';
 
 const schema = z.object({
   rsvpStatus: z.nativeEnum(GuestRsvpStatus),
-  accompanyingGuests: z.coerce.number().int().min(0).max(20),
+  accompanyingGuests: z.coerce.number().int().min(0).max(20), // adults with them
+  childrenCount: z.coerce.number().int().min(0).max(20).optional(), // children (7 Dec 2026); an older page that does not send it leaves it as it was
   functionResponses: z.array(z.object({ weddingEventId: z.string().min(1), status: z.nativeEnum(GuestRsvpStatus) })).default([]),
 });
 

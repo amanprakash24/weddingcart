@@ -1,4 +1,4 @@
--- Rollback for 20261206150000_vendor_links_kept_leads_archived. Run only with the founder's approval, after a verified backup.
+-- Rollback for 20261214100300_vendor_links_kept_leads_archived. Run only with the founder's approval, after a verified backup.
 -- Refuses (and changes nothing) once a lead has been archived or a vendor link has been kept: rolling back then would bring the
 -- archived leads back into the lists and stop the kept vendor links, which is what the migration exists to prevent.
 BEGIN;
@@ -23,6 +23,6 @@ DROP TABLE IF EXISTS "vendor_quote_earlier_links";
 ALTER TABLE "consultations" DROP COLUMN IF EXISTS "archivedAt", DROP COLUMN IF EXISTS "archivedById";
 ALTER TABLE "enquiries" DROP COLUMN IF EXISTS "archivedAt", DROP COLUMN IF EXISTS "archivedById";
 ALTER TABLE "leads" DROP COLUMN IF EXISTS "archivedAt", DROP COLUMN IF EXISTS "archivedById";
-DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261206150000_vendor_links_kept_leads_archived';
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261214100300_vendor_links_kept_leads_archived';
 
 COMMIT;

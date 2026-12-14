@@ -146,7 +146,7 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
       body: JSON.stringify(input),
     });
     const payload = await res.json();
-    if (!res.ok || !payload.success) throw new Error(payload.error ?? 'Failed to create Wedding Workspace');
+    if (!res.ok || !payload.success) throw new Error(payload.error ?? 'Could not create the event');
     router.push(`/admin/weddings/${payload.data.id}`);
   };
 
@@ -450,7 +450,7 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
   };
   const saveConfirm = async () => {
     if (!current?.booking) return 'There is no booking to confirm.';
-    const done = await quotesApi.setBookingStatus(current.id, current.booking.id, 'confirmed', 'Booking confirmed — the wedding has been set up.');
+    const done = await quotesApi.setBookingStatus(current.id, current.booking.id, 'confirmed', 'Booking confirmed — the event has been set up.');
     if (!done) return failure('Could not confirm the booking. Try again — it is safe to retry.');
     setDialog(null);
     return null;
@@ -619,7 +619,7 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
       {isFounder && !workspace.subject.archivedAt && (
         <section aria-label="Archive this lead" className="rounded-2xl border border-gray-100 bg-white p-5">
           <h2 className="text-sm font-bold text-gray-900">Archive this lead</h2>
-          <p className="mb-3 mt-1 text-sm text-gray-600">For a test entry, a wrong number or a duplicate. It leaves the lead lists; nothing is deleted. Its quotations, tasks and history stay, and every link already shared keeps working. A lead that already has a booking, a wedding, an invoice or a payment cannot be archived.</p>
+          <p className="mb-3 mt-1 text-sm text-gray-600">For a test entry, a wrong number or a duplicate. It leaves the lead lists; nothing is deleted. Its quotations, tasks and history stay, and every link already shared keeps working. A lead that already has a booking, an event, an invoice or a payment cannot be archived.</p>
           <DeleteLead sourceType={sourceType} id={id} onDeleted={() => router.replace('/admin/crm')} />
         </section>
       )}

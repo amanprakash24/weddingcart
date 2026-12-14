@@ -3,7 +3,7 @@
 // Staff prepare it from the couple's current quotation (the vendor's lines only, never the couple's price), type our rate per line
 // or leave it to the vendor, add a note and a vendor advance, and send it: a private link (only its hash is stored). Sending again
 // makes a new link and keeps the earlier one working (6 Dec 2026): every link ever sent opens the same, current vendor quotation, and
-// the database refuses to replace or clear a sent link without keeping it (migration 20261206150000). The vendor answers each line on the link; staff approve or counter a rate the
+// the database refuses to replace or clear a sent link without keeping it (migration 20261214100300). The vendor answers each line on the link; staff approve or counter a rate the
 // vendor gave. The enquiry's overall answer (QUOTED / NOT_AVAILABLE) follows its lines, so the availability view and alerts stay right.
 import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@/generated/prisma/client';

@@ -719,7 +719,7 @@ export default function ProposalClient({
                 <p className="text-sm text-white/85">{contact.name} will send you a sign-in code on WhatsApp for your mobile number.</p>
                 {contact.phone && (
                   <a
-                    href={contact.phone.whatsApp(`Namaste, our booking ${p.number} is confirmed. Please send us our My Wedding sign-in code.`)}
+                    href={contact.phone.whatsApp(`Namaste, our booking ${p.number} is confirmed. Please send us our sign-in code.`)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex min-h-12 items-center rounded-full bg-[#1F7A4D] px-6 text-sm font-bold text-white"

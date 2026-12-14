@@ -250,7 +250,7 @@ function WorkRow({ weddingId, work: w, showCommission, onChanged, startRecording
             )}
             {pricing.model === 'FIXED' && Number(pricing.vendorPrice.replace(/[,\s₹]/g, '')) > w.agreedPrice && (
               <div className="grid gap-1 text-xs text-amber-900 sm:col-span-3">
-                <label className="flex items-center gap-2"><input type="checkbox" checked={pricing.accept} onChange={(e) => setPricing({ ...pricing, accept: e.target.checked })} /> This is more than the couple pays for this service — go ahead anyway</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={pricing.accept} onChange={(e) => setPricing({ ...pricing, accept: e.target.checked })} /> This is more than the customer pays for this service — go ahead anyway</label>
                 <input aria-label="Why" value={pricing.reason} onChange={(e) => setPricing({ ...pricing, reason: e.target.value })} placeholder="Why we pay the vendor more" className={field} />
               </div>
             )}
@@ -295,7 +295,7 @@ function WorkRow({ weddingId, work: w, showCommission, onChanged, startRecording
       {w.adjustments.length > 0 && (
         <ul className="mt-2 space-y-0.5 text-xs text-gray-700">
           {w.adjustments.map((x) => (
-            <li key={x.id}>{day(x.createdAt.slice(0, 10))} · {ADJ_LABEL[x.kind] ?? x.kind} · <b>{x.payableDelta > 0 ? '+' : '−'}{inr(Math.abs(x.payableDelta))}</b>{showCommission && x.clientPriceDelta !== 0 ? ` (couple ${x.clientPriceDelta > 0 ? '+' : '−'}${inr(Math.abs(x.clientPriceDelta))})` : ''} · {x.reason}</li>
+            <li key={x.id}>{day(x.createdAt.slice(0, 10))} · {ADJ_LABEL[x.kind] ?? x.kind} · <b>{x.payableDelta > 0 ? '+' : '−'}{inr(Math.abs(x.payableDelta))}</b>{showCommission && x.clientPriceDelta !== 0 ? ` (customer ${x.clientPriceDelta > 0 ? '+' : '−'}${inr(Math.abs(x.clientPriceDelta))})` : ''} · {x.reason}</li>
           ))}
         </ul>
       )}
@@ -313,7 +313,7 @@ function WorkRow({ weddingId, work: w, showCommission, onChanged, startRecording
             <input aria-label="Change to the vendor's amount" inputMode="numeric" value={adjusting.amount} onChange={(e) => setAdjusting({ ...adjusting, amount: e.target.value })} className={field} />
           </label>
           <label className="grid gap-1 text-xs text-gray-600">Change to the couple’s price ₹ (optional, − for less)
-            <input aria-label="Change to the couple's price" inputMode="numeric" value={adjusting.clientPriceDelta} onChange={(e) => setAdjusting({ ...adjusting, clientPriceDelta: e.target.value })} className={field} />
+            <input aria-label="Change to the customer's price" inputMode="numeric" value={adjusting.clientPriceDelta} onChange={(e) => setAdjusting({ ...adjusting, clientPriceDelta: e.target.value })} className={field} />
           </label>
           <label className="grid gap-1 text-xs text-gray-600 sm:col-span-3">Why (the vendor sees this)
             <input aria-label="Why the amount changes" value={adjusting.reason} maxLength={300} onChange={(e) => setAdjusting({ ...adjusting, reason: e.target.value })} className={field} />

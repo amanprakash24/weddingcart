@@ -1,6 +1,12 @@
 'use client';
 
+import { MAP_LINK_HELP } from '@/lib/location/mapLink';
 import { useState, useEffect, useRef } from 'react';
+import ListingCategories from '@/components/admin/ListingCategories';
+import ListingPricing from '@/components/admin/ListingPricing';
+import ListingProperty from '@/components/admin/ListingProperty';
+import ListingVersions from '@/components/admin/ListingVersions';
+import { UNIT_LABEL } from '@/lib/vendorCategories/pricing';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -29,13 +35,14 @@ const STATUSES: { value: string; label: string; hint: string }[] = [
   { value: 'DRAFT', label: 'Draft', hint: 'Not visible to the public — you’re still working on it.' },
   { value: 'PENDING_VERIFICATION', label: 'Pending Verification', hint: 'Not yet publicly visible — awaiting your team’s review.' },
   { value: 'PUBLISHED', label: 'Published', hint: 'Live on the site — appears in search, city/category pages, and the sitemap.' },
+  { value: 'ARCHIVED', label: 'Archived', hint: 'Put away — off the site and out of every vendor picker. Its bookings and login stay.' },
 ];
 
 interface Category { id: string; name: string; slug: string; }
 
 const EMPTY_FORM = {
   name: '', ownerName: '', ownerPhone: '', ownerEmail: '',
-  category: '', city: 'Patna', address: '', area: '',
+  category: '', city: 'Patna', address: '', mapLink: '', area: '',
   priceMin: '', priceMax: '', priceUnit: '', guestCapacity: '', venueType: '', defaultTerms: '',
   description: '', features: '', isFeatured: false, status: 'DRAFT',
   virtualTourVideo: '',
@@ -62,7 +69,7 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
   const populateForm = (v: AnyRecord) => {
     setForm({
       name: v.name || '', ownerName: v.ownerName || '', ownerPhone: v.ownerPhone || '', ownerEmail: v.ownerEmail || '',
-      category: v.category || '', city: v.city || 'Patna', address: v.address || '', area: v.area || '',
+      category: v.category || '', city: v.city || 'Patna', address: v.address || '', mapLink: v.mapLink || '', area: v.area || '',
       priceMin: String(v.priceMin ?? ''), priceMax: String(v.priceMax ?? ''), priceUnit: v.priceUnit || '',
       guestCapacity: v.guestCapacity != null ? String(v.guestCapacity) : '', venueType: v.venueType || '', defaultTerms: v.defaultTerms || '',
       description: v.description || '', features: (v.features || []).join(', '),
@@ -143,6 +150,7 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
         ownerEmail: form.ownerEmail.trim(),
         city: form.city,
         address: form.address.trim(),
+        mapLink: form.mapLink.trim(),
         area: form.area || undefined,
         priceMin: Number(form.priceMin),
         priceMax: Number(form.priceMax),
@@ -157,7 +165,8 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
         virtualTourVideo: form.virtualTourVideo,
         image: cleanImages[0] || '',
         images: cleanImages,
-        packages: builtPackages,
+        // An existing listing's packages are saved per category in "Prices by category" (PR 4), never from here.
+        ...(isEdit ? {} : { packages: builtPackages }),
         faqs: builtFaqs,
         ...(isEdit
           ? { category: categories.find((c) => c.id === form.category)?.slug || form.category }
@@ -253,6 +262,8 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
                   {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </div>
+              {/* The categories this listing is also found under (PR 3): saved on their own */}
+              {vendorId && <ListingCategories vendorId={vendorId} categories={categories} />}
               <div>
                 <label className={labelCls}>City <span className="text-rose-500">*</span></label>
                 <select value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className={inputCls}>
@@ -263,6 +274,11 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
                 <label className={labelCls}>Full Address <span className="text-gray-400 font-normal">(optional)</span></label>
                 <input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })}
                   className={inputCls} placeholder="e.g. Gola Road, Adarsh Vihar Colony, near T Point, Patna" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className={labelCls}>Google Maps link <span className="text-gray-400 font-normal">(optional — {MAP_LINK_HELP})</span></label>
+                <input value={form.mapLink} onChange={(e) => setForm({ ...form, mapLink: e.target.value })}
+                  className={inputCls} placeholder="https://maps.app.goo.gl/…" inputMode="url" />
               </div>
               {form.city === 'Patna' && (
                 <div>
@@ -319,8 +335,16 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
                 <label className={labelCls}>Price Unit <span className="text-gray-400 font-normal">(so customers don&apos;t misread ₹1,00,000 flat as 100x more than ₹1,000/plate)</span></label>
                 <select value={form.priceUnit} onChange={(e) => setForm({ ...form, priceUnit: e.target.value })} className={inputCls}>
                   {PRICE_UNITS.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
+                  {form.priceUnit && !PRICE_UNITS.some((u) => u.value === form.priceUnit) && form.priceUnit in UNIT_LABEL && (
+                    <option value={form.priceUnit}>{UNIT_LABEL[form.priceUnit as keyof typeof UNIT_LABEL]}</option>
+                  )}
                 </select>
               </div>
+              {isEdit && (
+                <p className="sm:col-span-2 -mt-2 text-xs text-gray-500">
+                  Once the main category has a price under &ldquo;Prices and packages&rdquo;, the starting price and unit here follow it.
+                </p>
+              )}
               <div>
                 <label className={labelCls}>Guest Capacity <span className="text-gray-400 font-normal">(if applicable)</span></label>
                 <input type="number" value={form.guestCapacity} onChange={(e) => setForm({ ...form, guestCapacity: e.target.value })}
@@ -383,7 +407,26 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
             </div>
           </section>
 
-          {/* SECTION 4 — Packages */}
+          {/* SECTION 4 — Packages. On an existing listing, every category's prices and packages are set in "Prices by category" (PR 4). */}
+          {isEdit && vendorId ? (
+            <section className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+              <h2 className="mb-3 text-base font-bold text-gray-900 flex items-center gap-1.5"><Tag className="w-4 h-4 text-amber-500" /> 4. Prices and packages</h2>
+              <ListingPricing vendorId={vendorId} />
+            </section>
+          ) : null}
+          {isEdit && vendorId && categories.find((c) => c.id === form.category)?.slug === 'venue' ? (
+            <section className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+              <h2 className="mb-3 text-base font-bold text-gray-900 flex items-center gap-1.5"><Tag className="w-4 h-4 text-amber-500" /> Property, halls and rooms</h2>
+              <ListingProperty vendorId={vendorId} />
+            </section>
+          ) : null}
+          {isEdit && vendorId ? (
+            <section className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+              <h2 className="mb-3 text-base font-bold text-gray-900 flex items-center gap-1.5"><Tag className="w-4 h-4 text-amber-500" /> Public versions</h2>
+              <ListingVersions vendorId={vendorId} />
+            </section>
+          ) : null}
+          {!isEdit && (
           <section className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-bold text-gray-900 flex items-center gap-1.5"><Tag className="w-4 h-4 text-amber-500" /> 4. Packages</h2>
@@ -437,6 +480,7 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
               ))}
             </div>
           </section>
+          )}
 
           {/* SECTION 5 — FAQs */}
           <section className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">

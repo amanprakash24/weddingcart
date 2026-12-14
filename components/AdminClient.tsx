@@ -5,6 +5,10 @@ import Image from 'next/image';
 import Link from 'next/link';
 import VendorLoginCode from '@/components/admin/VendorLoginCode';
 import ProfileMediaReview from '@/components/admin/ProfileMediaReview';
+import ApplicationActions from '@/components/admin/ApplicationActions';
+import ApplicationMedia from '@/components/admin/ApplicationMedia';
+import ApplicationCategories from '@/components/admin/ApplicationCategories';
+import { STATUS_LABEL, statusFromWire } from '@/lib/vendorApplication/status';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { SS_PLANNING } from '@/lib/planning/ssPlanning';
 import { adminSend, failureMessage } from '@/lib/adminSend';
@@ -91,6 +95,10 @@ function ImageUploadField({
 const TAB_IDS = ['dashboard', 'vendors', 'categories', 'special-services', 'special-vendors', 'enquiries', 'consultations', 'bookings', 'outside-vendors', 'leads', 'invoices'] as const;
 type Tab = (typeof TAB_IDS)[number];
 const isTab = (value: string | null): value is Tab => TAB_IDS.some((id) => id === value);
+
+// Vendor registrations: "All" leaves out the archived ones, which have their own filter (8 Dec 2026).
+const APP_FILTERS = ['all', 'new', 'on_hold', 'info_needed', 'approved', 'rejected', 'archived'] as const;
+const inAppFilter = (status: string, filter: (typeof APP_FILTERS)[number]) => (filter === 'all' ? status !== 'archived' : status === filter);
 
 interface Stats { vendors: number; categories: number; enquiries: number; consultations: number; newEnquiries: number; newConsultations: number; bookings: number; newBookings: number; outsideVendors: number; newOutsideVendors: number; leads: number; revenue: number | null; }
 
@@ -395,12 +403,9 @@ export default function AdminClient() {
   const [bookings, setBookings] = useState<AnyRecord[]>([]);
   const [vendorApplications, setVendorApplications] = useState<AnyRecord[]>([]);
   const [leads, setLeads] = useState<AnyRecord[]>([]);
-  const [appFilter, setAppFilter] = useState<'all' | 'new' | 'approved' | 'rejected'>('all');
+  const [appFilter, setAppFilter] = useState<(typeof APP_FILTERS)[number]>('all');
   // Login codes just issued by approving a registration, by application id — each is readable only until this page is left.
   const [freshCodes, setFreshCodes] = useState<Record<string, string>>({});
-  // The application whose status is being saved (approving also makes the listing and the login code, which can take a moment):
-  // its buttons say "Saving…" and cannot be pressed twice.
-  const [statusSaving, setStatusSaving] = useState<string | null>(null);
   // Registrations just approved whose mobile number already had a sign-in of its own — no code was issued; theirs is unchanged.
   const [existingLogins, setExistingLogins] = useState<Set<string>>(new Set());
   const [selectedLeads, setSelectedLeads] = useState<Set<string>>(new Set());
@@ -518,7 +523,7 @@ export default function AdminClient() {
         fetch('/api/enquiries'),
         fetch('/api/consultations'),
         fetch('/api/bookings'),
-        fetch('/api/vendor-applications'),
+        fetch('/api/vendor-applications?include=archived'),
         fetch('/api/leads'),
         fetch('/api/invoices'),
       ]);
@@ -2656,36 +2661,40 @@ Create a separate standalone invoice anyway?`)) return;
               {/* Filter bar */}
               <div className="flex items-center gap-2 flex-wrap mb-2">
                 <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Filter:</span>
-                {(['all', 'new', 'approved', 'rejected'] as const).map((f) => {
-                  const count = f === 'all' ? vendorApplications.length : vendorApplications.filter((a) => a.status === f).length;
+                {APP_FILTERS.map((f) => {
+                  const count = vendorApplications.filter((a) => inAppFilter(a.status, f)).length;
                   return (
                     <button key={f} onClick={() => setAppFilter(f)}
                       className={`text-xs px-3 py-1.5 rounded-full font-medium border transition-all capitalize ${
                         appFilter === f ? 'bg-indigo-500 text-white border-indigo-500' : 'border-gray-200 text-gray-600 hover:border-indigo-300 bg-white'
                       }`}
-                    >{f} ({count})</button>
+                    >{f === 'all' ? 'All' : STATUS_LABEL[statusFromWire(f) ?? 'NEW']} ({count})</button>
                   );
                 })}
               </div>
 
-              {(appFilter === 'all' ? vendorApplications : vendorApplications.filter((a) => a.status === appFilter)).length === 0 && (
+              {vendorApplications.filter((a) => inAppFilter(a.status, appFilter)).length === 0 && (
                 <div className="text-center py-12 text-gray-400">
                   <Users className="w-10 h-10 mx-auto mb-3 opacity-30" />
-                  <p>No {appFilter === 'all' ? '' : appFilter} vendor applications.</p>
+                  <p>No {appFilter === 'all' ? '' : STATUS_LABEL[statusFromWire(appFilter) ?? 'NEW'].toLowerCase()} vendor applications.</p>
                 </div>
               )}
 
-              {(appFilter === 'all' ? vendorApplications : vendorApplications.filter((a) => a.status === appFilter)).map((a) => (
+              {vendorApplications.filter((a) => inAppFilter(a.status, appFilter)).map((a) => (
                 <div key={a._id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
                   <div className="flex items-start justify-between gap-4 flex-wrap">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap mb-1">
                         <h4 className="font-semibold text-gray-900 text-sm">{a.businessName}</h4>
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full capitalize ${
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                           a.status === 'new' ? 'bg-blue-100 text-blue-700'
                           : a.status === 'approved' ? 'bg-emerald-100 text-emerald-700'
+                          : a.status === 'on_hold' ? 'bg-amber-100 text-amber-700'
+                          : a.status === 'info_needed' ? 'bg-sky-100 text-sky-700'
+                          : a.status === 'archived' ? 'bg-gray-100 text-gray-600'
                           : 'bg-red-100 text-red-600'
-                        }`}>{a.status}</span>
+                        }`}>{STATUS_LABEL[statusFromWire(a.status) ?? 'NEW']}</span>
+                        {a.kind === 'UPDATE' && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700">Update to an existing listing</span>}
                         {a.status === 'approved' && a.vendorId && (
                           <Link
                             href={`/vendors/${a.vendorId}`}
@@ -2700,6 +2709,10 @@ Create a separate standalone invoice anyway?`)) return;
                             {new Date(a.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                           </span>
                         )}
+                        {/* The full review page (PR 7): completeness marks, public preview, suggested message, the vendor's link */}
+                        <Link href={`/admin/applications/${a._id}`} className="inline-flex min-h-8 items-center rounded-full border border-indigo-200 px-2.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-50">
+                          Open review page
+                        </Link>
                       </div>
 
                       <p className="text-gray-500 text-xs mb-0.5">
@@ -2739,72 +2752,27 @@ Create a separate standalone invoice anyway?`)) return;
                         )}
                       </div>
 
-                      {/* What the vendor uploaded: menu card, photos, tour video — checked before approving */}
-                      {(a.foodMenuImages?.length > 0 || a.portfolioImages?.length > 0 || a.tourVideo) && (
-                        <div className="mt-3 flex flex-wrap items-start gap-2">
-                          {[...(a.foodMenuImages ?? []), ...(a.portfolioImages ?? [])].map((url: string, i: number) => (
-                            <a key={url + i} href={url} target="_blank" rel="noopener noreferrer" className="block h-16 w-16 overflow-hidden rounded-lg border border-gray-200">
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={url} alt={i < (a.foodMenuImages?.length ?? 0) ? 'Menu card' : 'Photo'} className="h-full w-full object-cover" />
-                            </a>
-                          ))}
-                          {a.tourVideo && (
-                            <video src={a.tourVideo} controls preload="metadata" className="h-32 rounded-lg border border-gray-200 bg-black" aria-label="Tour video" />
-                          )}
-                        </div>
-                      )}
+                      {/* What the vendor uploaded, each photo and the video approved or rejected on its own (PR 2) */}
+                      <ApplicationCategories id={a._id} status={a.status} categoryId={a.categoryId} additionalCategoryIds={a.additionalCategoryIds ?? []} categoryBlocks={a.categoryBlocks} onChanged={fetchAll} />
+                      <ApplicationMedia id={a._id} status={a.status} media={a.media ?? []} onChanged={fetchAll} />
 
                       {a.status === 'approved' && a.vendorId && (
                         <VendorLoginCode key={freshCodes[a._id] ?? 'none'} vendorId={a.vendorId} mobile={a.ownerPhone} firstCode={freshCodes[a._id]} existingLogin={existingLogins.has(a._id)} />
                       )}
                     </div>
 
-                    {/* Status actions */}
-                    <div className="flex flex-col gap-1.5 flex-shrink-0">
-                      {(['new', 'approved', 'rejected'] as const).map((s) => (
-                        <button key={s}
-                          disabled={a.status === s || statusSaving?.startsWith(`${a._id}:`)}
-                          onClick={async () => {
-                            setStatusSaving(`${a._id}:${s}`);
-                            try {
-                              const res = await fetch(`/api/vendor-applications/${a._id}`, {
-                                method: 'PUT',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ status: s }),
-                              });
-                              const body = await res.json().catch(() => ({}));
-                              if (body.loginCode) setFreshCodes((cur) => ({ ...cur, [a._id]: body.loginCode }));
-                              if (body.existingLogin) setExistingLogins((cur) => new Set(cur).add(a._id));
-                              await fetchAll();
-                            } finally {
-                              setStatusSaving(null);
-                            }
-                          }}
-                          className={`text-xs px-3 py-1.5 rounded-full font-medium border transition-all capitalize disabled:opacity-60 disabled:cursor-default ${
-                            a.status === s
-                              ? s === 'approved' ? 'border-emerald-400 bg-emerald-50 text-emerald-700'
-                                : s === 'rejected' ? 'border-red-300 bg-red-50 text-red-600'
-                                : 'border-blue-300 bg-blue-50 text-blue-700'
-                              : s === 'approved' ? 'border-gray-200 text-gray-500 hover:border-emerald-400 hover:text-emerald-600 hover:bg-emerald-50'
-                              : s === 'rejected' ? 'border-gray-200 text-gray-500 hover:border-red-300 hover:text-red-500 hover:bg-red-50'
-                              : 'border-gray-200 text-gray-500 hover:border-indigo-300'
-                          }`}
-                        >
-                          {statusSaving === `${a._id}:${s}` ? 'Saving…' : s === 'approved' && a.status !== 'approved' ? '✓ Approve & List' : s === 'rejected' ? '✗ Reject' : s}
-                        </button>
-                      ))}
-                      <button
-                        onClick={async () => {
-                          if (!confirm('Delete this application?')) return;
-                          await send(`/api/vendor-applications/${a._id}`, 'DELETE');
-                          fetchAll();
-                        }}
-                        className="text-xs px-3 py-1.5 rounded-full font-medium border border-gray-200 text-rose-500 hover:border-rose-300 hover:bg-rose-50 transition-all mt-1"
-                      >
-                        <Trash2 className="w-3 h-3 inline mr-1" />Delete
-                      </button>
-                    </div>
                   </div>
+                  <ApplicationActions
+                    id={a._id}
+                    status={a.status}
+                    isFounder={role === 'super_admin'}
+                    historyVersion={(a.media ?? []).map((m: { status: string; isCover: boolean }) => m.status + (m.isCover ? '*' : '')).join() + '|' + a.categoryId + (a.additionalCategoryIds ?? []).join()}
+                    onChanged={async (body) => {
+                      if (body.loginCode) setFreshCodes((cur) => ({ ...cur, [a._id]: body.loginCode! }));
+                      if (body.existingLogin) setExistingLogins((cur) => new Set(cur).add(a._id));
+                      await fetchAll();
+                    }}
+                  />
                 </div>
               ))}
             </div>
