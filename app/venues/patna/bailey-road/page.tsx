@@ -3,10 +3,11 @@ import { JsonLd } from '@/components/JsonLd';
 import { vendorRepository } from '@/repositories/vendor.repository';
 import { areaVenueRows, toLocalityVenues } from '@/lib/venues/localityVendors';
 import { LocalityVenuesPage } from '@/components/venues/LocalityVenuesPage';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
 const AREA_LABEL = 'Bailey Road';
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com';
+const BASE_URL = SITE_URL;
 const PAGE_URL = `${BASE_URL}/venues/patna/bailey-road`;
 const WHATSAPP_MESSAGE = 'Hi, I am planning a wedding near Bailey Road, Patna. Please recommend verified venues.';
 

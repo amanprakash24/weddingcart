@@ -2,8 +2,9 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import PlanPageClient from '@/components/PlanPageClient';
 import { JsonLd } from '@/components/JsonLd';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com';
+const BASE_URL = SITE_URL;
 
 export const metadata: Metadata = {
   title: 'Plan Your Wedding in Patna — Free Wedding Shortlist',

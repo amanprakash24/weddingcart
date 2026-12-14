@@ -8,6 +8,7 @@ import { vendorRepository } from '@/repositories/vendor.repository';
 import { toLegacyVendors } from '@/lib/serializers/vendor';
 import type { Vendor } from '@/types';
 import { workingImage } from '@/lib/images/workingImage';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
 // City name → URL slug map for supported cities
 const CITY_NAME_TO_SLUG: Record<string, string> = {
@@ -29,7 +30,7 @@ const VALID_CATEGORY_SLUGS = new Set([
 
 export const revalidate = 3600; // ISR: rebuild every hour
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com';
+const BASE_URL = SITE_URL;
 
 const SLUG_TO_NAME: Record<string, string> = {
   venue: 'Venues', makeup: 'Makeup Artists', mehndi: 'Mehndi Artists',

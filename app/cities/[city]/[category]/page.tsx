@@ -13,11 +13,12 @@ import RelatedGuides, { type RelatedGuide } from '@/components/RelatedGuides';
 import { BIHAR_CITIES } from '@/data/biharCities';
 import type { Vendor } from '@/types';
 import { listingPath } from '@/lib/listing/href';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 3600;
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com';
+const BASE_URL = SITE_URL;
 
 const CITIES: Record<string, { name: string; state: string }> = {
   patna:     { name: 'Patna',     state: 'Bihar' },

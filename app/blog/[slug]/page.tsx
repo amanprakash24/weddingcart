@@ -7,8 +7,9 @@ import { JsonLd } from '@/components/JsonLd';
 import type { Blog } from '@/generated/prisma/client';
 import { blogCoverImage } from '@/lib/images/workingImage';
 import { Calendar, Clock, ArrowLeft, BookOpen, ChevronRight } from 'lucide-react';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com';
+const BASE_URL = SITE_URL;
 
 const CATEGORY_COLOR: Record<string, string> = {
   'Wedding Tips':         '#C5A46D',

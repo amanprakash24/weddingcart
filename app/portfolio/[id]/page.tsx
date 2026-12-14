@@ -6,10 +6,11 @@ import { categoryRepository } from '@/repositories/category.repository';
 import { JsonLd } from '@/components/JsonLd';
 import VendorPortfolioClient from '@/components/VendorPortfolioClient';
 import { listingPath } from '@/lib/listing/href';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
 export const revalidate = 3600;
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com';
+const BASE_URL = SITE_URL;
 
 const CATEGORY_LABELS: Record<string, string> = {
   venue: 'Wedding Venue', makeup: 'Bridal Makeup Artist', mehndi: 'Mehndi Artist',

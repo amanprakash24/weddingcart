@@ -5,10 +5,11 @@ import { JsonLd } from '@/components/JsonLd';
 import { vendorRepository } from '@/repositories/vendor.repository';
 import { toLegacyVendors } from '@/lib/serializers/vendor';
 import type { Vendor } from '@/types';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
 export const revalidate = 3600; // ISR: rebuild every hour
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com';
+const BASE_URL = SITE_URL;
 
 const PAGE_NAME = 'Wedding Vendors in Patna';
 const PAGE_DESCRIPTION =

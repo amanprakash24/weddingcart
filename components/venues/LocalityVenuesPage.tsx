@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { MapPin, ChevronRight, Phone, Info } from 'lucide-react';
 import { SHAADI_PHONE, SHAADI_PHONE_DISPLAY, shaadiWhatsAppLink } from '@/lib/shaadiContact';
 import { VenueFilterList, type LocalityVenue } from '@/components/venues/VenueFilterList';
+import { QuickEnquiryForm } from '@/components/leads/QuickEnquiryForm';
 
 export interface LocalityFaq {
   q: string;
@@ -76,6 +77,11 @@ export function LocalityVenuesPage({
             </a>
           </div>
         </div>
+      </section>
+
+      {/* ── ASK US (14 Dec 2026: before this, only WhatsApp/phone — nothing reached the CRM) ── */}
+      <section className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 sm:-mt-8 relative">
+        <QuickEnquiryForm page={`Venues in ${breadcrumbLabel}, Patna`} service="Wedding / event venue" defaultPlace={breadcrumbLabel} placeLabel="Area you like" heading={`Find a venue in ${breadcrumbLabel} — free call back`} />
       </section>
 
       {/* ── UNIQUE CONTENT ── */}
