@@ -38,9 +38,7 @@ export const leadRepository = {
     return withPrismaErrors('Lead', () => tx.lead.update({ where: { id }, data }));
   },
 
-  async delete(id: string, tx: Tx | typeof prisma = prisma): Promise<Lead> {
-    return withPrismaErrors('Lead', () => tx.lead.delete({ where: { id } }));
-  },
+  // No delete: a lead is archived, never deleted (services/leadDeletion.service.ts).
 
   async count(where?: Prisma.LeadWhereInput, tx: Tx | typeof prisma = prisma): Promise<number> {
     return tx.lead.count({ where });

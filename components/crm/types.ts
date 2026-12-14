@@ -38,6 +38,7 @@ export interface LeadFiltersState {
   city: string;
   assignedToId: string;
   sourceType: SourceType | '';
+  archived: boolean; // the founder's Archived view (6 Dec 2026)
 }
 
 export const PIPELINE_STAGES: PipelineStage[] = [

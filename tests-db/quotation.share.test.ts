@@ -99,12 +99,12 @@ dbDescribe('CRM quotation sharing (real database)', () => {
     expect((await errorOf(app.quotationService.cancelShare(q.id, null)))?.name).toBe('ConflictError');
   });
 
-  test('"Open WhatsApp again": a new link for a ready quote, the earlier one stops working, still not SENT', async () => {
+  test('"Open WhatsApp again": a new link for a ready quote, the earlier one keeps working too (6 Dec 2026), still not SENT', async () => {
     const { q } = await draftFor();
     const first = await app.quotationService.prepareShare(q.id, null);
     const second = await app.quotationService.issueCustomerLink(q.id, null);
     expect(await statusOf(q.id)).toBe('READY_TO_SHARE');
-    expect(await onLink(first.token, () => proposalService.view(first.token, { trackView: false })).catch(() => null)).toBeNull();
+    expect((await onLink(first.token, () => proposalService.view(first.token, { trackView: false })))?.state).toBe('OPEN');
     expect((await onLink(second.token, () => proposalService.view(second.token, { trackView: false })))?.state).toBe('OPEN');
   });
 

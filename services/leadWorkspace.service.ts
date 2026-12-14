@@ -57,6 +57,7 @@ export interface LeadWorkspace {
     lostReasonDetail: string | null;
     holdReason: string | null;
     createdAt: Date;
+    archivedAt: Date | null; // archived by the founder: out of the lists, nothing deleted, can be restored
     // Set once this subject has converted (domain-model.md §5.1) — presence
     // alone is what the UI uses to render the read-only banner + link
     // forward; absence means the mutation controls (stage/assign/task) stay live.
@@ -356,6 +357,7 @@ export const leadWorkspaceService = {
         lostReasonDetail: subject.lostReasonDetail,
         holdReason: subject.holdReason,
         createdAt: subject.createdAt,
+        archivedAt: subject.archivedAt,
         wedding: wedding
           ? {
               id: wedding.id,

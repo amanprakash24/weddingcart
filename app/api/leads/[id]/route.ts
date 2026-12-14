@@ -1,17 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { leadService } from '@/services/lead.service';
-import { requireAdmin } from '@/lib/adminAuth';
+import { getSession } from '@/lib/auth/session';
+import { hasSuperAdmin } from '@/lib/auth/permissions';
 import { handleApiError } from '@/lib/errors';
 import { platformScoped } from '@/lib/ownership/entry';
+import { leadDeletionService } from '@/services/leadDeletion.service';
 
+// DELETE /api/leads/[id] — the older admin screen's "Archive" for a popup lead. Since 6 Dec 2026 a lead is archived, never deleted,
+// exactly as "Archive this lead" in the CRM (services/leadDeletion.service.ts): the founder only, a customer record is refused, and
+// its history and any shared links are kept.
 async function handleDELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await requireAdmin())) {
-    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
-  }
+  const session = await getSession();
+  const actor = session?.user?.id && hasSuperAdmin(session.user.roles) ? session.user.id : null;
+  if (!actor) return NextResponse.json({ success: false, error: 'Only the founder can archive a lead' }, { status: 403 });
   try {
     const { id } = await params;
-    await leadService.delete(id);
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, data: await leadDeletionService.remove(actor, 'LEAD', id) });
   } catch (err) {
     return handleApiError(err);
   }

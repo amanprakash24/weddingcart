@@ -49,6 +49,7 @@ export interface LeadWorkspace {
     lostReasonDetail: string | null;
     holdReason: string | null;
     createdAt: string;
+    archivedAt: string | null;
     wedding: { id: string; weddingNumber: string } | null;
     hasAcceptedQuotation: boolean;
   };
@@ -112,6 +113,7 @@ export interface WorkspaceQuotation {
     description: string;
     category: string | null;
     functionLabel: string | null;
+    customFunction?: boolean; // D6: functionLabel is a custom-named function
     eventDate: string | null; // ISO; the day this line happens (PR A)
     arrangedBySs?: boolean; // Shaadi Shopping arranges it itself (PR A correction)
     vendorId: string | null;

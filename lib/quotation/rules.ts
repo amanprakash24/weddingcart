@@ -59,16 +59,6 @@ export function evaluateDeletable(status: QuotationStatus): Error | null {
   return new ConflictError('Only a draft quotation can be deleted — a sent quotation is kept as history');
 }
 
-// Used by the Lead/Enquiry/Consultation delete guards.
-export function quotationDeleteBlock(sourceLabel: string, quotationCount: number): Error | null {
-  if (quotationCount > 0) {
-    return new ConflictError(
-      `Cannot delete: this ${sourceLabel} has ${quotationCount} quotation(s) — quotations are kept as a commercial record`
-    );
-  }
-  return null;
-}
-
 // ---------------------------------------------------------------------------
 // S2 — lifecycle (docs/wedding-os/08-quotation.md §3): send, accept, reject, revise, expire.
 // ---------------------------------------------------------------------------

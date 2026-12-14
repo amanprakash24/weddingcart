@@ -74,3 +74,19 @@ export async function generateWorkOrderNumber(tx: Tx): Promise<string> {
   });
   return nextSequenceNumber(bucket, last?.number ?? null);
 }
+
+// CXL-YYYYMM-NNNN: an invoice cancellation is its own document (PR #288, 6 Dec 2026).
+export async function generateCancellationNumber(tx: Tx): Promise<string> {
+  const bucket = monthBucket(documentPrefix(await currentBusiness(), 'CXL'));
+  await lockNumberBucket(tx, bucket);
+  const [last] = await tx.invoiceCancellation.findMany({ where: { number: { startsWith: bucket } }, orderBy: { number: 'desc' }, take: 1, select: { number: true } });
+  return nextSequenceNumber(bucket, last?.number ?? null);
+}
+
+// CHG-YYYYMM-NNNN: an extra or change after booking (PR #288, 6 Dec 2026).
+export async function generateChangeRequestNumber(tx: Tx): Promise<string> {
+  const bucket = monthBucket(documentPrefix(await currentBusiness(), 'CHG'));
+  await lockNumberBucket(tx, bucket);
+  const [last] = await tx.changeRequest.findMany({ where: { number: { startsWith: bucket } }, orderBy: { number: 'desc' }, take: 1, select: { number: true } });
+  return nextSequenceNumber(bucket, last?.number ?? null);
+}
