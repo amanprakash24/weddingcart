@@ -13,6 +13,7 @@ import { toVenueView } from '@/lib/listing/venueView';
 import { toListing } from '@/lib/listing/venueListing';
 import type { Vendor } from '@/types';
 import { SITE_URL } from '@/lib/site/siteUrl';
+import { venueMapSchema } from '@/lib/location/mapSchema';
 
 // The master venue page (founder-approved design, 19 Nov 2026): every published venue, at /venues/<slug>, rendered by
 // the one template in components/listing/VenuePage.tsx from its own listing. A new venue needs no new page.
@@ -88,6 +89,9 @@ export default async function VenueSlugPage({ params }: { params: Promise<{ slug
     url,
     address: { '@type': 'PostalAddress', streetAddress: view.address, addressLocality: row.city, addressCountry: 'IN' },
     ...(row.guestCapacity ? { maximumAttendeeCapacity: row.guestCapacity } : {}),
+    // 14 Dec 2026: the venue's own Google Maps place (its Google Business Profile), so Google can tie this page to that
+    // business. Only the link the venue or team entered — never a search link made up from the address.
+    ...venueMapSchema(row.mapLink),
     ...(row.reviewCount > 0 ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: row.rating, reviewCount: row.reviewCount, bestRating: 5 } } : {}),
   };
   const cityCrumb = venueCityCrumb(row.city);
