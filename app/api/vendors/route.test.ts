@@ -30,7 +30,6 @@ const VALID_BODY = {
   categoryId: CATEGORY_ID,
   city: 'Patna',
   address: 'Test address',
-  area: 'Danapur',
   priceMin: 50000,
   priceMax: 200000,
   priceUnit: 'PACKAGE',
@@ -62,6 +61,15 @@ describe('POST /api/vendors', () => {
     expect(create).toHaveBeenCalledTimes(1);
     expect(create.mock.calls[0]?.[0]).toMatchObject({ categoryId: CATEGORY_ID });
     expect(create.mock.calls[0]?.[0]).not.toMatchObject({ categoryId: 'venue' });
+  });
+
+  test('typed area text is never stored as is: the area comes from the Areas list (10 Dec 2026)', async () => {
+    create.mockClear();
+    const res = await POST(postRequest({ ...VALID_BODY, area: 'Anything Typed' }));
+    expect(res.status).toBe(201);
+    expect(create.mock.calls[0]?.[0]).not.toHaveProperty('area');
+    const bad = await POST(postRequest({ ...VALID_BODY, areaId: 'not-an-id' }));
+    expect(bad.status).toBe(400);
   });
 
   test('passes service errors through handleApiError instead of the old generic response', async () => {

@@ -10,6 +10,8 @@ import { VENUE_SLUG } from '@/lib/vendorCategories/blocks';
 import { writeCategoryPricing, ownPackageImage } from '@/services/vendorCategory.service';
 import { applyVenueSection } from '@/services/venueProperty.service';
 import { actorName, recordVersion } from '@/services/profileVersionRecord';
+import { cityKey } from '@/lib/areas/areas';
+import { relinkVendorArea, resolveAreaChoice, setVendorArea } from '@/services/area.service';
 
 export { recordVersion };
 
@@ -30,7 +32,7 @@ async function currentOf(db: Tx | typeof prisma, vendorId: string): Promise<Curr
   const v = await db.vendor.findUnique({
     where: { id: vendorId },
     select: {
-      name: true, description: true, address: true, city: true, mapLink: true,
+      name: true, description: true, address: true, city: true, mapLink: true, areaId: true, area: true,
       propertyType: true, facilities: true, parkingCars: true, powerBackup: true, alcoholAllowed: true, outsideCaterers: true, outsideDecorators: true,
       sameDayWeddings: true, sameDayShifts: true, concurrentSpaces: true, combinableSpaces: true, venueRestrictions: true,
       categories: { orderBy: [{ isPrimary: 'desc' }, { position: 'asc' }], select: { id: true, priceType: true, priceUnit: true, priceFrom: true, priceTo: true, answers: true, category: { select: { slug: true, name: true } }, packages: { where: { hidden: false }, select: { id: true, name: true, price: true } } } },
@@ -39,7 +41,7 @@ async function currentOf(db: Tx | typeof prisma, vendorId: string): Promise<Curr
   });
   if (!v) throw new NotFoundError('Vendor', vendorId);
   return {
-    profile: { name: v.name, description: v.description, address: v.address, city: v.city, mapLink: v.mapLink },
+    profile: { name: v.name, description: v.description, address: v.address, city: v.city, mapLink: v.mapLink, area: { id: v.areaId, name: v.area ?? '' } },
     categories: v.categories.map((c) => ({ id: c.id, name: c.category.name, pricing: c, packages: c.packages, answers: c.answers })),
     spaces: v.business?.spaces ?? [],
     rooms: v.business?.roomTypes ?? [],
@@ -67,7 +69,18 @@ export async function applyUpdate(tx: Tx, app: { id: string; listingId: string |
   const check = checkUpdate(toInput(app.proposed as Proposed), cur.rows, cur.hasVenue, (url) => photos.has(url) || ownPackageImage(url));
   if (!check.ok) throw new ValidationError(`This update no longer fits the listing: ${check.error}`);
   const p = check.value;
-  if (p.profile) await tx.vendor.update({ where: { id: vendorId }, data: p.profile });
+  if (p.profile) {
+    const { area, ...fields } = p.profile;
+    if (Object.keys(fields).length) await tx.vendor.update({ where: { id: vendorId }, data: fields });
+    // The area (10 Dec 2026): resolved in the listing's city as it is now; a typed name becomes a suggestion on the Areas screen.
+    if (area) {
+      const city = (await tx.vendor.findUniqueOrThrow({ where: { id: vendorId }, select: { city: true } })).city;
+      await setVendorArea(tx, vendorId, await resolveAreaChoice(tx, city, area.id ? { areaId: area.id, suggestion: '' } : { areaId: null, suggestion: area.name }, 'vendor'));
+    } else if (fields.city !== undefined) {
+      const v = await tx.vendor.findUniqueOrThrow({ where: { id: vendorId }, select: { city: true, areaRef: { select: { city: true } } } });
+      if (v.areaRef && v.areaRef.city !== cityKey(v.city)) await setVendorArea(tx, vendorId, null);
+    }
+  }
   for (const [rowId, c] of Object.entries(p.categories ?? {})) {
     const row = await tx.vendorCategory.findFirstOrThrow({ where: { id: rowId, vendorId }, select: { id: true, vendorId: true, isPrimary: true } });
     await writeCategoryPricing(tx, row, c.pricing, c.packages, c.answers);
@@ -92,7 +105,7 @@ export async function applyUpdate(tx: Tx, app: { id: string; listingId: string |
 // A stored proposal read back as input (so it is checked once more at approval).
 function toInput(p: Proposed): UpdateInput {
   return {
-    profile: p.profile ?? null,
+    profile: p.profile ? (({ area, ...rest }) => ({ ...rest, ...(area ? { areaId: area.id ?? '', areaSuggestion: area.id ? '' : area.name } : {}) }))(p.profile) : null,
     categories: p.categories ? Object.fromEntries(Object.entries(p.categories).map(([k, c]) => [k, { pricing: c.pricing, packages: c.packages.map((x) => ({ ...x, id: x.id })), answers: c.answers }])) : null,
     venue: p.venue ? (p.venue as unknown as UpdateInput['venue']) : null,
     note: p.note,
@@ -133,6 +146,8 @@ export const vendorProfileVersionService = {
         // a version without a map link (older, or none set) restores to none (9 Dec 2026)
         data: { name, city, address, area, description, features, image, images, virtualTourVideo, priceMin, priceMax, priceUnit: priceUnit as never, guestCapacity, venueType, mapLink: mapLink ?? '', ...(venueFields as object) },
       });
+      // Versions keep the area's NAME: link the listing to the area with that name in its city (none if there is no such area).
+      await relinkVendorArea(tx, vendorId);
       const rows = await tx.vendorCategory.findMany({ where: { vendorId }, select: { id: true, categoryId: true } });
       for (const c of snap.categories) {
         const r = rows.find((x) => x.categoryId === c.categoryId);
@@ -202,7 +217,7 @@ export const vendorListingService = {
     const v = await prisma.vendor.findUniqueOrThrow({
       where: { id: vendorId },
       select: {
-        slug: true, name: true, description: true, address: true, city: true, mapLink: true, profileVersion: true, image: true, images: true,
+        slug: true, name: true, description: true, address: true, city: true, mapLink: true, areaId: true, area: true, profileVersion: true, image: true, images: true,
         category: { select: { slug: true } },
         categories: {
           orderBy: [{ isPrimary: 'desc' }, { position: 'asc' }],
@@ -347,6 +362,13 @@ export const vendorListingService = {
       const photos = await publicPhotos(tx, vendorId);
       const check = checkUpdate(input, cur.rows, cur.hasVenue, (url) => photos.has(url) || ownPackageImage(url));
       if (!check.ok) throw new ValidationError(check.error);
+      // A picked area must be an approved area of the listing's city (or the city sent with it); its name is kept for the review page.
+      const pickedArea = check.value.profile?.area?.id;
+      if (pickedArea) {
+        const a = await tx.area.findUnique({ where: { id: pickedArea }, select: { name: true, city: true, status: true } });
+        if (!a || a.status !== 'ACTIVE' || a.city !== cityKey(check.value.profile?.city ?? cur.profile.city)) throw new ValidationError('Please pick your area again: it is not in the list for this city.');
+        check.value.profile!.area = { id: pickedArea, name: a.name };
+      }
       if (changesOf(check.value, cur).length === 0) throw new ValidationError('Nothing was changed.');
       const open = await tx.vendorApplication.count({ where: { kind: 'UPDATE', listingId: vendorId, status: { in: ['NEW', 'ON_HOLD', 'INFO_NEEDED'] } } });
       if (open >= 5) throw new ConflictError('Five changes are already waiting for review. Please wait for the team to look at them.');

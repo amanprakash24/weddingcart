@@ -7,12 +7,13 @@
 // categories are changed by the team. Nothing here writes anything; the service applies it only when a team member approves.
 
 import { checkMapLink } from '@/lib/location/mapLink';
+import { checkAreaChoice } from '@/lib/areas/areas';
 import { checkPackages, checkPricing, priceLine, type CategoryPackage, type PackageInput, type Pricing, type PricingInput } from '@/lib/vendorCategories/pricing';
 import { checkAnswers, type Answers } from '@/lib/vendorCategories/questions';
 import { capacityLine, checkVenue, type Venue, type VenueInput } from '@/lib/venue/property';
 
 export interface UpdateInput {
-  profile?: { name?: unknown; description?: unknown; address?: unknown; city?: unknown; mapLink?: unknown } | null;
+  profile?: { name?: unknown; description?: unknown; address?: unknown; city?: unknown; mapLink?: unknown; areaId?: unknown; areaSuggestion?: unknown } | null;
   categories?: Record<string, { pricing?: PricingInput | null; packages?: (PackageInput & { id?: string | null })[] | null; answers?: unknown } | null> | null;
   venue?: VenueInput | null;
   note?: unknown; // the vendor's note to the team
@@ -25,11 +26,15 @@ export interface ProposedCategory {
 }
 
 export interface Proposed {
-  profile?: { name?: string; description?: string; address?: string; city?: string; mapLink?: string };
+  // area (10 Dec 2026): one picked from the list (id; its name is filled in by the service for the review page), a typed name not in
+  // the list (id null; matched or made a suggestion on approval), or { id: null, name: '' } to take the area off.
+  profile?: { name?: string; description?: string; address?: string; city?: string; mapLink?: string; area?: ProposedArea };
   categories?: Record<string, ProposedCategory>; // keyed by the listing's category ROW id (vendor_categories.id)
   venue?: Venue;
   note?: string;
 }
+
+export type ProposedArea = { id: string | null; name: string };
 
 type Row = { id: string; slug: string; name: string; packageIds: string[] };
 type Result<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -55,6 +60,11 @@ export function checkUpdate(input: UpdateInput | null | undefined, rows: readonl
       const link = checkMapLink(input.profile.mapLink);
       if (!link.ok) return link;
       profile.mapLink = link.value;
+    }
+    if (input.profile.areaId !== undefined || input.profile.areaSuggestion !== undefined) {
+      const area = checkAreaChoice({ areaId: input.profile.areaId, areaSuggestion: input.profile.areaSuggestion });
+      if (!area.ok) return area;
+      profile.area = { id: area.value.areaId, name: area.value.suggestion };
     }
     if (Object.keys(profile).length) out.profile = profile;
   }
@@ -95,7 +105,7 @@ export function checkUpdate(input: UpdateInput | null | undefined, rows: readonl
 
 // What a team member reads on the review page: only what differs from the live listing, one line each.
 export interface Current {
-  profile: { name: string; description: string; address: string; city: string; mapLink?: string };
+  profile: { name: string; description: string; address: string; city: string; mapLink?: string; area?: ProposedArea };
   categories: { id: string; name: string; pricing: Parameters<typeof priceLine>[0]; packages: { id: string; name: string; price: number }[]; answers: unknown }[];
   spaces: { id: string; publicName: string | null; seatedCapacity: number | null; floatingCapacity: number | null; showPublicly: boolean }[];
   rooms: { name: string; count: number; active: boolean }[];
@@ -112,6 +122,15 @@ const short = (s: string) => (s.length > 60 ? `${s.slice(0, 57)}…` : s);
 export function changesOf(p: Proposed, cur: Current): string[] {
   const lines: string[] = [];
   for (const [k, v] of Object.entries(p.profile ?? {}) as [keyof Current['profile'], string][]) {
+    if (k === 'area') {
+      const to = p.profile?.area;
+      const now = cur.profile.area;
+      if (!to || (to.id ? to.id === now?.id : !to.name && !now?.id && !now?.name)) continue;
+      if (!to.id && to.name && now?.name && to.name.toLowerCase() === now.name.toLowerCase()) continue;
+      const after = to.id ? to.name || 'another area' : to.name ? `${to.name} (typed: not in the list yet)` : '—';
+      lines.push(`Area: “${now?.name || '—'}” → “${after}”`);
+      continue;
+    }
     if (v === (cur.profile[k] ?? '')) continue;
     if (k === 'mapLink') lines.push(v ? 'Google Maps link: set to a new link' : 'Google Maps link: removed');
     else lines.push(k === 'description' ? 'About: rewritten' : `${k[0].toUpperCase()}${k.slice(1)}: “${short(cur.profile[k] || '—')}” → “${short(v)}”`);

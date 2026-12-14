@@ -1,4 +1,6 @@
 import { checkMapLink } from '@/lib/location/mapLink';
+import { checkAreaChoice } from '@/lib/areas/areas';
+import { areaService } from '@/services/area.service';
 import { NextRequest, NextResponse } from 'next/server';
 import { vendorService } from '@/services/vendor.service';
 import { requireAdmin } from '@/lib/adminAuth';
@@ -97,7 +99,6 @@ async function handlePOST(req: NextRequest) {
       categoryId,
       city,
       address,
-      area,
       mapEmbedUrl,
       priceMin,
       priceMax,
@@ -117,6 +118,11 @@ async function handlePOST(req: NextRequest) {
     // The listing's own Google Maps link (9 Dec 2026): only a Google Maps address, or "" to clear it; left out = unchanged.
     const mapLinkCheck = body.mapLink === undefined ? null : checkMapLink(body.mapLink);
     if (mapLinkCheck && !mapLinkCheck.ok) return NextResponse.json({ success: false, error: mapLinkCheck.error, issues: [{ path: ['mapLink'], message: mapLinkCheck.error }] }, { status: 400 });
+    // The area (10 Dec 2026): picked from the Areas list, or a new name the team types (added to the list). Never free text on the
+    // listing itself: `area` is always the chosen area's name (services/area.service.ts).
+    const areaChoice = checkAreaChoice({ areaId: body.areaId, areaSuggestion: body.areaSuggestion });
+    if (!areaChoice.ok) return NextResponse.json({ success: false, error: areaChoice.error, issues: [{ path: ['area'], message: areaChoice.error }] }, { status: 400 });
+    await areaService.checkForCity(areaChoice.value, city);
 
     const vendor = await vendorService.create({
       name,
@@ -126,7 +132,6 @@ async function handlePOST(req: NextRequest) {
       categoryId,
       city,
       address,
-      area,
       mapEmbedUrl,
       ...(mapLinkCheck?.ok ? { mapLink: mapLinkCheck.value } : {}),
       priceMin,
@@ -147,6 +152,7 @@ async function handlePOST(req: NextRequest) {
     if (Array.isArray(faqs) && faqs.length) {
       await vendorService.update(vendor.id, {}, { faqs });
     }
+    if (areaChoice.value.areaId || areaChoice.value.suggestion) await areaService.setForListing(vendor.id, areaChoice.value);
 
     return NextResponse.json(
       { success: true, data: vendor },

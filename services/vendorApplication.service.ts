@@ -1,4 +1,6 @@
 import { checkMapLink } from '@/lib/location/mapLink';
+import { checkAreaChoice, cityKey } from '@/lib/areas/areas';
+import { resolveAreaChoice, setVendorArea } from '@/services/area.service';
 import {
   vendorApplicationRepository,
   type VendorApplicationWithCategory,
@@ -40,6 +42,8 @@ export interface VendorApplicationCreateData {
   city: string;
   address?: string; // full address (9 Dec 2026); required for a venue
   mapLink?: string; // own Google Maps link, checked by lib/location/mapLink.ts
+  areaId?: string; // the area picked from the list (10 Dec 2026)
+  areaSuggestion?: string; // or the area's name, typed when it is not in the list
   priceMin?: number;
   priceMax?: number;
   experience?: string;
@@ -221,6 +225,13 @@ export const vendorApplicationService = {
     if (chosen[0]?.slug === 'venue' && address.length < 5) throw new ValidationError("Please add the venue's full address.");
     const mapLink = checkMapLink(data.mapLink);
     if (!mapLink.ok) throw new ValidationError(mapLink.error);
+    // The area: a picked one must be an approved area of this city; a typed name waits for the team (made a suggestion on approval).
+    const areaChoice = checkAreaChoice({ areaId: data.areaId, areaSuggestion: data.areaSuggestion });
+    if (!areaChoice.ok) throw new ValidationError(areaChoice.error);
+    if (areaChoice.value.areaId) {
+      const a = await prisma.area.findUnique({ where: { id: areaChoice.value.areaId }, select: { city: true, status: true } });
+      if (!a || a.status !== 'ACTIVE' || a.city !== cityKey(data.city)) throw new ValidationError('Please pick your area again: it is not in the list for this city.');
+    }
 
     return vendorApplicationRepository.create({
       businessName: data.businessName,
@@ -233,6 +244,8 @@ export const vendorApplicationService = {
       city: data.city,
       address,
       mapLink: mapLink.value,
+      ...(areaChoice.value.areaId ? { areaRef: { connect: { id: areaChoice.value.areaId } } } : {}),
+      areaSuggestion: areaChoice.value.suggestion,
       priceMin: mainPrice?.priceMin ?? data.priceMin,
       priceMax: mainPrice?.priceMax ?? data.priceMax,
       experience: data.experience,
@@ -306,6 +319,10 @@ export const vendorApplicationService = {
       const blocker = approvalBlocker(media);
       if (blocker) throw new ValidationError(blocker);
       const vendor = await approveVendorApplication(existing, media, tx);
+      // The registration's area (10 Dec 2026): the picked one, or the typed name — an existing area with that name or spelling,
+      // else a new suggestion for the team's Areas screen.
+      const area = await resolveAreaChoice(tx, existing.city, existing.areaId ? { areaId: existing.areaId, suggestion: '' } : { areaId: null, suggestion: existing.areaSuggestion }, 'vendor');
+      if (area) await setVendorArea(tx, vendor.id, area);
       const issuedLoginCode = await provisionVendorAccount(existing.ownerPhone, vendor.id, tx);
       await provisionVendorCapabilities(existing.capabilities, vendor.id, tx);
       // The primary category row is written by the database when the listing is created; the "also offer" ones are added here.
@@ -423,7 +440,7 @@ export const vendorApplicationService = {
   async review(id: string) {
     const app = await prisma.vendorApplication.findUnique({
       where: { id },
-      include: { category: { select: { id: true, slug: true, name: true } }, media: { orderBy: [{ kind: 'asc' }, { position: 'asc' }, { id: 'asc' }] }, vendor: { select: { slug: true, category: { select: { slug: true } } } } },
+      include: { category: { select: { id: true, slug: true, name: true } }, media: { orderBy: [{ kind: 'asc' }, { position: 'asc' }, { id: 'asc' }] }, vendor: { select: { slug: true, category: { select: { slug: true } } } }, areaRef: { select: { name: true, status: true } } },
     });
     if (!app) return null;
     const extra = await prisma.category.findMany({ where: { id: { in: app.additionalCategoryIds } }, select: { id: true, slug: true, name: true } });

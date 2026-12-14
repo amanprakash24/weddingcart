@@ -1,6 +1,7 @@
 'use client';
 
 import { MAP_LINK_HELP } from '@/lib/location/mapLink';
+import AreaPicker, { areaPayload, NO_AREA, type AreaValue } from '@/components/AreaPicker';
 import { useState, useEffect, useRef } from 'react';
 import ListingCategories from '@/components/admin/ListingCategories';
 import ListingPricing from '@/components/admin/ListingPricing';
@@ -22,10 +23,6 @@ interface FaqForm { question: string; answer: string; }
 const EMPTY_PACKAGE: PackageForm = { name: '', price: '', description: '', features: '', isPopular: false, image: '' };
 const EMPTY_FAQ: FaqForm = { question: '', answer: '' };
 const CITIES = ['Patna', 'Delhi', 'Mumbai', 'Jaipur', 'Bangalore', 'Chennai', 'Hyderabad', 'Kolkata', 'Udaipur', 'Goa'];
-// Drives the /venues/patna/{area} local-SEO pages — a dropdown, not free text, so a vendor's area
-// always matches one of those pages' own labels exactly (no "Danapur" vs "danapur" vs "Danapur, Patna"
-// mismatches). Add a page + a label here together if a new locality is ever built.
-const PATNA_AREAS = ['Danapur', 'Saguna Mor', 'Boring Road', 'Bailey Road', 'Kankarbagh'];
 const PRICE_UNITS: { value: string; label: string }[] = [
   { value: '', label: 'Not set — no unit shown' },
   { value: 'PER_PLATE', label: 'Per plate (catering included)' },
@@ -42,7 +39,7 @@ interface Category { id: string; name: string; slug: string; }
 
 const EMPTY_FORM = {
   name: '', ownerName: '', ownerPhone: '', ownerEmail: '',
-  category: '', city: 'Patna', address: '', mapLink: '', area: '',
+  category: '', city: 'Patna', address: '', mapLink: '', area: NO_AREA as AreaValue,
   priceMin: '', priceMax: '', priceUnit: '', guestCapacity: '', venueType: '', defaultTerms: '',
   description: '', features: '', isFeatured: false, status: 'DRAFT',
   virtualTourVideo: '',
@@ -69,7 +66,8 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
   const populateForm = (v: AnyRecord) => {
     setForm({
       name: v.name || '', ownerName: v.ownerName || '', ownerPhone: v.ownerPhone || '', ownerEmail: v.ownerEmail || '',
-      category: v.category || '', city: v.city || 'Patna', address: v.address || '', mapLink: v.mapLink || '', area: v.area || '',
+      category: v.category || '', city: v.city || 'Patna', address: v.address || '', mapLink: v.mapLink || '',
+      area: v.areaId ? { areaId: v.areaId, areaSuggestion: '', label: v.area || '' } : v.area ? { areaId: '', areaSuggestion: v.area, label: v.area } : NO_AREA,
       priceMin: String(v.priceMin ?? ''), priceMax: String(v.priceMax ?? ''), priceUnit: v.priceUnit || '',
       guestCapacity: v.guestCapacity != null ? String(v.guestCapacity) : '', venueType: v.venueType || '', defaultTerms: v.defaultTerms || '',
       description: v.description || '', features: (v.features || []).join(', '),
@@ -151,7 +149,7 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
         city: form.city,
         address: form.address.trim(),
         mapLink: form.mapLink.trim(),
-        area: form.area || undefined,
+        ...areaPayload(form.area),
         priceMin: Number(form.priceMin),
         priceMax: Number(form.priceMax),
         priceUnit: form.priceUnit || undefined,
@@ -266,7 +264,7 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
               {vendorId && <ListingCategories vendorId={vendorId} categories={categories} />}
               <div>
                 <label className={labelCls}>City <span className="text-rose-500">*</span></label>
-                <select value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className={inputCls}>
+                <select value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value, area: e.target.value === form.city ? form.area : NO_AREA })} className={inputCls}>
                   {CITIES.map((c) => <option key={c}>{c}</option>)}
                 </select>
               </div>
@@ -280,15 +278,11 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
                 <input value={form.mapLink} onChange={(e) => setForm({ ...form, mapLink: e.target.value })}
                   className={inputCls} placeholder="https://maps.app.goo.gl/…" inputMode="url" />
               </div>
-              {form.city === 'Patna' && (
-                <div>
-                  <label className={labelCls}>Patna Locality Page <span className="text-gray-400 font-normal">(optional — only pick this if the venue is actually in that locality)</span></label>
-                  <select value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} className={inputCls}>
-                    <option value="">Not set — won&apos;t appear on any locality page</option>
-                    {PATNA_AREAS.map((a) => <option key={a} value={a}>{a}</option>)}
-                  </select>
-                </div>
-              )}
+              <div>
+                <label htmlFor="admin-area" className={labelCls}>Area / locality <span className="text-gray-400 font-normal">(from the Areas list; only if the listing is really in that area)</span></label>
+                <AreaPicker id="admin-area" by="team" city={form.city} value={form.area} onChange={(area) => setForm((f) => ({ ...f, area }))} inputClassName={inputCls} />
+                <p className="mt-1 text-xs text-gray-400">Clear the box for no area. Manage the list on <a href="/admin/areas" className="underline">Areas</a>.</p>
+              </div>
               <div>
                 <label className={labelCls}>Contact Person</label>
                 <input value={form.ownerName} onChange={(e) => setForm({ ...form, ownerName: e.target.value })}

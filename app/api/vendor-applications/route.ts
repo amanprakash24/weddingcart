@@ -60,6 +60,9 @@ const schema = z.object({
   // Full address and own Google Maps link (9 Dec 2026): the link is checked by lib/location/mapLink.ts in the service.
   address: z.string().trim().max(300).optional(),
   mapLink: z.string().trim().max(500).optional(),
+  // Area (10 Dec 2026): one picked from the list, or the name typed when it is not there (lib/areas/areas.ts checks it).
+  areaId: z.string().trim().max(60).optional(),
+  areaSuggestion: z.string().max(200).optional(),
   priceMin: z.coerce.number().int().min(0).optional(),
   priceMax: z.coerce.number().int().min(0).optional(),
   experience: z.string().trim().optional(),
@@ -154,6 +157,8 @@ async function handlePOST(req: NextRequest) {
       city: parsed.city,
       address: parsed.address,
       mapLink: parsed.mapLink,
+      areaId: parsed.areaId,
+      areaSuggestion: parsed.areaSuggestion,
       priceMin: parsed.priceMin,
       priceMax: parsed.priceMax,
       experience: parsed.experience,
