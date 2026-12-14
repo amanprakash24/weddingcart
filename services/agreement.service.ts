@@ -165,7 +165,7 @@ export async function loadAgreementMoney(key: AgreementKey, now: Date = new Date
   // a confirmation's agreement is always made with it, so its preview total is its own; the whole quotation's is the quotation's
   const confirmation = ref.confirmationId ? await prisma.confirmation.findUnique({ where: { id: ref.confirmationId }, select: { total: true, number: true } }) : null;
   const invoices = await prisma.invoice.findMany({ where: agreementInvoicesWhere(ref), include: { payments: { orderBy: { paidAt: 'asc' } } }, orderBy: { createdAt: 'asc' } });
-  const names = await resolveUserNames(invoices.flatMap((i) => i.payments.map((p) => p.recordedById)));
+  const names = await resolveUserNames(invoices.flatMap((i) => i.payments.flatMap((p) => [p.recordedById, p.reversedById])));
   const booking = agreement?.bookingId ? await prisma.booking.findUnique({ where: { id: agreement.bookingId }, select: { id: true, status: true } }) : ref.confirmationId ? null : await prisma.booking.findFirst({ where: { quotationId }, select: { id: true, status: true } });
   const weddingId = invoices.find((i) => i.weddingId)?.weddingId ?? null;
   const bookingConfirmed = weddingId !== null || agreement?.confirmedAt != null || booking?.status === 'CONFIRMED';
@@ -184,7 +184,7 @@ export async function loadAgreementMoney(key: AgreementKey, now: Date = new Date
       gstAmount: i.gstEnabled ? i.gstAmount : 0,
       sellerGstin: i.sellerGstin,
       creditedAmount: i.creditedAmount,
-      payments: i.payments.map((p) => ({ id: p.id, amount: p.amount, method: p.method, status: p.status, paidAt: p.paidAt, reference: p.reference, recordedByName: p.recordedById ? (names.get(p.recordedById) ?? null) : null, receiptId: p.receiptId })),
+      payments: i.payments.map((p) => ({ id: p.id, amount: p.amount, method: p.method, status: p.status, paidAt: p.paidAt, reference: p.reference, recordedByName: p.recordedById ? (names.get(p.recordedById) ?? null) : null, receiptId: p.receiptId, reversedAt: p.reversedAt, reversalReason: p.reversalReason, reversedByName: p.reversedById ? (names.get(p.reversedById) ?? null) : null })),
     })),
     bookingConfirmed,
     weddingId,
@@ -246,7 +246,7 @@ export async function recordAgreementPayment(which: AgreementKey, input: RecordA
     if (!plan.ok) throw new ValidationError(plan.error);
 
     if (reference) {
-      const clash = await tx.payment.findFirst({ where: { reference: { equals: reference, mode: 'insensitive' }, invoice: { quotationId } }, select: { id: true } });
+      const clash = await tx.payment.findFirst({ where: { status: 'SUCCESS', reference: { equals: reference, mode: 'insensitive' }, invoice: { quotationId } }, select: { id: true } }); // a reversed entry frees its reference
       if (clash) throw new ValidationError(`The reference “${reference}” was already recorded for this agreement`);
     }
 

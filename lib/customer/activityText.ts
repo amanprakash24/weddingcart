@@ -7,7 +7,7 @@ const CUSTOMER_TEXT: Record<string, string> = {
   PAYMENT_RECEIVED: 'Payment received — thank you',
   VENDOR_CONFIRMED: 'A vendor confirmed your booking',
   VENDOR_DECLINED: 'A vendor could not take your booking — your coordinator will update you',
-  DOCUMENT_UPLOADED: 'A document was added to your wedding',
+  DOCUMENT_UPLOADED: 'A document was added to your event',
 };
 
 export function customerActivityText(type: string): string | null {

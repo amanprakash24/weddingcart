@@ -52,7 +52,7 @@ export default function CommissionCard({ commission }: { commission: NonNullable
       )}
 
       <p className="text-xs text-gray-400 mt-3 border-t border-gray-100 pt-3">
-        Weddings in progress: {commission.pendingWeddings}
+        Events in progress: {commission.pendingWeddings}
       </p>
     </div>
   );

@@ -34,7 +34,11 @@ export default function AdminShell({ children }: { children: ReactNode }) {
     if (isLogin) return;
     const read = () =>
       fetch('/api/admin/me')
-        .then((res) => res.json())
+        .then((res) => {
+          // Signed out on another device (or the account is gone): proxy.ts only checks the cookie, so the refusal shows up here.
+          if (res.status === 401) window.location.replace('/admin/login');
+          return res.json();
+        })
         .then((data) => {
           setRole(data.role ?? null);
           setMe(data.me ?? null);

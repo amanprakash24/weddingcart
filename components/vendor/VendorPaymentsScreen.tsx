@@ -93,7 +93,7 @@ export default function VendorPaymentsScreen({ totals, works }: { totals: Vendor
       {totals.awaitingPayable !== null && totals.awaitingPayable > 0 && <p className="text-xs text-[var(--color-text-muted)]">{inr(totals.awaitingPayable)} more once you confirm the bookings waiting for you.</p>}
 
       {shown.length === 0 ? (
-        <CardEmptyState title="No work from Shaadi Shopping yet" description="When Shaadi Shopping books you for a wedding, your amount and every payment show here." />
+        <CardEmptyState title="No work from Shaadi Shopping yet" description="When Shaadi Shopping books you for an event, your amount and every payment show here." />
       ) : (
         <>
           {[{ title: 'Waiting for you to confirm', list: waiting }, { title: 'Still to receive', list: open }, { title: 'Settled', list: settled }].map(({ title, list }) =>

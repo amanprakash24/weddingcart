@@ -41,8 +41,14 @@ const SELECT = {
 export function createVenueCollectionsService(deps: VenueCollectionsDeps = defaultDeps()) {
   return {
     async get(): Promise<VenueCollections> {
+      const [rows, business] = await Promise.all([this.rows(), deps.business()]);
+      return buildCollections(rows, deps.now(), { name: business.name, payOnLink: !!business.upiId });
+    },
+
+    // Each booking's figures with the payments actually received (also the "money in" of the cost sheet's month,
+    // services/venueCostSheet.service.ts — one source for what came in).
+    async rows(): Promise<CollectionRow[]> {
       const now = deps.now();
-      const business = await deps.business();
       const quotations = await deps.db.quotation.findMany({
         where: { status: 'ACCEPTED', consultationId: { not: null }, agreements: { some: { confirmationId: null } } },
         select: SELECT,
@@ -82,7 +88,7 @@ export function createVenueCollectionsService(deps: VenueCollectionsDeps = defau
           payments: money.payments.map((p) => ({ amount: p.amount, paidAt: p.paidAt })),
         });
       }
-      return buildCollections(rows, now, { name: business.name, payOnLink: !!business.upiId });
+      return rows;
     },
   };
 }

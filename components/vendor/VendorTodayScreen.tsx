@@ -7,6 +7,7 @@
 //   - /api/vendor-os/weddings     the business's own weddings (merged in by lib/vendor/ownWeddingsToday.ts)
 //   - /api/vendor-os/enquiries    each enquiry and its next step (lib/venue/enquiry.ts)
 //   - /api/vendor-os/collections  money still to collect and received this month (lib/venue/collections.ts)
+//   - /api/vendor-os/bills/summary  supplier bills overdue and due this week (lib/venue/bill.ts; shown only when something is owed)
 // A part this person may not see (the server answers 403) is simply left out — an employee never sees the money.
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -18,6 +19,7 @@ import { withOwnWeddings } from '@/lib/vendor/ownWeddingsToday';
 import type { VenueWeddingListItem } from '@/services/venueWedding.service';
 import type { VenueEnquiryListItem } from '@/services/venueEnquiry.service';
 import type { VenueCollections } from '@/lib/venue/collections';
+import type { ToPaySummary } from '@/lib/venue/bill';
 import { PRODUCT_NAME, productOfBusiness } from '@/lib/productName';
 
 export interface VendorIdentity {
@@ -168,6 +170,7 @@ export default function VendorTodayScreen(props: VendorTodayScreenProps) {
   const own = useApi<VenueWeddingListItem[]>('/api/vendor-os/weddings');
   const enquiries = useApi<VenueEnquiryListItem[]>('/api/vendor-os/enquiries');
   const money = useApi<VenueCollections>('/api/vendor-os/collections');
+  const bills = useApi<ToPaySummary>('/api/vendor-os/bills/summary');
   const { todaysServices, upcomingWeddings, upcomingCount } = withOwnWeddings(props, own ?? null);
   // India time on the server and in the browser alike, so both say the same; suppressHydrationWarning covers a minute ticking over.
   const now = greetingNow();
@@ -212,7 +215,7 @@ export default function VendorTodayScreen(props: VendorTodayScreenProps) {
           </p>
         </div>
         {stats > 0 && <div className={`mt-5 grid gap-3 ${stats > 2 ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-2'}`}>
-          {seesWeddings && <GlassStat delay={0.05} icon={<CalendarHeart className="h-4 w-4" aria-hidden />} label="Upcoming weddings" value={String(upcomingCount)} note={upcomingWeddings[0] ? `Next: ${upcomingWeddings[0].date}` : 'None booked yet'} />}
+          {seesWeddings && <GlassStat delay={0.05} icon={<CalendarHeart className="h-4 w-4" aria-hidden />} label="Upcoming events" value={String(upcomingCount)} note={upcomingWeddings[0] ? `Next: ${upcomingWeddings[0].date}` : 'None booked yet'} />}
           {seesEnquiries && <GlassStat delay={0.1} icon={<CircleAlert className="h-4 w-4" aria-hidden />} label="Need you today" value={enquiries === undefined ? '…' : String(needs.length)} note={todaysServices.length ? `${todaysServices.length} on today` : undefined} />}
           {seesMoney && (
             <>
@@ -253,7 +256,7 @@ export default function VendorTodayScreen(props: VendorTodayScreenProps) {
         )}
 
         {seesWeddings && (
-        <Panel title="Upcoming weddings" action={{ href: '/vendor/weddings', label: 'All weddings' }} delay={0.15}>
+        <Panel title="Upcoming events" action={{ href: '/vendor/weddings', label: 'All events' }} delay={0.15}>
           {todaysServices.length > 0 && (
             <ul className="flex flex-col gap-2">
               {todaysServices.map((s) => (
@@ -267,7 +270,7 @@ export default function VendorTodayScreen(props: VendorTodayScreenProps) {
             </ul>
           )}
           {upcomingWeddings.length === 0 && todaysServices.length === 0 ? (
-            <Empty>No weddings ahead yet. A booking you confirm shows here.</Empty>
+            <Empty>No events ahead yet. A booking you confirm shows here.</Empty>
           ) : (
             <ul className="flex flex-col">
               {upcomingWeddings.map((w) => {
@@ -294,7 +297,7 @@ export default function VendorTodayScreen(props: VendorTodayScreenProps) {
         )}
 
         {seesMoney && (
-          <Panel title="Money to collect" action={{ href: '/vendor/payments', label: 'Payments' }} delay={0.2}>
+          <Panel title="Money to collect" action={{ href: '/vendor/payments', label: 'Money' }} delay={0.2}>
             {money === undefined ? (
               <Empty>Loading…</Empty>
             ) : money.due.length === 0 ? (
@@ -323,6 +326,31 @@ export default function VendorTodayScreen(props: VendorTodayScreenProps) {
                 })}
               </ul>
             )}
+          </Panel>
+        )}
+
+        {bills && bills.owed > 0 && (
+          <Panel title="Bills to pay" action={{ href: '/vendor/payments?tab=topay', label: 'To pay' }} delay={0.22}>
+            <ul className="flex flex-col gap-2 text-sm">
+              {bills.overdueCount > 0 && (
+                <li className="flex items-baseline justify-between gap-3">
+                  <span className="font-semibold text-[var(--color-danger-text)]">
+                    Overdue · {bills.overdueCount} {bills.overdueCount === 1 ? 'bill' : 'bills'}
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums text-[var(--color-danger-text)]">{rupees(bills.overdue)}</span>
+                </li>
+              )}
+              <li className="flex items-baseline justify-between gap-3">
+                <span className="text-[var(--color-text-secondary)]">
+                  Due this week · {bills.dueSoonCount} {bills.dueSoonCount === 1 ? 'bill' : 'bills'}
+                </span>
+                <span className="shrink-0 tabular-nums text-[var(--color-text-primary)]">{rupees(bills.dueSoon)}</span>
+              </li>
+              <li className="flex items-baseline justify-between gap-3 border-t border-white/70 pt-2">
+                <span className="text-[var(--color-text-secondary)]">Owed to suppliers in all</span>
+                <span className="shrink-0 font-semibold tabular-nums text-[var(--color-text-primary)]">{rupees(bills.owed)}</span>
+              </li>
+            </ul>
           </Panel>
         )}
 

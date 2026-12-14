@@ -334,11 +334,11 @@ export function createVenueQuotationService(deps: VenueQuotationDeps = defaultDe
     async book(enquiryId: string, input: { weddingDate?: unknown }, actorId: string | null): Promise<VenueQuotationState> {
       const e = await enquiry(enquiryId);
       const q = await requireCurrent(enquiryId, 'book');
-      if (q.status !== 'ACCEPTED') throw new ConflictError('The couple has not accepted this quotation yet');
+      if (q.status !== 'ACCEPTED') throw new ConflictError('The customer has not accepted this quotation yet');
       const raw = typeof input.weddingDate === 'string' ? input.weddingDate.trim() : '';
       const weddingDate = raw ? resolveSourceDate(raw) : null;
-      if (raw && !weddingDate) throw new ValidationError('Pick the wedding date');
-      if (!weddingDate && !resolveSourceDate(e.weddingDate)) throw new ValidationError('Pick the wedding date');
+      if (raw && !weddingDate) throw new ValidationError('Pick the event date');
+      if (!weddingDate && !resolveSourceDate(e.weddingDate)) throw new ValidationError('Pick the event date');
       const v = await venue();
       await deps.quotations.createBooking(q.id, { weddingDate: weddingDate ?? undefined, city: e.city?.trim() ? undefined : (v.city ?? undefined) }, actorId);
       if (weddingDate && !e.weddingDate) await deps.db.consultation.update({ where: { id: enquiryId }, data: { weddingDate: raw } });
@@ -352,7 +352,7 @@ export function createVenueQuotationService(deps: VenueQuotationDeps = defaultDe
     // not be made never undoes the payment or the confirmation, and "Create the wedding" on the enquiry is the retry.
     async pay(enquiryId: string, input: Record<string, unknown>, actorId: string | null): Promise<PayResult> {
       const q = await requireCurrent(enquiryId, 'take a payment for');
-      if (q.status !== 'ACCEPTED') throw new ConflictError('The couple has not accepted this quotation yet');
+      if (q.status !== 'ACCEPTED') throw new ConflictError('The customer has not accepted this quotation yet');
       const before = await deps.money(q.id, deps.now());
       if (!before.exists || !before.bookingId) throw new ConflictError('Make the booking first — then record the payment');
       const checked = validateVenuePayment(input, istToday(deps.now()));
@@ -382,7 +382,7 @@ export function createVenueQuotationService(deps: VenueQuotationDeps = defaultDe
     // not found, with the reason the couple will read on their link. Another business's claim is "not found".
     async checkClaim(enquiryId: string, claimId: string, input: { received?: unknown; reason?: unknown }, actorId: string | null): Promise<VenueQuotationState> {
       const q = await requireCurrent(enquiryId, 'check a payment for');
-      if (q.status !== 'ACCEPTED') throw new ConflictError('The couple has not accepted this quotation yet');
+      if (q.status !== 'ACCEPTED') throw new ConflictError('The customer has not accepted this quotation yet');
       if (input.received === true) await deps.claims.verify(q.id, claimId, {}, actorId);
       else await deps.claims.reject(q.id, claimId, input.reason, actorId);
       return state(enquiryId);
@@ -393,9 +393,9 @@ export function createVenueQuotationService(deps: VenueQuotationDeps = defaultDe
     // gate re-checks the amount itself).
     async createWedding(enquiryId: string): Promise<VenueQuotationState> {
       const q = await requireCurrent(enquiryId, 'create the wedding for');
-      if (q.status !== 'ACCEPTED') throw new ConflictError('The couple has not accepted this quotation yet');
+      if (q.status !== 'ACCEPTED') throw new ConflictError('The customer has not accepted this quotation yet');
       const money = await deps.money(q.id, deps.now());
-      if (!money.exists || !money.bookingId) throw new ConflictError('Make the booking first — then the wedding can be created');
+      if (!money.exists || !money.bookingId) throw new ConflictError('Make the booking first — then the event can be created');
       if (!money.bookingConfirmed && !money.readyToConfirm) throw new ConflictError('The booking is not confirmed yet — record the payment that confirms it first');
       if (!money.weddingId) {
         await deps.confirmBooking(money.bookingId);

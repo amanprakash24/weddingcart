@@ -20,6 +20,7 @@ import { leadRepository } from '@/repositories/lead.repository';
 import { enquiryRepository } from '@/repositories/enquiry.repository';
 import { consultationRepository } from '@/repositories/consultation.repository';
 import { DEFAULT_MILESTONE_SEQUENCE } from '@/lib/wedding/timeline';
+import { isWeddingKind } from '@/lib/wedding/checklist';
 import { InvalidTransitionError, NotFoundError, ConversionLockedError } from '@/lib/errors';
 import type { SourceType } from '@/services/leadInbox.service';
 import { Prisma, type Wedding, type Lead, type Enquiry, type Consultation } from '@/generated/prisma/client';
@@ -27,7 +28,7 @@ import { weddingCustomerFields } from '@/lib/customer/weddingLink';
 import { PLATFORM_BUSINESS_ID } from '@/lib/ownership/owned';
 // Namespace import, looked up when called: unit tests that replace modules with partial stubs can still load this one.
 import * as vendorQuotationModule from '@/services/vendorQuotation.service';
-import { FUNCTION_TYPES, type FunctionType } from '@/lib/wedding/functions';
+import { FUNCTION_TYPES, mainFunctionFor, type FunctionType } from '@/lib/wedding/functions';
 
 type Tx = Prisma.TransactionClient;
 type ConvertibleSubject = Lead | Enquiry | Consultation;
@@ -39,8 +40,8 @@ function runningOrder(fns: { type: FunctionType; date: Date }[]): number[] {
 }
 const inRunningOrder = <T extends { type: FunctionType; date: Date }>(fns: T[]): T[] => runningOrder(fns).map((i) => fns[i]);
 // A business's own booking: the functions its lines name. A booking from before lines carried functions: one "Wedding".
-const ownBusinessOrPlain = (own: boolean, fns: { type: FunctionType; label: string | null; date: Date }[], weddingDate: Date) =>
-  own ? fns : [{ type: 'WEDDING' as FunctionType, label: null, date: weddingDate }];
+const ownBusinessOrPlain = (own: boolean, fns: { type: FunctionType; label: string | null; date: Date }[], weddingDate: Date, eventKind?: string | null) =>
+  own ? fns : [{ ...mainFunctionFor(eventKind), date: weddingDate }];
 
 export class InvalidBookingStateError extends Error {
   constructor(message: string) {
@@ -214,7 +215,8 @@ export async function convertBookingToWedding(bookingId: string): Promise<Weddin
       const lines = await tx.quotationItem.findMany({ where: { quotationId: booking.quotationId }, select: { id: true, functionLabel: true, eventDate: true, customFunction: true } });
       ownFunctions.push(...inRunningOrder(planLineFunctions(lines.map((l) => ({ key: l.id, functionLabel: l.functionLabel, eventDate: l.eventDate, customFunction: l.customFunction })), booking.weddingDate!).created));
     }
-    if (ownFunctions.length === 0) ownFunctions.push({ type: 'WEDDING', label: null, date: booking.weddingDate! });
+    // Nothing named → the one function the event itself is (13 Dec 2026: a birthday starts with "Birthday", a wedding with "Wedding").
+    if (ownFunctions.length === 0) ownFunctions.push({ ...mainFunctionFor(booking.weddingType), date: booking.weddingDate! });
     // Shaadi Shopping's booking (PR A, corrected 26 Nov 2026). Each quotation line carries its day and, when it is part of one, its
     // function — an occasion (Haldi, Wedding …). A service (Accommodation, Catering, a hall …) need not be part of any function: it
     // is a service of the wedding on its own day. Functions are made only for the occasions the lines name (lib/wedding/lineFunctions.ts)
@@ -234,7 +236,7 @@ export async function convertBookingToWedding(bookingId: string): Promise<Weddin
     const weddingEvents: { id: string }[] = [];
     const eventOfItem = new Map<string, { id: string } | null>();
     if (ownBooking || !linesKnowFunctions) {
-      for (const fn of ownBusinessOrPlain(ownBooking, ownFunctions, booking.weddingDate!)) {
+      for (const fn of ownBusinessOrPlain(ownBooking, ownFunctions, booking.weddingDate!, booking.weddingType)) {
         weddingEvents.push(await weddingEventRepository.create({ wedding: { connect: { id: wedding.id } }, type: fn.type, label: fn.label, date: fn.date, city: booking.city }, tx));
       }
     } else {
@@ -577,7 +579,8 @@ export async function convertLeadToWedding(
     const weddingEvent = await weddingEventRepository.create(
       {
         wedding: { connect: { id: wedding.id } },
-        type: 'WEDDING',
+        type: mainFunctionFor(carryOver.weddingType).type, // 13 Dec 2026: the event's own first function (a birthday's is "Birthday")
+        label: mainFunctionFor(carryOver.weddingType).label ?? undefined,
         date: input.weddingDate,
         venueName: input.venueName,
         city: input.city,
@@ -656,7 +659,7 @@ async function seedDefaultWeddingContent(
   await timelineMilestoneRepository.createMany(
     DEFAULT_MILESTONE_SEQUENCE.map((label, index) => ({
       weddingId: wedding.id,
-      label,
+      label: label === 'Wedding Day' && !isWeddingKind(wedding.weddingType) ? 'Event Day' : label, // 13 Dec 2026: a birthday's last step is its Event Day
       sortOrder: index + 1,
       status: label === 'Lead Won' ? 'DONE' : 'PENDING',
     })),

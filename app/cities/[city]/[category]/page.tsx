@@ -204,7 +204,7 @@ export async function generateMetadata({
   const publishedCount = await vendorRepository.count({
     city: city.name,
     status: 'PUBLISHED',
-    category: { slug: catSlug },
+    categories: { some: { category: { slug: catSlug } } }, // primary or "also offers" (PR 3)
   });
   const indexable = publishedCount >= 3;
 

@@ -20,7 +20,7 @@ export default function ControlRoomTabs({ active, attention, onChange }: { activ
   return (
     // On a phone the six tabs sit in two rows of three — a sideways-scrolling strip hid "Money", "People" and "Files" off the
     // screen with no sign they were there (found 26 Nov 2026). From sm up they are one row again.
-    <nav aria-label="Wedding sections" className="sticky top-0 z-10 rounded-xl border border-gray-100 bg-white/95 p-1.5 shadow-sm backdrop-blur sm:overflow-x-auto sm:[scrollbar-width:none] sm:[&::-webkit-scrollbar]:hidden">
+    <nav aria-label="Event sections" className="sticky top-0 z-10 rounded-xl border border-gray-100 bg-white/95 p-1.5 shadow-sm backdrop-blur sm:overflow-x-auto sm:[scrollbar-width:none] sm:[&::-webkit-scrollbar]:hidden">
       <div role="tablist" className="grid grid-cols-3 gap-1 sm:flex sm:min-w-max">
         {TABS.map((t) => (
           <button

@@ -3,13 +3,16 @@ import { prisma } from '@/lib/prisma';
 import { NotFoundError, ValidationError } from '@/lib/errors';
 import { GuestRsvpStatus, type GuestSide } from '@/generated/prisma/enums';
 import { invitedEventIds, answersForInvited } from '@/lib/guest/invitations';
+import { toRows } from '@/lib/guest/bulk';
+import type { BulkAddInput, BulkEditInput } from '@/lib/guest/bulkInput';
 
 export type GuestInput = {
   name: string;
   phone?: string | null;
   email?: string | null;
   category?: string | null;
-  accompanyingGuests?: number;
+  accompanyingGuests?: number; // adults with them
+  childrenCount?: number; // children with them (7 Dec 2026)
   rsvpStatus?: GuestRsvpStatus;
   notes?: string | null;
   // Guest management (19 Nov 2026)
@@ -47,6 +50,7 @@ function normalize(input: GuestInput) {
     email: text(input.email),
     category: text(input.category),
     accompanyingGuests: Math.max(0, Math.floor(input.accompanyingGuests ?? 0)),
+    childrenCount: Math.max(0, Math.floor(input.childrenCount ?? 0)),
     rsvpStatus: input.rsvpStatus ?? GuestRsvpStatus.PENDING,
     notes: text(input.notes),
     side: input.side ?? null,
@@ -129,6 +133,66 @@ export const guestService = {
     if (!result.count) throw new NotFoundError('Guest', guestId);
   },
 
+  // The couple or the team tapped WhatsApp to invite or remind this guest (7 Dec 2026): remember when, for "Not invited yet".
+  async markInvited(weddingId: string, guestId: string) {
+    const guest = await prisma.guest.findFirst({ where: { id: guestId, weddingId }, select: { id: true } });
+    if (!guest) throw new NotFoundError('Guest', guestId);
+    return prisma.$transaction((tx) => tx.guest.update({ where: { id: guestId }, data: { invitedAt: new Date() }, select: { id: true, invitedAt: true } }));
+  },
+
+  // Many guests at once (7 Dec 2026): from a pasted list or the phone's contacts. Anyone already on the list (same mobile, or the
+  // same name without a number) or twice in this batch is skipped, so pressing Add twice never doubles a list. One transaction.
+  async createMany(weddingId: string, input: BulkAddInput) {
+    const wedding = await assertWedding(weddingId);
+    const eventIds = new Set(wedding.events.map((e) => e.id));
+    if (input.functionIds?.some((id) => !eventIds.has(id))) throw new ValidationError('A function does not belong to this wedding');
+    const existing = await prisma.guest.findMany({ where: { weddingId }, select: { name: true, phone: true } });
+    const fresh = toRows(input.guests.map((g) => ({ name: g.name, phone: g.phone ?? null })), existing).filter((r) => !r.duplicate);
+    const rows = fresh.map((r) => ({
+      id: randomUUID(),
+      weddingId,
+      rsvpToken: randomUUID(),
+      ...normalize({ name: r.name, phone: r.phone, side: input.side ?? null, familyGroup: input.familyGroup ?? null }),
+    }));
+    if (rows.length) {
+      await prisma.$transaction(async (tx) => {
+        await tx.guest.createMany({ data: rows });
+        if (input.functionIds?.length) {
+          await tx.guestFunctionResponse.createMany({
+            data: rows.flatMap((g) => input.functionIds!.map((weddingEventId) => ({ guestId: g.id, weddingEventId, status: GuestRsvpStatus.PENDING }))),
+            skipDuplicates: true,
+          });
+        }
+      });
+    }
+    return { added: rows.length, skipped: input.guests.length - rows.length };
+  },
+
+  // Change side, family group or invited functions for many guests at once (7 Dec 2026). Only what was sent changes. Functions:
+  // the guests are invited to exactly those; an answer already given for a function they stay invited to is kept.
+  async updateMany(weddingId: string, input: BulkEditInput) {
+    const wedding = await assertWedding(weddingId);
+    const eventIds = new Set(wedding.events.map((e) => e.id));
+    if (input.functionIds?.some((id) => !eventIds.has(id))) throw new ValidationError('A function does not belong to this wedding');
+    const ids = (await prisma.guest.findMany({ where: { weddingId, id: { in: [...new Set(input.guestIds)] } }, select: { id: true } })).map((g) => g.id);
+    if (!ids.length) throw new NotFoundError('Guest', input.guestIds[0]);
+    const data = {
+      ...(input.side !== undefined ? { side: input.side } : {}),
+      ...(input.familyGroup !== undefined ? { familyGroup: text(input.familyGroup) } : {}),
+    };
+    await prisma.$transaction(async (tx) => {
+      if (Object.keys(data).length) await tx.guest.updateMany({ where: { weddingId, id: { in: ids } }, data });
+      if (input.functionIds?.length) {
+        await tx.guestFunctionResponse.deleteMany({ where: { guestId: { in: ids }, weddingEventId: { notIn: input.functionIds } } });
+        await tx.guestFunctionResponse.createMany({
+          data: ids.flatMap((guestId) => input.functionIds!.map((weddingEventId) => ({ guestId, weddingEventId, status: GuestRsvpStatus.PENDING }))),
+          skipDuplicates: true,
+        });
+      }
+    });
+    return { updated: ids.length };
+  },
+
   async listForClient(weddingId: string, userId: string) {
     await assertOwnedWedding(weddingId, userId);
     return await prisma.guest.findMany({ where: { weddingId }, include: guestInclude, orderBy: { name: 'asc' } });
@@ -139,13 +203,14 @@ export const guestService = {
     const guest = await prisma.guest.findUnique({
       where: { rsvpToken: token },
       select: {
-        id: true, name: true, accompanyingGuests: true, rsvpStatus: true,
+        id: true, name: true, accompanyingGuests: true, childrenCount: true, rsvpStatus: true,
         functionResponses: { select: { weddingEventId: true, status: true } },
         wedding: {
           select: {
-            weddingType: true, weddingNumber: true, primaryDate: true, city: true,
+            weddingType: true, primaryDate: true, city: true, bannerTheme: true, bannerImageUrl: true,
             couple: { select: { brideName: true, groomName: true } },
-            events: { orderBy: { date: 'asc' }, select: { id: true, type: true, label: true, date: true, startTime: true, venueName: true, city: true } },
+            // What a guest needs to get there (7 Dec 2026): times and the address, for the invitation page and its map link.
+            events: { orderBy: { date: 'asc' }, select: { id: true, type: true, label: true, date: true, startTime: true, endTime: true, venueName: true, venueAddress: true, city: true } },
           },
         },
       },
@@ -156,7 +221,7 @@ export const guestService = {
   },
 
   // The guest's answer from their link. Only invited functions are saved, and their invitations are never removed.
-  async submitPublic(token: string, input: { rsvpStatus: GuestRsvpStatus; accompanyingGuests: number; functionResponses: { weddingEventId: string; status: GuestRsvpStatus }[] }) {
+  async submitPublic(token: string, input: { rsvpStatus: GuestRsvpStatus; accompanyingGuests: number; childrenCount?: number; functionResponses: { weddingEventId: string; status: GuestRsvpStatus }[] }) {
     const guest = await prisma.guest.findUnique({
       where: { rsvpToken: token },
       select: { id: true, functionResponses: { select: { weddingEventId: true } }, wedding: { select: { events: { select: { id: true } } } } },
@@ -167,7 +232,7 @@ export const guestService = {
     const invited = invitedEventIds(guest.functionResponses.map((r) => r.weddingEventId), allIds);
     const answers = answersForInvited(input.functionResponses, invited);
     return await prisma.$transaction(async (tx) => {
-      await tx.guest.update({ where: { id: guest.id }, data: { rsvpStatus: input.rsvpStatus, accompanyingGuests: Math.max(0, Math.floor(input.accompanyingGuests)) } });
+      await tx.guest.update({ where: { id: guest.id }, data: { rsvpStatus: input.rsvpStatus, accompanyingGuests: Math.max(0, Math.floor(input.accompanyingGuests)), ...(input.childrenCount === undefined ? {} : { childrenCount: Math.max(0, Math.floor(input.childrenCount)) }) } });
       for (const a of answers) {
         await tx.guestFunctionResponse.upsert({
           where: { guestId_weddingEventId: { guestId: guest.id, weddingEventId: a.weddingEventId } },

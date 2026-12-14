@@ -17,9 +17,9 @@ const STATUS: Record<StaffReview['status'], { label: string; chip: string }> = {
 
 export function reviewRequestMessage(coupleName: string | null): string {
   return [
-    `Namaste${coupleName ? ` ${coupleName}` : ''}! Congratulations once again — it was a joy to be part of your wedding.`,
+    `Namaste${coupleName ? ` ${coupleName}` : ''}! Congratulations once again — it was a joy to be part of your celebration.`,
     'Could you take a minute to review your vendors? Open the Shaadi Shopping link we sent you for your proposal and tap “Reviews”.',
-    'Your words help other couples choose with confidence. Thank you!',
+    'Your words help other families choose with confidence. Thank you!',
   ].join('\n\n');
 }
 
