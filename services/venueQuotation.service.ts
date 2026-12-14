@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { indiaDay } from '@/lib/wedding/lineFunctions';
 import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
 import { requiredConfirmation, type CommercialRules } from '@/lib/commercial/rules';
 import { resolveSourceDate } from '@/lib/quotation/booking';
@@ -34,7 +35,7 @@ export interface VenueQuotationView {
   revision: number;
   stage: QuoteStage;
   // lineTotal = how many × price each. taxable = that minus the line's share of the discount; gst = the GST on it (0 without a rate).
-  items: { description: string; quantity: number; unitPrice: number; lineTotal: number; function: FunctionType | null; gstRateBp: number | null; details: string | null; taxable: number; gst: number }[];
+  items: { description: string; quantity: number; unitPrice: number; lineTotal: number; function: FunctionType | null; functionName: string | null; date: string | null; gstRateBp: number | null; details: string | null; taxable: number; gst: number }[];
   subtotal: number;
   discount: number;
   gstAmount: number; // the sum of the lines' GST — 0 when no line carries a rate
@@ -194,7 +195,7 @@ export function createVenueQuotationService(deps: VenueQuotationDeps = defaultDe
       number: q.quotationNumber,
       revision: q.revision,
       stage,
-      items: q.items.map((i, n) => ({ description: i.description, quantity: i.quantity, unitPrice: i.unitPrice, lineTotal: i.lineTotal, function: functionOfLabel(i.functionLabel), gstRateBp: i.gstRateBp ?? null, details: i.details ?? null, taxable: gst.lines[n].taxable, gst: gst.lines[n].gst })),
+      items: q.items.map((i, n) => ({ description: i.description, quantity: i.quantity, unitPrice: i.unitPrice, lineTotal: i.lineTotal, function: i.customFunction ? 'OTHER' : functionOfLabel(i.functionLabel), functionName: i.customFunction ? i.functionLabel : null, date: i.eventDate ? indiaDay(new Date(i.eventDate)) : null, gstRateBp: i.gstRateBp ?? null, details: i.details ?? null, taxable: gst.lines[n].taxable, gst: gst.lines[n].gst })),
       subtotal: q.subtotal,
       discount: q.discount,
       gstAmount: q.gstAmount,
@@ -280,7 +281,7 @@ export function createVenueQuotationService(deps: VenueQuotationDeps = defaultDe
       // A document that charges GST must carry the seller's GST number (founder's rule, 5 Oct 2026) — asked for here, once.
       if (money.hasGst && !v.letterhead.gstin) return { errors: { gst: 'Add your GST number in your business profile before charging GST on a quotation' } };
       const body = {
-        items: value.items.map((l) => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, functionLabel: l.function ? FUNCTION_TYPE_LABELS[l.function] : null, gstRateBp: l.gstRateBp, details: l.details })),
+        items: value.items.map((l) => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, functionLabel: l.function === 'OTHER' ? l.functionName : l.function ? FUNCTION_TYPE_LABELS[l.function] : null, customFunction: l.function === 'OTHER', eventDate: l.date, gstRateBp: l.gstRateBp, details: l.details })),
         discount: value.discount,
         gstEnabled: money.gst > 0,
         gstAmount: money.gst,

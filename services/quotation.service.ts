@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { CUSTOM_FUNCTION_MAX } from '@/lib/wedding/lineFunctions';
 import { claimHallsForAcceptance } from './hallHold.service';
 import type { Prisma } from '@/generated/prisma/client';
 import { ActivityType } from '@/generated/prisma/enums';
@@ -55,6 +56,7 @@ export interface QuotationItemInput {
   description: string;
   category?: string | null;
   functionLabel?: string | null;
+  customFunction?: boolean; // D6: functionLabel is a custom-named function ("Mayra"), not a standard occasion
   eventDate?: string | null; // YYYY-MM-DD — the day this line happens (PR A)
   arrangedBySs?: boolean; // Shaadi Shopping arranges it itself (no vendor)
   vendorId?: string | null;
@@ -229,7 +231,8 @@ function itemRows(items: QuotationItemInput[]) {
     sortOrder: index + 1,
     description: item.description.trim(),
     category: item.category?.trim() || null,
-    functionLabel: item.functionLabel?.trim() || null,
+    functionLabel: item.functionLabel?.trim().replace(/\s+/g, ' ').slice(0, CUSTOM_FUNCTION_MAX) || null,
+    customFunction: !!item.customFunction && !!item.functionLabel?.trim(),
     eventDate: lineDate(item.eventDate),
     // a line with a vendor is the vendor's; only a line without one can be arranged by Shaadi Shopping
     arrangedBySs: !item.vendorId && !!item.arrangedBySs,
@@ -680,6 +683,7 @@ export const quotationService = {
                 description: item.description,
                 category: item.category,
                 functionLabel: item.functionLabel,
+                customFunction: item.customFunction,
                 eventDate: item.eventDate,
                 arrangedBySs: item.arrangedBySs,
                 vendorId: item.vendorId,

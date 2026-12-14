@@ -8,11 +8,14 @@ import { FUNCTION_TYPES, FUNCTION_TYPE_LABELS, type FunctionType } from '@/lib/w
 // function, or names something that is not an occasion ("Accommodation"), stays a service of the wedding with no function. A
 // function is never made up from a service's name or category. Lines naming the same occasion on the same day share one function;
 // an existing function of the wedding with that occasion and day is reused, never duplicated.
+// D6 (6 Dec 2026): a line may also be for a function with its own name ("Mayra", "Bhaat") — only when the line says so
+// (customFunction); it becomes an "Other" function with that name. A name is never guessed to be a function.
 
 export interface LineForFunction {
   key: string; // the quotation line's id
   functionLabel: string | null;
   eventDate: Date | null;
+  customFunction?: boolean; // functionLabel is a custom-named function, not a standard occasion
 }
 
 export interface ExistingFunction {
@@ -24,6 +27,7 @@ export interface ExistingFunction {
 
 export interface NewFunction {
   type: FunctionType;
+  label: string | null; // the name of an "Other" function; null for a standard one
   date: Date; // UTC midnight of the India day
 }
 
@@ -52,23 +56,38 @@ export function functionOf(label: string | null | undefined): FunctionType | nul
   );
 }
 
+export const CUSTOM_FUNCTION_MAX = 60;
+const cleanName = (label: string | null | undefined) => label?.trim().replace(/\s+/g, ' ').slice(0, CUSTOM_FUNCTION_MAX) ?? '';
+
+// The function a line is for: a standard occasion it names, or (only when the line says so) a function with its own name.
+export function lineFunction(line: Pick<LineForFunction, 'functionLabel' | 'customFunction'>): { type: FunctionType; label: string | null } | null {
+  const standard = functionOf(line.functionLabel);
+  if (standard) return { type: standard, label: null }; // "Haldi" typed as a custom name is still Haldi
+  const name = cleanName(line.functionLabel);
+  return line.customFunction && name ? { type: 'OTHER', label: name } : null;
+}
+
+const sameName = (a: string | null, b: string | null) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+
 export function planLineFunctions(lines: LineForFunction[], weddingDate: Date, existing: ExistingFunction[] = []) {
   const created: NewFunction[] = [];
   const targets = new Map<string, LineTarget>();
   for (const line of lines) {
-    const type = functionOf(line.functionLabel);
-    if (!type) {
+    const fn = lineFunction(line);
+    if (!fn) {
       targets.set(line.key, null);
       continue;
     }
+    const { type, label } = fn;
     const day = indiaDay(line.eventDate ?? weddingDate);
-    const found = existing.find((e) => e.type === type && indiaDay(e.date) === day);
+    const same = (e: { type: string; label: string | null; date: Date }) => e.type === type && indiaDay(e.date) === day && (type !== 'OTHER' || sameName(e.label, label));
+    const found = existing.find(same);
     if (found) {
       targets.set(line.key, { existingId: found.id });
       continue;
     }
-    let index = created.findIndex((c) => c.type === type && indiaDay(c.date) === day);
-    if (index === -1) index = created.push({ type, date: dayToDate(day) }) - 1;
+    let index = created.findIndex(same);
+    if (index === -1) index = created.push({ type, label, date: dayToDate(day) }) - 1;
     targets.set(line.key, { newIndex: index });
   }
   return { created, targets };
