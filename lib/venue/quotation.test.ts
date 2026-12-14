@@ -9,7 +9,7 @@ describe('validateVenueQuote', () => {
   test('a simple quotation: lines, valid-until; everything else is optional', () => {
     expect(validateVenueQuote(good, TODAY)).toEqual({
       ok: true,
-      value: { items: [{ description: 'Hall hire', quantity: 1, unitPrice: 200000, function: null, gstRateBp: null, details: null }], discount: 0, validUntil: '2026-10-12', inclusions: null, exclusions: null, terms: null },
+      value: { items: [{ description: 'Hall hire', quantity: 1, unitPrice: 200000, function: null, functionName: null, date: null, gstRateBp: null, details: null }], discount: 0, validUntil: '2026-10-12', inclusions: null, exclusions: null, terms: null },
     });
   });
 
@@ -50,7 +50,7 @@ describe('validateVenueQuote', () => {
   test('totals, tax and the amount to confirm are never taken from the request', () => {
     const r = validateVenueQuote({ ...good, total: 1, subtotal: 1, advanceAmount: 1, gstEnabled: true, gstAmount: 36000, items: [{ ...good.items[0], vendorId: 'someone-else', lineTotal: 1 }] }, TODAY);
     expect(r.ok && Object.keys(r.value).sort()).toEqual(['discount', 'exclusions', 'inclusions', 'items', 'terms', 'validUntil']);
-    expect(r.ok && Object.keys(r.value.items[0]).sort()).toEqual(['description', 'details', 'function', 'gstRateBp', 'quantity', 'unitPrice']);
+    expect(r.ok && Object.keys(r.value.items[0]).sort()).toEqual(['date', 'description', 'details', 'function', 'functionName', 'gstRateBp', 'quantity', 'unitPrice']);
   });
 });
 
@@ -107,3 +107,18 @@ describe('GST on a line — typed by the venue, never a default', () => {
     expect(r.ok && r.value.items.map((i) => i.gstRateBp)).toEqual([1800, 500, null]);
   });
 });
+
+describe('validateVenueQuote — D6: a line’s own day, and a function with its own name', () => {
+  const line = (o: Record<string, unknown>) => validateVenueQuote({ ...good, items: [{ description: 'Mehndi lawn', quantity: 1, unitPrice: 40000, ...o }] }, TODAY);
+  test('a day is optional; a real day is kept, a wrong one is refused', () => {
+    expect(line({ date: '2027-02-12' })).toMatchObject({ ok: true, value: { items: [{ date: '2027-02-12' }] } });
+    expect(line({ date: '' })).toMatchObject({ ok: true, value: { items: [{ date: null }] } });
+    expect(line({ date: '2027-02-30' })).toMatchObject({ ok: false, errors: { 'items.0.date': 'Pick a valid date for this line' } });
+  });
+  test('"Other" needs the function’s name, typed by the venue; a standard function has none', () => {
+    expect(line({ function: 'OTHER', functionName: '  Mayra  ' })).toMatchObject({ ok: true, value: { items: [{ function: 'OTHER', functionName: 'Mayra' }] } });
+    expect(line({ function: 'OTHER', functionName: ' ' })).toMatchObject({ ok: false, errors: { 'items.0.functionName': 'Type the name of the function' } });
+    expect(line({ function: 'HALDI', functionName: 'ignored' })).toMatchObject({ ok: true, value: { items: [{ function: 'HALDI', functionName: null }] } });
+  });
+});
+

@@ -35,7 +35,6 @@ const findByCustomerTokenHash = mock(async (hash: string) => (row && row.custome
 const findById = mock(async () => ({ ...row }));
 const accept = mock(async () => { row.status = 'ACCEPTED'; return {}; });
 const createBooking = mock(async () => ({ id: 'b1' }));
-const expireOverdue = mock(async () => { if (row.status === 'SENT' && row.validUntil && row.validUntil < new Date()) row.status = 'EXPIRED'; });
 const bookingSourceFacts = mock(async () => ({ name: 'Rahul & Priya', phone: '9876543210', city: 'Patna', dateText: '2026-11-18', guestCount: 350, eventType: 'wedding' }));
 const activityCreate = mock(async () => ({}));
 const applyCommercialEvent = mock(async () => 'NEGOTIATION');
@@ -96,7 +95,6 @@ const proposalService = createProposalService({
   db: db as never,
   findByTokenHash: findByCustomerTokenHash as never,
   findById: findById as never,
-  expireOverdue: expireOverdue as never,
   sourceFacts: bookingSourceFacts as never,
   accept: accept as never,
   createBooking: createBooking as never,
@@ -122,7 +120,7 @@ beforeEach(() => {
   payToFor.mockClear();
   moneyFor.mockClear();
   weddingFor.mockClear();
-  for (const m of [findByCustomerTokenHash, findById, accept, createBooking, expireOverdue, activityCreate, applyCommercialEvent, updateMany, vendorFindMany, vendorBookingFindMany, paymentsForProposal, paymentSubmit, reviewsForProposal, reviewSubmit, offerings]) m.mockClear();
+  for (const m of [findByCustomerTokenHash, findById, accept, createBooking, activityCreate, applyCommercialEvent, updateMany, vendorFindMany, vendorBookingFindMany, paymentsForProposal, paymentSubmit, reviewsForProposal, reviewSubmit, offerings]) m.mockClear();
   accept.mockImplementation(async () => { row.status = 'ACCEPTED'; return {}; });
   createBooking.mockImplementation(async () => ({ id: 'b1' }));
 });
@@ -138,9 +136,14 @@ describe('view', () => {
     expect(await proposalService.view(newCustomerToken())).toBeNull();
   });
 
-  test.each(['DRAFT', 'SUPERSEDED', 'REJECTED'])('%s → generic "not valid"', async (status) => {
+  test.each(['DRAFT', 'SUPERSEDED'])('%s → generic "not valid"', async (status) => {
     row.status = status;
     expect(await proposalService.view(TOKEN)).toBeNull();
+  });
+
+  test('REJECTED → the link still opens, read-only, and says it is closed (6 Dec 2026)', async () => {
+    row.status = 'REJECTED';
+    expect((await proposalService.view(TOKEN))?.state).toBe('CLOSED');
   });
 
   test('a live proposal renders, and the FIRST view is tracked exactly once', async () => {
@@ -165,9 +168,10 @@ describe('view', () => {
     expect(activityCreate).not.toHaveBeenCalled();
   });
 
-  test('past its valid-until → the explicit EXPIRED state (not the generic page)', async () => {
+  test('past its valid-until → the explicit EXPIRED state (not the generic page), from the date alone', async () => {
     row.validUntil = PAST;
     expect((await proposalService.view(TOKEN))?.state).toBe('EXPIRED');
+    expect(row.status).toBe('SENT'); // opening the link never changes the quotation's status
   });
 
   test('ACCEPTED stays viewable (thank-you state)', async () => {

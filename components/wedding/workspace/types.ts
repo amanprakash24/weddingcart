@@ -16,7 +16,7 @@ export type VendorBookingStatus =
 export type MilestoneStatus = 'PENDING' | 'IN_PROGRESS' | 'DONE' | 'BLOCKED';
 export type WeddingHealth = 'HEALTHY' | 'AT_RISK' | 'OVERDUE';
 export type InvoiceStatus = 'DRAFT' | 'SENT' | 'PARTIALLY_PAID' | 'PAID';
-export type InvoiceKind = 'ADVANCE' | 'BALANCE' | 'OTHER';
+export type InvoiceKind = 'ADVANCE' | 'BALANCE' | 'OTHER' | 'ADDITIONAL';
 export type ManualPaymentMethod = 'CASH' | 'UPI' | 'BANK_TRANSFER' | 'CHEQUE';
 export type PaymentStatus = 'SUCCESS' | 'FAILED' | 'REFUNDED' | 'REVERSED';
 export type PaymentLinkStatus = 'CREATED' | 'PAID' | 'EXPIRED' | 'CANCELLED';
@@ -147,10 +147,12 @@ export interface WorkspaceInvoice {
   creditedAmount: number;
   refundOwed: number;
   creditNotes: { id: string; number: string; amount: number; gstAmount: number; reason: string; issuedAt: string }[];
-  voidedAt: string | null;
+  voidedAt: string | null; // from its cancellation record (PR #288)
   voidReason: string | null;
+  cancellationNumber: string | null;
   createdAt: string;
   kind: InvoiceKind;
+  changeRequestId: string | null;
   quotationId: string | null;
   bookingId: string | null;
   issuedAt: string | null;
@@ -183,20 +185,6 @@ export interface WorkspaceFinance {
     // Money v1: the frozen 25% rule and what has been received against it; null for a wedding whose agreement predates the rule.
     money?: AgreementMoneyView | null;
   } | null;
-}
-
-export interface CreateInvoiceInput {
-  clientName: string;
-  clientPhone: string;
-  clientEmail?: string;
-  clientCity?: string;
-  eventDate?: string;
-  eventType?: string;
-  gstEnabled: boolean;
-  gstAmount: number;
-  discount: number;
-  notes?: string;
-  items: { description: string; vendorName?: string; amount: number; quantity: number }[];
 }
 
 // A wedding task also says which function / vendor booking it belongs to (both are on the row the server sends).

@@ -30,6 +30,7 @@ async function handleGET(req: NextRequest) {
     sourceType: sourceTypeParam && VALID_SOURCE_TYPES.includes(sourceTypeParam as SourceType) ? (sourceTypeParam as SourceType) : undefined,
     dateFrom: searchParams.get('dateFrom') ? new Date(searchParams.get('dateFrom')!) : undefined,
     dateTo: searchParams.get('dateTo') ? new Date(searchParams.get('dateTo')!) : undefined,
+    archived: searchParams.get('archived') === '1',
     skip: (page - 1) * limit,
     take: limit,
   });

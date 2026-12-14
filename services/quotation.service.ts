@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { CUSTOM_FUNCTION_MAX } from '@/lib/wedding/lineFunctions';
 import { claimHallsForAcceptance } from './hallHold.service';
 import type { Prisma } from '@/generated/prisma/client';
 import { ActivityType } from '@/generated/prisma/enums';
@@ -55,6 +56,7 @@ export interface QuotationItemInput {
   description: string;
   category?: string | null;
   functionLabel?: string | null;
+  customFunction?: boolean; // D6: functionLabel is a custom-named function ("Mayra"), not a standard occasion
   eventDate?: string | null; // YYYY-MM-DD — the day this line happens (PR A)
   arrangedBySs?: boolean; // Shaadi Shopping arranges it itself (no vendor)
   vendorId?: string | null;
@@ -229,7 +231,8 @@ function itemRows(items: QuotationItemInput[]) {
     sortOrder: index + 1,
     description: item.description.trim(),
     category: item.category?.trim() || null,
-    functionLabel: item.functionLabel?.trim() || null,
+    functionLabel: item.functionLabel?.trim().replace(/\s+/g, ' ').slice(0, CUSTOM_FUNCTION_MAX) || null,
+    customFunction: !!item.customFunction && !!item.functionLabel?.trim(),
     eventDate: lineDate(item.eventDate),
     // a line with a vendor is the vendor's; only a line without one can be arranged by Shaadi Shopping
     arrangedBySs: !item.vendorId && !!item.arrangedBySs,
@@ -680,6 +683,7 @@ export const quotationService = {
                 description: item.description,
                 category: item.category,
                 functionLabel: item.functionLabel,
+                customFunction: item.customFunction,
                 eventDate: item.eventDate,
                 arrangedBySs: item.arrangedBySs,
                 vendorId: item.vendorId,
@@ -746,14 +750,15 @@ export const quotationService = {
     });
   },
 
-  // READY_TO_SHARE → DRAFT: the message was not sent (WhatsApp cancelled, wrong chat …). The link stops working so nothing the
-  // client might still open points at a quotation that can now change.
+  // READY_TO_SHARE → DRAFT: the message was not sent (WhatsApp cancelled, wrong chat …). Its links — never shared — are discarded,
+  // so nothing the client might still open points at a quotation that can now change. (A SENT quotation's links never stop working.)
   async cancelShare(id: string, actorId: string | null): Promise<QuotationView> {
     return prisma.$transaction(async (tx) => {
       const { q, sourceType, sourceId } = await loadLocked(tx, id);
       if (q.status !== 'READY_TO_SHARE') throw new ConflictError(`This quotation is ${q.status.toLowerCase().replace(/_/g, ' ')}, not waiting to be shared`);
       const updated = await quotationRepository.update(id, { status: 'DRAFT', customerTokenHash: null }, tx);
-      await logEvent(tx, sourceType, sourceId, ActivityType.NOTE, `Quotation ${q.quotationNumber} not sent — back to draft; its client link no longer works`, null, actorId);
+      await tx.quotationEarlierLink.deleteMany({ where: { quotationId: id } }); // allowed by the DB only while the quotation is unsent
+      await logEvent(tx, sourceType, sourceId, ActivityType.NOTE, `Quotation ${q.quotationNumber} not sent — back to draft; its unsent client link is discarded`, null, actorId);
       return toQuotationView(updated);
     });
   },
@@ -761,8 +766,9 @@ export const quotationService = {
   // ----- Proposal link (08-quotation.md §15, decisions D2/D7) -----
 
   // A NEW secret link for a SENT, still-valid quotation — or an ACCEPTED one (Roadmap 1.4: the link carries payments §20 and reviews
-  // §21, so a couple who lost it needs a new one). Any previous link for it stops working at once (its hash is replaced). Only the
-  // hash is stored; the raw token is returned exactly once, to be shown to staff and never again.
+  // §21, so a couple who lost it needs a new one). Every link made before keeps working (6 Dec 2026): this quotation's earlier one
+  // is kept in quotation_earlier_links, and earlier versions keep theirs (the page follows revisions forward). Only the hash is
+  // stored; the raw token is returned exactly once, to be shown to staff and never again.
   async issueCustomerLink(id: string, actorId: string | null): Promise<{ token: string }> {
     await expireOverdue({ id });
     return prisma.$transaction(async (tx) => {
@@ -771,16 +777,15 @@ export const quotationService = {
         throw new ConflictError('A customer link can only be created for a sent quotation that is still valid, or an accepted one');
       }
       const token = newCustomerToken();
-      // One link per couple: a new link retires every older one for this couple — on this version and on any earlier version
-      // (a revision keeps the couple's link, so it may live on an earlier quotation of the same lead / enquiry / consultation).
-      const retired = await tx.quotation.updateMany({ where: { ...subjectWhere(sourceType, sourceId), id: { not: id }, customerTokenHash: { not: null } }, data: { customerTokenHash: null } });
+      if (q.customerTokenHash) await tx.quotationEarlierLink.create({ data: { quotationId: id, tokenHash: q.customerTokenHash, createdAt: q.customerTokenCreatedAt } });
       await quotationRepository.update(id, { customerTokenHash: hashCustomerToken(token), customerTokenCreatedAt: new Date() }, tx);
+      const earlier = await tx.quotation.count({ where: { ...subjectWhere(sourceType, sourceId), customerTokenHash: { not: null }, id: { not: id } } });
       await logEvent(
         tx,
         sourceType,
         sourceId,
         ActivityType.NOTE,
-        `Proposal link created for ${q.quotationNumber} (revision ${q.revision})${q.customerTokenHash || retired.count > 0 ? ' — the previous link no longer works' : ''}`,
+        `Proposal link created for ${q.quotationNumber} (revision ${q.revision})${q.customerTokenHash || earlier > 0 ? ' — the link shared earlier keeps working too' : ''}`,
         null,
         actorId
       );
@@ -788,13 +793,16 @@ export const quotationService = {
     });
   },
 
-  // Stops the couple's link working — whichever version it was made for (the couple then sees the generic "no longer valid" page).
-  async revokeCustomerLink(id: string, actorId: string | null): Promise<void> {
-    await prisma.$transaction(async (tx) => {
-      const { q, sourceType, sourceId } = await loadLocked(tx, id);
-      const off = await tx.quotation.updateMany({ where: { ...subjectWhere(sourceType, sourceId), customerTokenHash: { not: null } }, data: { customerTokenHash: null } });
-      if (off.count === 0) return;
-      await logEvent(tx, sourceType, sourceId, ActivityType.NOTE, `Proposal link turned off for ${q.quotationNumber} (revision ${q.revision})`, null, actorId);
-    });
+  // "Turn off link" is gone (6 Dec 2026): a link the couple were given never stops working — whatever happens to the quotation, it
+  // shows where it stands. A link not yet confirmed as sent is discarded with "Not sent" (cancelShare). Kept so an old screen gets
+  // a clear answer instead of an error.
+  async revokeCustomerLink(id: string): Promise<never> {
+    const q = await prisma.quotation.findUnique({ where: { id }, select: { status: true } });
+    if (!q) throw new NotFoundError('Quotation', id);
+    throw new ConflictError(
+      q.status === 'READY_TO_SHARE'
+        ? 'This link has not been confirmed as sent — use "Not sent" to discard it'
+        : 'A link the couple were given keeps working: it cannot be turned off. It always shows where the quotation stands.'
+    );
   },
 };

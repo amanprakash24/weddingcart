@@ -82,6 +82,27 @@ dbDescribe('Quotation lines build the wedding functions (real database)', () => 
     expect(looseTasks.length).toBe(2);
   });
 
+  test('D6: a line marked as a custom-named function makes an "Other" function with that name, on that line’s day', async () => {
+    const [vendor] = await fx.vendors(1);
+    const w = await weddingFrom(
+      [
+        { ...at(fx.line('Mayra lunch', 400, 80, vendor.id, 'Food'), 'Mayra', '2027-02-07'), customFunction: true } as Line,
+        { ...at(fx.line('Mayra decor', 9000, 1, vendor.id, 'Decoration'), '  mayra ', '2027-02-07'), customFunction: true } as Line,
+        at(fx.line('Main hall', 30000, 1, vendor.id, 'Hall'), 'Wedding', '2027-02-10'),
+        // the same words without the mark stay a service: a name is never guessed to be a function
+        at(fx.line('Mayra gifts', 5000, 1, vendor.id, 'Gifts'), 'Mayra', '2027-02-07'),
+      ],
+      0
+    );
+    const fns = await functionsOf(w.id);
+    expect(fns.map((f) => [f.type, f.label, f.date.toISOString().slice(0, 10)])).toEqual([
+      ['OTHER', 'Mayra', '2027-02-07'],
+      ['WEDDING', null, '2027-02-10'],
+    ]);
+    expect(fns[0].vendorBookings.map((b) => b.description)).toEqual(['Mayra lunch', 'Mayra decor']);
+    expect((await servicesOutside(w.id)).map((b) => b.description)).toEqual(['Mayra gifts']);
+  });
+
   test('lines with no occasion make no function; a line Shaadi Shopping arranges itself has no vendor, task or work order', async () => {
     const [vendor] = await fx.vendors(1);
     const w = await weddingFrom(

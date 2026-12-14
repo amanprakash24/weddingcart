@@ -46,7 +46,7 @@ async function VendorQuotePage({ params }: { params: Promise<{ token: string }> 
   });
   if (!view) {
     await recordRequest(limitKey);
-    return <Notice title="This link is no longer valid">It may have been replaced by a newer one. Please contact us and we will send you the latest.</Notice>;
+    return <Notice title="This link is no longer valid">Please check that the whole link was copied, or contact us and we will send it again.</Notice>;
   }
   return <VendorQuoteClient token={token} initial={view} />;
 }

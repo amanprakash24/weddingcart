@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import AgreementCard, { type PaymentResult, type RecordPaymentInput } from '@/components/money/AgreementCard';
 import { CorrectionButtons, CorrectionForm, useIsFounder, type CorrectionKind } from '@/components/money/PaymentCorrection';
-import type { WorkspaceFinance, WorkspaceInvoice, CreateInvoiceInput, ManualPaymentMethod } from './types';
+import type { WorkspaceFinance, WorkspaceInvoice, ManualPaymentMethod } from './types';
+import ExtrasAndChanges from './ExtrasAndChanges';
 import {
   INVOICE_STATUS_LABELS,
   INVOICE_STATUS_COLORS,
@@ -167,7 +168,7 @@ function InvoiceCard({
   const voided = invoice.voidedAt !== null;
   const issued = invoice.status !== 'DRAFT' || invoice.issuedAt !== null;
   const canCredit = !voided && issued && invoice.total - invoice.creditedAmount > 0;
-  const canVoid = !voided && invoice.kind === 'OTHER' && invoice.amountPaid === 0 && invoice.creditedAmount === 0;
+  const canVoid = !voided && (invoice.kind === 'OTHER' || invoice.kind === 'ADDITIONAL') && invoice.amountPaid === 0 && invoice.creditedAmount === 0;
   const saveAction = async () => {
     if (!action) return;
     setSaving(true);
@@ -235,7 +236,7 @@ function InvoiceCard({
       </div>
       {voided && (
         <p className="mb-2 rounded-lg bg-gray-100 p-2 text-xs text-gray-700">
-          Cancelled {invoice.voidedAt ? new Date(invoice.voidedAt).toLocaleDateString('en-IN') : ''}: {invoice.voidReason}. It counts for nothing and the couple does not see it.
+          Cancelled{invoice.cancellationNumber ? ` by ${invoice.cancellationNumber}` : ''} {invoice.voidedAt ? new Date(invoice.voidedAt).toLocaleDateString('en-IN') : ''}: {invoice.voidReason}. The invoice itself is kept unchanged; it counts for nothing and the couple does not see it.
         </p>
       )}
       {invoice.refundOwed > 0 && (
@@ -371,170 +372,10 @@ function InvoiceCard({
   );
 }
 
-type ItemRow = { description: string; vendorName: string; amount: string; quantity: string };
-const emptyRow: ItemRow = { description: '', vendorName: '', amount: '', quantity: '1' };
-
-// Admin-typed line items, discount and GST amount — no auto-calculated GST %,
-// per docs/wedding-os/06-finance.md §5: tax treatment is a real compliance
-// question, not something to default in a product spec.
-function CreateInvoiceForm({
-  onCreate,
-  onCancel,
-}: {
-  onCreate: (input: CreateInvoiceInput) => Promise<void>;
-  onCancel: () => void;
-}) {
-  const [clientName, setClientName] = useState('');
-  const [clientPhone, setClientPhone] = useState('');
-  const [items, setItems] = useState<ItemRow[]>([{ ...emptyRow }]);
-  const [discount, setDiscount] = useState('0');
-  const [gstEnabled, setGstEnabled] = useState(true);
-  const [gstAmount, setGstAmount] = useState('0');
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const updateItem = (index: number, patch: Partial<ItemRow>) => {
-    setItems((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)));
-  };
-  const addItem = () => setItems((prev) => [...prev, { ...emptyRow }]);
-  const removeItem = (index: number) => setItems((prev) => prev.filter((_, i) => i !== index));
-
-  const valid =
-    clientName.trim() &&
-    clientPhone.trim() &&
-    items.every((row) => row.description.trim() && Number(row.amount) > 0 && Number(row.quantity) > 0);
-
-  const submit = async () => {
-    if (!valid) return;
-    setSubmitting(true);
-    setError(null);
-    try {
-      await onCreate({
-        clientName: clientName.trim(),
-        clientPhone: clientPhone.trim(),
-        gstEnabled,
-        gstAmount: Number(gstAmount) || 0,
-        discount: Number(discount) || 0,
-        items: items.map((row) => ({
-          description: row.description.trim(),
-          vendorName: row.vendorName.trim() || undefined,
-          amount: Number(row.amount),
-          quantity: Number(row.quantity) || 1,
-        })),
-      });
-      onCancel();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to create invoice');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  return (
-    <div className="border border-dashed border-gray-200 rounded-xl p-3 space-y-3">
-      <div className="grid grid-cols-2 gap-2">
-        <input
-          autoFocus
-          value={clientName}
-          onChange={(e) => setClientName(e.target.value)}
-          placeholder="Client name"
-          className="text-sm border border-gray-200 rounded-lg px-2 py-1.5"
-        />
-        <input
-          value={clientPhone}
-          onChange={(e) => setClientPhone(e.target.value)}
-          placeholder="Client phone"
-          className="text-sm border border-gray-200 rounded-lg px-2 py-1.5"
-        />
-      </div>
-
-      <div className="space-y-2">
-        {items.map((row, i) => (
-          <div key={i} className="grid grid-cols-[1fr_1fr_90px_60px_auto] gap-2 items-center">
-            <input
-              value={row.description}
-              onChange={(e) => updateItem(i, { description: e.target.value })}
-              placeholder="Description"
-              className="text-sm border border-gray-200 rounded-lg px-2 py-1.5"
-            />
-            <input
-              value={row.vendorName}
-              onChange={(e) => updateItem(i, { vendorName: e.target.value })}
-              placeholder="Vendor (optional)"
-              className="text-sm border border-gray-200 rounded-lg px-2 py-1.5"
-            />
-            <input
-              type="number"
-              min={1}
-              value={row.amount}
-              onChange={(e) => updateItem(i, { amount: e.target.value })}
-              placeholder="Amount"
-              className="text-sm border border-gray-200 rounded-lg px-2 py-1.5"
-            />
-            <input
-              type="number"
-              min={1}
-              value={row.quantity}
-              onChange={(e) => updateItem(i, { quantity: e.target.value })}
-              className="text-sm border border-gray-200 rounded-lg px-2 py-1.5"
-            />
-            {items.length > 1 && (
-              <button onClick={() => removeItem(i)} className="text-xs text-red-500 hover:underline">
-                Remove
-              </button>
-            )}
-          </div>
-        ))}
-        <button onClick={addItem} className="text-xs text-emerald-600 hover:underline">
-          + Add line item
-        </button>
-      </div>
-
-      <div className="grid grid-cols-3 gap-2 items-center">
-        <input
-          type="number"
-          min={0}
-          value={discount}
-          onChange={(e) => setDiscount(e.target.value)}
-          placeholder="Discount"
-          className="text-sm border border-gray-200 rounded-lg px-2 py-1.5"
-        />
-        <label className="flex items-center gap-1.5 text-xs text-gray-600">
-          <input type="checkbox" checked={gstEnabled} onChange={(e) => setGstEnabled(e.target.checked)} />
-          GST
-        </label>
-        <input
-          type="number"
-          min={0}
-          value={gstAmount}
-          onChange={(e) => setGstAmount(e.target.value)}
-          placeholder="GST amount"
-          disabled={!gstEnabled}
-          className="text-sm border border-gray-200 rounded-lg px-2 py-1.5 disabled:opacity-40"
-        />
-      </div>
-
-      {error && <p className="text-xs text-red-500">{error}</p>}
-      <div className="flex items-center gap-3">
-        <button
-          disabled={!valid || submitting}
-          onClick={submit}
-          className="text-xs text-emerald-600 hover:underline disabled:opacity-40"
-        >
-          {submitting ? 'Creating…' : 'Create Invoice'}
-        </button>
-        <button onClick={onCancel} className="text-xs text-gray-400 hover:underline">
-          Cancel
-        </button>
-      </div>
-    </div>
-  );
-}
-
 export default function Finance({
   weddingId,
   finance,
-  onCreateInvoice,
+  functions,
   onGeneratePaymentLink,
   onIssueInvoice,
   onCreateBalanceInvoice,
@@ -544,7 +385,7 @@ export default function Finance({
 }: {
   weddingId: string;
   finance: WorkspaceFinance;
-  onCreateInvoice: (input: CreateInvoiceInput) => Promise<void>;
+  functions: { id: string; label: string }[];
   onGeneratePaymentLink: (invoiceId: string) => Promise<void>;
   onIssueInvoice: (invoiceId: string) => Promise<void>;
   onCreateBalanceInvoice: () => Promise<void>;
@@ -552,7 +393,6 @@ export default function Finance({
   onRecordAgreementPayment: (input: RecordPaymentInput) => Promise<PaymentResult | void>;
   onMoneyChanged?: () => Promise<unknown> | void; // a verified "I have paid" claim (Roadmap 1.3) changed the money
 }) {
-  const [creating, setCreating] = useState(false);
   const money = finance.agreement?.money ?? null;
 
   return (
@@ -572,15 +412,10 @@ export default function Finance({
           ))}
         </ul>
       )}
-
-      {creating ? (
-        <CreateInvoiceForm onCreate={onCreateInvoice} onCancel={() => setCreating(false)} />
-      ) : (
-        <button onClick={() => setCreating(true)} className="text-xs text-emerald-600 hover:underline">
-          + Create Invoice
-        </button>
-      )}
     </div>
+    {/* "+ Create Invoice" is gone (PR #288): an extra is billed only once everyone it affects has approved. */}
+    {/* re-read when an invoice is cancelled, so an extra whose invoice was cancelled says so at once */}
+    <ExtrasAndChanges key={finance.invoices.filter((i) => i.cancellationNumber || i.voidedAt).length} weddingId={weddingId} functions={functions} onInvoiced={onMoneyChanged} />
     </div>
   );
 }

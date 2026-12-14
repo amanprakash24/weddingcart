@@ -12,7 +12,6 @@ import {
   evaluateRevisable,
   evaluateSendable,
   isPastValidity,
-  quotationDeleteBlock,
   statusAfterRevisionDiscarded,
 } from './rules';
 
@@ -80,18 +79,6 @@ describe('evaluateEditable / evaluateDeletable — only a DRAFT changes', () => 
 
   test('SENT is not deletable either — it is kept as history', () => {
     expect(evaluateDeletable('SENT')?.message).toContain('kept as history');
-  });
-});
-
-describe('quotationDeleteBlock — used by the Lead/Enquiry/Consultation delete guards', () => {
-  test('allows deleting a source with no quotations', () => {
-    expect(quotationDeleteBlock('enquiry', 0)).toBeNull();
-  });
-
-  test('refuses with a clear 409 message when quotations exist', () => {
-    const err = quotationDeleteBlock('consultation', 2);
-    expect(err).toBeInstanceOf(ConflictError);
-    expect(err?.message).toBe('Cannot delete: this consultation has 2 quotation(s) — quotations are kept as a commercial record');
   });
 });
 

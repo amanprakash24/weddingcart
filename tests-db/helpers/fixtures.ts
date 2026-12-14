@@ -3,6 +3,7 @@
 // Every row a test creates hangs off a Consultation carrying MARKER in its message, so purge() can find and remove
 // EVERYTHING a run made — including leftovers from a run that crashed halfway. Tests never borrow or change the
 // existing staging data (apart from reading a few vendors), so they are repeatable and leave the database as found.
+import { deleteTestInvoices } from './invoices';
 import { randomUUID } from 'node:crypto';
 import { inDays, type App } from './app';
 
@@ -112,9 +113,9 @@ export function createFixtures(app: App) {
     // Invoices first (Invoice.wedding is SetNull — deleting a wedding first would orphan them). Payments and payment
     // links cascade with their invoice.
     await prisma.commercialAgreement.deleteMany({ where: { quotation: { consultationId: { in: ids } } } });
-    await prisma.invoice.deleteMany({
-      where: { OR: [{ clientName: PLANTED_INVOICE_CLIENT }, { weddingId: { in: weddingIds } }, { id: { in: advanceIds } }, { quotationId: { in: quotationIds } }] },
-    });
+    await deleteTestInvoices(prisma, {
+      OR: [{ clientName: PLANTED_INVOICE_CLIENT }, { weddingId: { in: weddingIds } }, { id: { in: advanceIds } }, { quotationId: { in: quotationIds } }],
+    }, { OR: [{ weddingId: { in: weddingIds } }, { quotationId: { in: quotationIds } }] });
     // Vendor payments block deleting their service (RESTRICT) — test rows only, so they go first (a failed run never leaves the database stuck).
     await prisma.vendorPayment.deleteMany({ where: { vendorBooking: { weddingId: { in: weddingIds } } } });
     for (const id of weddingIds) await prisma.wedding.delete({ where: { id } }); // cascades events, vendor bookings, tasks, milestones, logs
@@ -126,7 +127,19 @@ export function createFixtures(app: App) {
     await prisma.consultation.deleteMany({ where: { id: { in: ids } } });
   }
 
-  return { runId, consultation, vendors, line, atWedding, sentQuote, acceptedQuote, bookedQuote, payConfirmation, confirmedBooking, purge };
+  // An extra billed the proper way (PR #288): asked, priced, Shaadi Shopping approves, the client's approval recorded → its additional
+  // invoice (issued at creation). Replaces the retired hand-typed wedding invoice in tests.
+  async function additionalInvoice(weddingId: string, lines: { description: string; rate: number; quantity?: number; gstPercent?: number }[], title = 'DBTEST extra') {
+    const { changeRequestService } = await import('@/services/changeRequest.service');
+    const r = await changeRequestService.create(weddingId, { type: 'EXTRA_SERVICE', title }, null, { byClient: false });
+    await changeRequestService.price(weddingId, r.id, { lines: lines.map((l) => ({ quantity: 1, ...l })), affectsVenue: false }, null);
+    await changeRequestService.record(weddingId, r.id, { party: 'SHAADI_SHOPPING', decision: 'APPROVED', channel: null, givenBy: null, note: null }, null, { role: 'FOUNDER', name: 'DBTEST staff' });
+    const done = await changeRequestService.record(weddingId, r.id, { party: 'CLIENT', decision: 'APPROVED', channel: 'PHONE', givenBy: 'DBTEST bride', note: null }, null, { role: 'FOUNDER', name: 'DBTEST staff' });
+    if (!done.invoice) throw new Error('no additional invoice was made');
+    return { changeRequest: done, invoice: await prisma.invoice.findUniqueOrThrow({ where: { id: done.invoice.id }, include: { items: true } }) };
+  }
+
+  return { runId, consultation, vendors, line, atWedding, sentQuote, acceptedQuote, bookedQuote, payConfirmation, confirmedBooking, additionalInvoice, purge };
 }
 
 export type Fixtures = ReturnType<typeof createFixtures>;

@@ -54,7 +54,7 @@ export function journeyMessage(state: JourneyState, i: JourneyMessageInput): Jou
         hint:
           state === 'DRAFT'
             ? "Creates the client's quotation link, then opens WhatsApp with this message. Nothing is marked as sent until you confirm."
-            : 'Waiting for you to confirm the message was sent. Opening WhatsApp again makes a new link; the earlier one stops working.',
+            : 'Waiting for you to confirm the message was sent. Opening WhatsApp again makes a new link; the earlier one keeps working too.',
       };
     case 'SENT':
       if (!q) return null;

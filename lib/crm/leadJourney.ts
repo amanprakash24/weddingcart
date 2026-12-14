@@ -134,7 +134,7 @@ export type NextActionId =
   | 'view-reason';
 
 // 'mark-sent': the operator already sent the quote themselves (e.g. reloaded before confirming) — records it as sent.
-// 'share-again': WhatsApp with a NEW link (the previous one stops working). 'not-sent': back to draft, the link stops working.
+// 'share-again': WhatsApp with a NEW link (the previous one keeps working). 'not-sent': back to draft, the unsent links are discarded.
 export type SecondaryActionId = 'customer-accepted' | 'customer-declined' | 'revise-quote' | 'not-proceeding' | 'mark-sent' | 'share-again' | 'not-sent';
 
 export interface NextAction {

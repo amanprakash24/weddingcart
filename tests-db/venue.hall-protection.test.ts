@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { runAsSystem, runInScope, type Scope } from '@/lib/ownership/scope';
 import { dbDescribe, loadApp, type App } from './helpers/app';
 import { createFixtures, type Fixtures } from './helpers/fixtures';
+import { deleteTestInvoices } from './helpers/invoices';
 
 // The founder's checklist (8 Dec 2026), on a real database through the real services:
 // 1. a quoted, held or booked hall (or one a wedding's function is placed in) is never deleted and never loses its records: the
@@ -78,7 +79,7 @@ dbDescribe('hall protection, two halls on one date, renames, room types (real da
       if (weddingIds.length) await app.prisma.wedding.deleteMany({ where: { id: { in: weddingIds } } });
       if (id) {
         await app.prisma.commercialAgreement.deleteMany({ where: { businessId: id } });
-        await app.prisma.invoice.deleteMany({ where: { businessId: id } });
+        await deleteTestInvoices(app.prisma, { businessId: id }); // issued invoices can never be deleted outside test clean-up
         await app.prisma.wedding.deleteMany({ where: { businessId: id } });
         await app.prisma.booking.deleteMany({ where: { businessId: id } });
         await app.prisma.quotation.deleteMany({ where: { businessId: id } });

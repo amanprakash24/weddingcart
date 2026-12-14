@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import type { PipelineStage } from '@/generated/prisma/client';
+import { NOT_CANCELLED } from '@/lib/invoice/cancellation';
 import { eventLabel } from '@/lib/venue/enquiry';
 import { FUNCTION_TYPE_LABELS, type FunctionType } from '@/lib/wedding/functions';
 
@@ -44,9 +45,9 @@ function paidAmount(invoice: InvoiceWithSuccessfulPayments): number {
 
 async function countPipeline(stage: PipelineStage): Promise<number> {
   const [leads, enquiries, consultations] = await Promise.all([
-    prisma.lead.count({ where: { pipelineStage: stage } }),
-    prisma.enquiry.count({ where: { pipelineStage: stage } }),
-    prisma.consultation.count({ where: { pipelineStage: stage } }),
+    prisma.lead.count({ where: { pipelineStage: stage, archivedAt: null } }),
+    prisma.enquiry.count({ where: { pipelineStage: stage, archivedAt: null } }),
+    prisma.consultation.count({ where: { pipelineStage: stage, archivedAt: null } }),
   ]);
   return leads + enquiries + consultations;
 }
@@ -116,9 +117,9 @@ export const commandCenterService = {
       recentPayments,
     ] = await Promise.all([
       Promise.all([
-        prisma.lead.count({ where: { createdAt: { gte: today, lt: tomorrow } } }),
-        prisma.enquiry.count({ where: { createdAt: { gte: today, lt: tomorrow } } }),
-        prisma.consultation.count({ where: { createdAt: { gte: today, lt: tomorrow } } }),
+        prisma.lead.count({ where: { createdAt: { gte: today, lt: tomorrow }, archivedAt: null } }),
+        prisma.enquiry.count({ where: { createdAt: { gte: today, lt: tomorrow }, archivedAt: null } }),
+        prisma.consultation.count({ where: { createdAt: { gte: today, lt: tomorrow }, archivedAt: null } }),
       ]).then((counts) => counts.reduce((sum, count) => sum + count, 0)),
       prisma.task.count({
         where: { context: 'SALES_FOLLOWUP', ...openTaskWhere, dueAt: { gte: today, lt: tomorrow } },
@@ -161,7 +162,7 @@ export const commandCenterService = {
       }),
       includeFinancials
         ? prisma.invoice.findMany({
-            where: { status: { not: 'DRAFT' }, voidedAt: null },
+            where: { status: { not: 'DRAFT' }, ...NOT_CANCELLED },
             select: {
               total: true,
               amountPaid: true,
@@ -172,7 +173,7 @@ export const commandCenterService = {
           })
         : Promise.resolve([]),
       prisma.invoice.findMany({
-        where: { status: { notIn: ['DRAFT', 'PAID'] }, voidedAt: null },
+        where: { status: { notIn: ['DRAFT', 'PAID'] }, ...NOT_CANCELLED },
         orderBy: { createdAt: 'asc' },
         select: {
           id: true,

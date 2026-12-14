@@ -13,6 +13,7 @@ dbDescribe('Vendor quotations (real database)', () => {
   let enquiries: typeof import('@/services/vendorEnquiry.service').vendorEnquiryService;
   let enquiryId: string;
   let token: string;
+  let firstToken: string;
   const errorOf = async (p: Promise<unknown>) => (await p.then(() => null, (e: Error) => e)) as Error | null;
   const tokenOf = (url: string) => url.split('/vendor-quote/')[1];
 
@@ -55,14 +56,18 @@ dbDescribe('Vendor quotations (real database)', () => {
     expect(Object.keys(row)).not.toContain('unitPrice');
   });
 
-  test('our rate per line (empty asks theirs), advance and note; the link is made once and a new one replaces it', async () => {
+  test('our rate per line (empty asks theirs), advance and note; a new link never stops the one sent earlier', async () => {
     const [hall, rooms, food] = (await vq.staffView(enquiryId)).lines;
     await vq.save(enquiryId, { rates: [{ lineId: hall.id, ourRate: '30,000' }, { lineId: rooms.id, ourRate: 2000 }, { lineId: food.id, ourRate: null }], advance: 9000, note: 'Please confirm by Friday' }, null);
     const first = await vq.send(enquiryId, 'https://example.test', null);
     expect(first.url).toMatch(/^https:\/\/example\.test\/vendor-quote\/[A-Za-z0-9_-]{43}$/);
     const again = await vq.send(enquiryId, 'https://example.test', null);
     token = tokenOf(again.url);
-    expect((await errorOf(vq.vendorView(tokenOf(first.url), null)))?.name).toBe('NotFoundError');
+    firstToken = tokenOf(first.url);
+    expect(token).not.toBe(firstToken);
+    // both links open the same, current vendor quotation
+    expect((await vq.vendorView(firstToken, 'bot')).lines.map((l) => [l.description, l.ourRate])).toEqual((await vq.vendorView(token, 'bot')).lines.map((l) => [l.description, l.ourRate]));
+    expect(await app.prisma.vendorQuoteEarlierLink.count({ where: { vendorEnquiryId: enquiryId } })).toBe(1);
     const stored = await app.prisma.vendorEnquiry.findUniqueOrThrow({ where: { id: enquiryId } });
     expect(stored.quoteTokenHash).not.toContain(token); // only the hash is stored
     expect([stored.vendorAdvance, stored.quoteNote]).toEqual([9000, 'Please confirm by Friday']);
@@ -111,9 +116,35 @@ dbDescribe('Vendor quotations (real database)', () => {
     expect(await errorOf(app.prisma.vendorQuoteLine.update({ where: { id: rooms.id }, data: { status: 'WAITING', agreedRate: null } }))).not.toBeNull();
   });
 
-  test('a vendor no longer on the customer: the link stops working', async () => {
+  test('the earlier link shows the current state: what was agreed on the newer one', async () => {
+    const early = await vq.vendorView(firstToken, 'bot');
+    expect(early.closed).toBe(false);
+    expect(early.lines.every((l) => l.status === 'AGREED')).toBe(true);
+    expect(early.totals).toEqual((await vq.vendorView(token, 'bot')).totals);
+  });
+
+  test('a vendor no longer on the customer: every link still opens, shows the request as closed, and takes no answer', async () => {
     await app.prisma.vendorEnquiry.update({ where: { id: enquiryId }, data: { status: 'WITHDRAWN' } });
-    expect((await errorOf(vq.vendorView(token, null)))?.name).toBe('NotFoundError');
+    for (const t of [token, firstToken]) {
+      const v = await vq.vendorView(t, 'bot');
+      expect([v.closed, v.lines.length]).toEqual([true, 3]);
+    }
+    const [hall] = (await vq.vendorView(token, 'bot')).lines;
+    expect((await errorOf(vq.vendorAnswer(token, [{ lineId: hall.id, action: 'DECLINE' }])))?.message).toContain('no longer needed');
     expect((await errorOf(vq.send(enquiryId, 'https://example.test', null)))?.message).toContain('no longer linked');
+    expect((await errorOf(vq.vendorView('x'.repeat(43), 'bot')))?.name).toBe('NotFoundError'); // a link that was never sent
+  });
+
+  test('the database keeps every sent link: no replacing or clearing it unkept, no changing or removing a kept one', async () => {
+    const before = await app.prisma.vendorEnquiry.findUniqueOrThrow({ where: { id: enquiryId }, select: { quoteTokenHash: true } });
+    const kept = await app.prisma.vendorQuoteEarlierLink.findFirstOrThrow({ where: { vendorEnquiryId: enquiryId } });
+    const refused = async (p: PromiseLike<unknown>) => (await Promise.resolve(p).then(() => 'no error', (e: Error) => e.message)) as string;
+    expect(await refused(app.prisma.vendorEnquiry.update({ where: { id: enquiryId }, data: { quoteTokenHash: 'replaced-without-keeping' } }))).toContain('must keep working');
+    expect(await refused(app.prisma.vendorEnquiry.update({ where: { id: enquiryId }, data: { quoteTokenHash: null } }))).toContain('must keep working');
+    expect(await refused(app.prisma.vendorQuoteEarlierLink.update({ where: { id: kept.id }, data: { tokenHash: 'changed' } }))).toContain('never changed');
+    expect(await refused(app.prisma.vendorQuoteEarlierLink.delete({ where: { id: kept.id } }))).toContain('never removed');
+    expect(await refused(app.prisma.vendorEnquiry.delete({ where: { id: enquiryId } }))).toContain('it is kept');
+    expect(await app.prisma.vendorEnquiry.findUniqueOrThrow({ where: { id: enquiryId }, select: { quoteTokenHash: true } })).toEqual(before);
+    expect(await app.prisma.vendorQuoteEarlierLink.count({ where: { vendorEnquiryId: enquiryId } })).toBe(1);
   });
 });

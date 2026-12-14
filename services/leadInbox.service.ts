@@ -32,6 +32,7 @@ export interface LeadInboxParams {
   city?: string;
   assignedToId?: string;
   sourceType?: SourceType; // filter to one capture entity type ("Lead Source")
+  archived?: boolean; // true: only archived leads (6 Dec 2026); otherwise archived leads are left out
   dateFrom?: Date;
   dateTo?: Date;
   skip?: number;
@@ -53,7 +54,7 @@ async function fetchLeads(params: LeadInboxParams): Promise<{ items: LeadInboxIt
   if (params.city) return { items: [], total: 0 };
   if (params.sourceType && params.sourceType !== 'LEAD') return { items: [], total: 0 };
 
-  const where: Prisma.LeadWhereInput = {};
+  const where: Prisma.LeadWhereInput = { archivedAt: params.archived ? { not: null } : null };
   if (params.pipelineStage) where.pipelineStage = params.pipelineStage;
   if (params.assignedToId) where.assignedToId = params.assignedToId;
   const createdAt = dateRangeFilter(params);
@@ -81,7 +82,7 @@ async function fetchLeads(params: LeadInboxParams): Promise<{ items: LeadInboxIt
 async function fetchEnquiries(params: LeadInboxParams): Promise<{ items: LeadInboxItem[]; total: number }> {
   if (params.sourceType && params.sourceType !== 'ENQUIRY') return { items: [], total: 0 };
 
-  const where: Prisma.EnquiryWhereInput = {};
+  const where: Prisma.EnquiryWhereInput = { archivedAt: params.archived ? { not: null } : null };
   if (params.pipelineStage) where.pipelineStage = params.pipelineStage;
   if (params.assignedToId) where.assignedToId = params.assignedToId;
   if (params.city) where.city = { equals: params.city, mode: 'insensitive' };
@@ -120,7 +121,7 @@ async function fetchEnquiries(params: LeadInboxParams): Promise<{ items: LeadInb
 async function fetchConsultations(params: LeadInboxParams): Promise<{ items: LeadInboxItem[]; total: number }> {
   if (params.sourceType && params.sourceType !== 'CONSULTATION') return { items: [], total: 0 };
 
-  const where: Prisma.ConsultationWhereInput = {};
+  const where: Prisma.ConsultationWhereInput = { archivedAt: params.archived ? { not: null } : null };
   if (params.pipelineStage) where.pipelineStage = params.pipelineStage;
   if (params.assignedToId) where.assignedToId = params.assignedToId;
   if (params.city) where.city = { equals: params.city, mode: 'insensitive' };
@@ -221,6 +222,7 @@ async function countAcrossAll(filter: {
   // in this file — kept as separate params rather than one merged filter for
   // caller-side clarity, translated to a single Prisma `createdAt` clause here.
   const where: Prisma.LeadWhereInput & Prisma.EnquiryWhereInput & Prisma.ConsultationWhereInput = {
+    archivedAt: null, // an archived lead is out of the counts
     pipelineStage: filter.pipelineStage,
     createdAt: filter.createdBefore ? { lt: filter.createdBefore } : filter.createdAt,
   };

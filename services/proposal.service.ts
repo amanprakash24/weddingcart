@@ -19,7 +19,7 @@ import {
 } from '@/lib/quotation/proposal';
 import { quotationRepository, type QuotationWithItems } from '@/repositories/quotation.repository';
 import { activityLogRepository } from '@/repositories/activityLog.repository';
-import { bookingSourceFacts, expireOverdue, quotationService } from '@/services/quotation.service';
+import { bookingSourceFacts, quotationService } from '@/services/quotation.service';
 import { applyCommercialEvent } from '@/services/leadStage.service';
 import type { SourceType } from '@/services/leadInbox.service';
 import { paymentSubmissionService, type ProofFile } from '@/services/paymentSubmission.service';
@@ -59,7 +59,6 @@ export interface ProposalDeps {
   db: Pick<typeof prisma, '$transaction'> & { vendor: Pick<typeof prisma.vendor, 'findMany'>; vendorBooking: Pick<typeof prisma.vendorBooking, 'findMany'> };
   findByTokenHash: typeof quotationRepository.findByCustomerTokenHash;
   findById: typeof quotationRepository.findById;
-  expireOverdue: typeof expireOverdue;
   sourceFacts: typeof bookingSourceFacts;
   accept: typeof quotationService.accept;
   createBooking: typeof quotationService.createBooking;
@@ -94,7 +93,6 @@ const defaultDeps = (): ProposalDeps => ({
   },
   findByTokenHash: quotationRepository.findByCustomerTokenHash,
   findById: quotationRepository.findById,
-  expireOverdue,
   sourceFacts: bookingSourceFacts,
   accept: (...a) => quotationService.accept(...a),
   createBooking: (...a) => quotationService.createBooking(...a),
@@ -125,7 +123,10 @@ const defaultDeps = (): ProposalDeps => ({
 });
 
 export function createProposalService(deps: ProposalDeps = defaultDeps()) {
-  // Token → the quotation it belongs to, after applying the lazy expiry. null for anything that is not a live link.
+  // Token → the quotation it belongs to. null for anything that is not a live link. Opening the link never changes the quotation's
+  // status (6 Dec 2026): a sent quotation past its valid-until date SHOWS as expired (proposalState reads the date), but it is
+  // recorded as EXPIRED only by Shaadi Shopping's own side (quotationService applies it when staff open or act on quotations) —
+  // never as a side effect of the couple, a link preview or anyone else opening the link.
   // One link per couple (22 Nov 2026): the link follows revisions forward to the newest version that has been SENT (or accepted /
   // expired). A newer version still being drafted is skipped — the couple keeps seeing the last one sent (now superseded, so the page
   // says the proposal is being updated: beingUpdated).
@@ -147,7 +148,6 @@ export function createProposalService(deps: ProposalDeps = defaultDeps()) {
     const found = await deps.findByTokenHash(hash);
     if (!found) return null;
     const current = await newestSent(found);
-    await deps.expireOverdue({ id: current.id });
     return deps.findById(current.id);
   }
 
@@ -258,6 +258,13 @@ export function createProposalService(deps: ProposalDeps = defaultDeps()) {
       }
     }
     view.halls = await hallsRead;
+    // The link's history: the earlier versions that were sent, oldest first — what this same link showed before (6 Dec 2026).
+    for (let id = q.supersedesId, n = 0; id && n < 50; n++) {
+      const prev = await deps.findById(id);
+      if (!prev) break;
+      if (prev.sentAt) view.history.unshift({ number: prev.quotationNumber, version: prev.revision, issuedOn: prev.sentAt.toISOString(), total: prev.total });
+      id = prev.supersedesId;
+    }
     // The way into My Wedding once the booking became a wedding (never hides the proposal if it fails).
     if (q.status === 'ACCEPTED' && q.booking?.id && deps.weddingAccess) {
       try {
@@ -300,7 +307,7 @@ export function createProposalService(deps: ProposalDeps = defaultDeps()) {
     const q = await resolve(token);
     if (!q) throw new ProposalNotFoundError();
     const state = proposalState(q, new Date());
-    if (state !== 'OPEN') throw state === 'INVALID' ? new ProposalNotFoundError() : new ConflictError(state === 'ACCEPTED' ? 'This proposal has already been accepted' : 'This proposal has expired');
+    if (state !== 'OPEN') throw state === 'INVALID' ? new ProposalNotFoundError() : new ConflictError(state === 'ACCEPTED' ? 'This proposal has already been accepted' : state === 'CLOSED' ? 'This proposal is closed' : 'This proposal has expired');
     return q;
   }
 
@@ -356,7 +363,7 @@ export function createProposalService(deps: ProposalDeps = defaultDeps()) {
     if (!q) throw new ProposalNotFoundError();
     const state = proposalState(q, new Date());
     if (state === 'ACCEPTED') return { state: 'ACCEPTED', bookingCreated: false, alreadyAccepted: true };
-    if (state !== 'OPEN') throw state === 'EXPIRED' ? new ConflictError('This proposal has expired') : new ProposalNotFoundError();
+    if (state !== 'OPEN') throw state === 'EXPIRED' ? new ConflictError('This proposal has expired') : state === 'CLOSED' ? new ConflictError('This proposal is closed') : new ProposalNotFoundError();
 
     try {
       await deps.accept(q.id, { channel: ONLINE_CHANNEL, note: `Accepted online by the couple through the proposal link (revision ${q.revision})` }, null);
