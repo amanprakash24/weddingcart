@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { runAsSystem, runInScope, type Scope } from '@/lib/ownership/scope';
 import { dbDescribe, loadApp, type App } from './helpers/app';
 import { createFixtures, type Fixtures } from './helpers/fixtures';
+import { deleteTestInvoices } from './helpers/invoices';
 import type { Venue } from '@/lib/venue/property';
 
 // Vendor registration plan, PR 5 — the Venue OS protection tests that must pass before merge (section "Business link and Venue OS
@@ -103,7 +104,7 @@ dbDescribe('venue property and Venue OS protection (real database)', () => {
       const ids = [...vendorIds, ...apps.map((a) => a.vendorId).filter((v): v is string => Boolean(v))];
       const businesses = (await app.prisma.business.findMany({ where: { vendorId: { in: ids } }, select: { id: true } })).map((b) => b.id);
       await app.prisma.commercialAgreement.deleteMany({ where: { businessId: { in: businesses } } });
-      await app.prisma.invoice.deleteMany({ where: { businessId: { in: businesses } } });
+      await deleteTestInvoices(app.prisma, { businessId: { in: businesses } }); // issued invoices can never be deleted outside test clean-up
       await app.prisma.booking.deleteMany({ where: { businessId: { in: businesses } } });
       await app.prisma.quotation.deleteMany({ where: { businessId: { in: businesses } } });
       await app.prisma.activityLog.deleteMany({ where: { consultation: { businessId: { in: businesses } } } });

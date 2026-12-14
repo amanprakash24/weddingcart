@@ -11,7 +11,7 @@ export async function scopeForProposalToken(token: unknown): Promise<Scope> {
   if (!isWellFormedToken(token)) return PLATFORM_SCOPE;
   const hash = hashCustomerToken(token);
   const owner = await runAsSystem('proposal link: whose quotation is this', () =>
-    prisma.quotation.findFirst({ where: { customerTokenHash: hash }, select: { businessId: true } })
+    prisma.quotation.findFirst({ where: { OR: [{ customerTokenHash: hash }, { earlierLinks: { some: { tokenHash: hash } } }] }, select: { businessId: true } })
   );
   return owner ? { kind: 'BUSINESS', businessId: owner.businessId, role: 'STAFF' } : PLATFORM_SCOPE;
 }

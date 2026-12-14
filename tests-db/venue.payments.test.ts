@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { runAsSystem, runInScope, type Scope } from '@/lib/ownership/scope';
 import { dbDescribe, loadApp, type App } from './helpers/app';
+import { deleteTestInvoices } from './helpers/invoices';
 import { createFixtures, type Fixtures } from './helpers/fixtures';
 
 // Phase C: payments on a venue's OWN booking, on a real database, through the real services and two real vendor logins.
@@ -88,7 +89,7 @@ dbDescribe('payments on a venue’s own booking (real database)', () => {
     await runAsSystem('test clean-up', async () => {
       // Same order as fixtures.purge(): agreements, invoices (payments cascade), bookings, quotations, then the couple.
       await app.prisma.commercialAgreement.deleteMany({ where: { businessId: { in: ids } } });
-      await app.prisma.invoice.deleteMany({ where: { businessId: { in: ids } } });
+      await deleteTestInvoices(app.prisma, { businessId: { in: ids } });
       await app.prisma.wedding.deleteMany({ where: { businessId: { in: ids } } }); // cascades its functions, tasks and history
       await app.prisma.booking.deleteMany({ where: { businessId: { in: ids } } });
       await app.prisma.quotation.deleteMany({ where: { businessId: { in: ids } } });

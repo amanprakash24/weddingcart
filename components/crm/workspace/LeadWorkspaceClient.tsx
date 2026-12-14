@@ -249,7 +249,7 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
   };
 
   // "Share quotation on WhatsApp" (20 Nov 2026). 'new': DRAFT → READY_TO_SHARE with a new client link. 'again': a new link for a
-  // quote that is already ready to share (the earlier one stops working). Then WhatsApp opens with the short message — or, when
+  // quote that is already ready to share (the earlier one keeps working). Then WhatsApp opens with the short message — or, when
   // that is not possible, the message is copied. Nothing here marks the quote as sent: staff confirm that afterwards.
   const shareQuote = async (mode: 'new' | 'again', how: 'open' | 'copy') => {
     if (!current || sharingRef.current) return;
@@ -290,7 +290,7 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
     const done = await quotesApi.act(current.id, '/send', undefined, CONFIRMED_NOTICE.quote);
     if (done) setShareLink(null);
   };
-  // "Not sent — back to draft": the quote can be changed again and its link stops working.
+  // "Not sent — back to draft": the quote can be changed again and its unsent link is discarded.
   const notSent = async () => {
     if (!current || current.status !== 'READY_TO_SHARE') return;
     const done = await quotesApi.act(current.id, '/share', undefined, 'Not sent. The quote is a draft again and its link no longer works.', 'DELETE');

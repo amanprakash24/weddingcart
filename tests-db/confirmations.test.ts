@@ -1,6 +1,7 @@
 /// <reference types="bun-types" />
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { dbDescribe, loadApp, type App } from './helpers/app';
+import { deleteTestInvoices } from './helpers/invoices';
 import { createFixtures, type Fixtures } from './helpers/fixtures';
 
 // Confirming chosen services (money design v1, PR 8a, 26 Nov 2026) on a real database.
@@ -119,7 +120,7 @@ dbDescribe('Confirmations of chosen services (real database)', () => {
       const qs = (await app.prisma.quotation.findMany({ where: { leadId: lead.id }, select: { id: true } })).map((q) => q.id);
       await app.prisma.payment.deleteMany({ where: { invoice: { quotationId: { in: qs } } } });
       await app.prisma.commercialAgreement.deleteMany({ where: { quotationId: { in: qs } } });
-      await app.prisma.invoice.deleteMany({ where: { quotationId: { in: qs } } });
+      await deleteTestInvoices(app.prisma, { quotationId: { in: qs } });
       await app.prisma.confirmation.deleteMany({ where: { quotationId: { in: qs } } });
       await app.prisma.quotation.deleteMany({ where: { id: { in: qs } } });
       await app.prisma.activityLog.deleteMany({ where: { leadId: lead.id } });
@@ -141,7 +142,7 @@ dbDescribe('Confirmations of chosen services (real database)', () => {
       await app.prisma.payment.deleteMany({ where: { invoice: { quotationId: { in: qs } } } });
       await app.prisma.quotation.updateMany({ where: { id: { in: qs } }, data: { advanceInvoiceId: null } });
       await app.prisma.commercialAgreement.deleteMany({ where: { quotationId: { in: qs } } });
-      await app.prisma.invoice.deleteMany({ where: { quotationId: { in: qs } } });
+      await deleteTestInvoices(app.prisma, { quotationId: { in: qs } });
       await app.prisma.quotation.deleteMany({ where: { id: { in: qs } } });
       await app.prisma.activityLog.deleteMany({ where: { leadId: lead.id } });
       await app.prisma.task.deleteMany({ where: { leadId: lead.id } });

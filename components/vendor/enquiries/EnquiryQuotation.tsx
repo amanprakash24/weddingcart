@@ -371,7 +371,7 @@ export default function EnquiryQuotation({ enquiryId, closed, onChanged }: { enq
               <div className="space-y-2 rounded-lg border border-[var(--color-border-subtle)] p-3">
                 <p className="text-sm font-semibold text-[var(--color-text-primary)]">Share this link with {first}</p>
                 <p className="break-all text-xs text-[var(--color-text-secondary)]">{link}</p>
-                <p className="text-xs text-[var(--color-text-muted)]">It is shown only now. If you lose it, make a new link — the old one then stops working.</p>
+                <p className="text-xs text-[var(--color-text-muted)]">It is shown only now. If you lose it, make another link — the one already sent keeps working.</p>
                 <a href={share} target="_blank" rel="noopener noreferrer" className={primary}><MessageCircle className="h-5 w-5" aria-hidden /> Share on WhatsApp</a>
                 <button type="button" onClick={copy} className={secondary}>{copied ? 'Copied' : 'Copy link'}</button>
               </div>
@@ -383,7 +383,7 @@ export default function EnquiryQuotation({ enquiryId, closed, onChanged }: { enq
                     {first}’s link already shows this new version — there is no new link to send. Just tell {first} it has been updated.
                   </p>
                 )}
-                <button type="button" disabled={busy} onClick={() => call('/link')} className={secondary}>{q.hasLink ? 'Make a new link (the old one stops working)' : `Make a link for ${first}`}</button>
+                <button type="button" disabled={busy} onClick={() => call('/link')} className={secondary}>{q.hasLink ? 'Make another link (the one sent keeps working)' : `Make a link for ${first}`}</button>
               </>
             )}
             <button type="button" disabled={busy} onClick={revise} className={q.stage === 'CHANGES' ? primary : secondary}>Change the quotation</button>

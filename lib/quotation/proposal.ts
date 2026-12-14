@@ -48,11 +48,14 @@ export function quotationUrl(baseUrl: string, token: string): string {
 
 // OPEN: view + accept + request changes. EXPIRED / ACCEPTED: view a read-only state. INVALID: the generic
 // "this link is no longer valid" page (draft, superseded, rejected, revoked …) — it never says which.
-export type ProposalState = 'OPEN' | 'EXPIRED' | 'ACCEPTED' | 'INVALID';
+// CLOSED (6 Dec 2026): the couple declined it or it was withdrawn — the link still opens and says so, read-only (a link the couple
+// were given never stops working). INVALID: nothing to show on its own (a draft; the page then says "being updated").
+export type ProposalState = 'OPEN' | 'EXPIRED' | 'ACCEPTED' | 'CLOSED' | 'INVALID';
 
 export function proposalState(q: { status: QuotationStatus; validUntil: Date | null }, now: Date): ProposalState {
   if (q.status === 'ACCEPTED') return 'ACCEPTED';
   if (q.status === 'EXPIRED') return 'EXPIRED';
+  if (q.status === 'REJECTED') return 'CLOSED';
   // READY_TO_SHARE: the link was made and WhatsApp opened — the client may open it before staff confirm they pressed Send.
   if (q.status === 'SENT' || q.status === 'READY_TO_SHARE') {
     if (!q.validUntil || q.validUntil.getTime() <= now.getTime()) return 'EXPIRED';
@@ -222,6 +225,8 @@ export interface CustomerProposal {
   // One link per couple (22 Nov 2026): once the booking became a wedding, everything continues in My Wedding. hasCoupleLogin = the
   // couple can already sign in (their mobile + code are set); otherwise they ask for their code. null = no wedding yet.
   myWedding: { hasCoupleLogin: boolean } | null;
+  // The earlier versions this same link showed before (oldest first), as they were sent — so the link keeps its history (6 Dec 2026).
+  history: { number: string; version: number; issuedOn: string | null; total: number }[];
 }
 
 export function toAddable(offerings: Offering[]): CustomerProposal['addable'] {
@@ -345,5 +350,6 @@ export function toCustomerProposal(
     yourBooking: null, // proposal.service fills it for a business's own accepted proposal, once the booking is made
     halls: [], // proposal.service fills it for a venue's own proposal whose enquiry has a hall chosen
     myWedding: null, // proposal.service fills it once the booking became a wedding
+    history: [], // proposal.service fills it: the earlier versions of this quotation that were sent
   };
 }
