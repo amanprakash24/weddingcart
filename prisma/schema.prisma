@@ -55,6 +55,9 @@ enum ApplicationStatus {
   NEW
   APPROVED
   REJECTED
+  ON_HOLD // the team is waiting on something of its own (vendor registration plan, PR 1, 8 Dec 2026)
+  INFO_NEEDED // the vendor was asked for more information
+  ARCHIVED // "Delete": kept, never erased; only the founder can restore it (lib/vendorApplication/status.ts)
 }
 
 enum BookingStatus {
@@ -336,6 +339,7 @@ model Category {
   updatedAt     DateTime @updatedAt
 
   vendors            Vendor[]
+  vendorLinks        VendorCategory[] // every listing offering this category, primary or additional (PR 3)
   vendorApplications VendorApplication[]
   commissionRates    CommissionRate[] // Phase B — nullable-categoryId rows are the global default rate
   consultationSelections ConsultationVendorSelection[]
@@ -352,11 +356,38 @@ enum VendorStatus {
   DRAFT
   PENDING_VERIFICATION
   PUBLISHED
+  // Put away by the team (7 Dec 2026): never on the website, not offered in any vendor picker, hidden from the Vendors list
+  // unless its "Archived" filter is chosen. Restoring makes it a Draft again. Its records (bookings, login) are untouched.
+  ARCHIVED
 }
 
 enum VendorPriceUnit {
   PER_PLATE
   PACKAGE
+  // Vendor registration plan, PR 4 (8 Dec 2026): each category offers only the units that fit it (lib/vendorCategories/pricing.ts).
+  PER_EVENT
+  PER_DAY
+  PER_SHIFT
+  PER_ROOM_NIGHT
+  PER_PERSON
+  PER_HAND
+  PER_HOUR
+  PER_VEHICLE_DAY
+  PER_TRIP
+  PER_KM
+  PER_SETUP
+  PER_SERVICE
+  PER_PIECE
+  PER_GUARD_SHIFT
+  COMPLIMENTARY
+}
+
+// How a category's price reads (PR 4): one price, "from", a range, or "contact for a customised quotation" (no number).
+enum PriceType {
+  FIXED
+  STARTING_FROM
+  RANGE
+  ON_QUOTE
 }
 
 model Vendor {
@@ -372,6 +403,8 @@ model Vendor {
   city             String
   address          String           @default("")
   mapEmbedUrl      String           @default("")
+  // The business's own Google Maps link (9 Dec 2026), checked by lib/location/mapLink.ts; "" = none.
+  mapLink          String           @default("")
   priceMin         Int
   priceMax         Int
   // What priceMin/priceMax actually mean — a venue billed per plate (catering included) and one billed
@@ -396,6 +429,20 @@ model Vendor {
   // categories (photographers, makeup artists, ...) have neither.
   guestCapacity    Int?
   venueType        String?
+  // The venue's property and what it says it can run on one day (vendor registration plan, PR 5). Operating information only:
+  // the calendar, holds, clash checks and proposals never read these. Shown as a description, never as availability.
+  propertyType       String? // HOTEL_BANQUET | BANQUET_ROOMS | BANQUET | LAWN | RESORT | OTHER (lib/venue/property.ts)
+  facilities         String[] @default([])
+  parkingCars        Int?
+  powerBackup        Boolean?
+  alcoholAllowed     Boolean?
+  outsideCaterers    Boolean?
+  outsideDecorators  Boolean?
+  sameDayWeddings    String? // '1' | '2' | '3' | '4+' | 'DEPENDS'
+  sameDayShifts      String[] @default([])
+  concurrentSpaces   String[] @default([]) // "Royal Hall + Garden Lawn": spaces that can run at the same time
+  combinableSpaces   String[] @default([])
+  venueRestrictions  String   @default("")
   // Structured locality within `city` (e.g. "Danapur", "Boring Road") — deliberately separate from the
   // free-text `address` field, which mixes street address and locality together and can't be reliably
   // matched on ("near Boring Road" vs. actually on it — a real false-positive this was built to avoid).
@@ -411,7 +458,14 @@ model Vendor {
 
   packages      VendorPackage[]
   faqs          VendorFaq[]
+  // Every category this listing is found under (vendor registration plan, PR 3): the primary one (= categoryId, kept in step by a
+  // database trigger) plus additional ones. Category pages and search read these.
+  categories    VendorCategory[]
   application   VendorApplication?
+  // PR 8: the approved public profile versions (append-only) and the current one; vendors' proposed updates.
+  profileVersion  Int?
+  profileVersions VendorProfileVersion[]
+  updateRequests  VendorApplication[] @relation("ListingUpdates")
   vendorProfile VendorProfile? // Phase B — replaces the old direct User.vendorId link
   bookingItems  BookingItem[]
   enquiries     Enquiry[]
@@ -471,8 +525,17 @@ model VendorPackage {
   price         Int
   features      String[] @default([])
   isPopular     Boolean  @default(false)
+  hidden      Boolean @default(false) // hidden from the public page by the vendor at once (PR 8); kept, can be shown again
   isPerPlate    Boolean  @default(false)
   image         String   @default("")
+  // PR 4: the category this package is for (existing packages: the listing's main category), its unit, and what a couple reads.
+  vendorCategoryId String?
+  vendorCategory   VendorCategory?  @relation(fields: [vendorCategoryId], references: [id], onDelete: SetNull)
+  unit             VendorPriceUnit?
+  notIncluded      String[]         @default([])
+  extraCharges     String[]         @default([])
+  conditions       String           @default("")
+  validUntil       DateTime?
 
   vendorBookings VendorBooking[] // Phase B
   catalogCopies  BusinessOffering[] // copied into the business's own price list (services/venueOffering.service.ts)
@@ -501,6 +564,9 @@ model VendorApplication {
   categoryId      String
   category        Category           @relation(fields: [categoryId], references: [id])
   city            String
+  // Full address and own Google Maps link (9 Dec 2026); approval copies both onto the listing. "" = not given.
+  address         String             @default("")
+  mapLink         String             @default("")
   priceMin        Int                @default(0)
   priceMax        Int                @default(0)
   experience      String             @default("")
@@ -518,13 +584,143 @@ model VendorApplication {
   // VendorCapability row on. Copied into real VendorCapability rows on Vendor when the application is
   // approved (vendorApplication.service.ts) — never left to just disappear at approval.
   capabilities    WeddingEventType[] @default([])
+  // "Also offer" (PR 3): up to 3 more categories besides `categoryId` (4 in total, lib/vendorCategories/limits.ts). Copied into
+  // VendorCategory rows on approval.
+  additionalCategoryIds String[]     @default([])
+  // One block per chosen category (PR 4 onwards): { [categoryId]: { version, pricing, packages } }, checked against the
+  // category's rules (lib/vendorCategories/pricing.ts). A draft only: approval copies it onto the listing's category rows.
+  // Null = an application from before (old format), approved as before.
+  categoryBlocks        Json?
   status          ApplicationStatus  @default(NEW)
   vendorId        String?            @unique
   vendor          Vendor?            @relation(fields: [vendorId], references: [id])
+  // PR 8: NEW = a registration; UPDATE = a vendor's proposed change to their live listing (listingId), based on version baseVersion,
+  // holding only the proposed changes (`proposed`, lib/vendorProfile/update.ts). It changes nothing until approved.
+  kind            String             @default("NEW")
+  listingId       String?
+  listing         Vendor?            @relation("ListingUpdates", fields: [listingId], references: [id], onDelete: SetNull)
+  baseVersion     Int?
+  proposed        Json?
+  events          VendorApplicationEvent[]
+  media           VendorApplicationMedia[]
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
 
   @@map("vendor_applications")
+}
+
+// One category a listing is found under (vendor registration plan, PR 3, 8 Dec 2026). Exactly one row per listing is the primary:
+// it always equals Vendor.categoryId — a trigger (migration 20261208300000) writes it when a listing is created or its category
+// changes, and refuses to remove or demote it while the listing exists. The others are "also offers". Up to 4 in total including
+// the primary; an admin may go past that with a recorded reason (addedReason / addedBy*). Later PRs add this category's own
+// pricing and answers to the row.
+// Every approved public state of a listing (vendor registration plan, PR 8). Append-only (a trigger refuses changes). `snapshot` is
+// built by the database function vendor_profile_snapshot() — the one definition of the public profile.
+model VendorProfileVersion {
+  id                  String   @id @default(uuid())
+  vendorId            String
+  vendor              Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  version             Int
+  snapshot            Json
+  reason              String
+  sourceApplicationId String?
+  approvedById        String?
+  approvedByName      String?
+  createdAt           DateTime @default(now())
+
+  @@unique([vendorId, version])
+  @@map("vendor_profile_versions")
+}
+
+model VendorCategory {
+  id          String   @id @default(uuid())
+  vendorId    String
+  vendor      Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id])
+  isPrimary   Boolean  @default(false)
+  position    Int      @default(0)
+  addedReason String? // why an admin went past the category limit
+  addedById   String?
+  addedByName String?
+  // This category's own price (PR 4) — the ONLY place a category's price is stored. Vendor.priceMin / priceMax / priceUnit are a
+  // read-only copy of the PRIMARY row's, rewritten on every save (services/vendorCategory.service.ts syncListingPrice).
+  // No priceType = not given yet: pages keep today's wording.
+  priceType    PriceType?
+  priceUnit    VendorPriceUnit?
+  priceFrom    Int?
+  priceTo      Int?
+  included     String[]         @default([])
+  notIncluded  String[]         @default([])
+  extraCharges String[]         @default([])
+  customQuotes Boolean          @default(false) // also makes custom quotations
+  // This category's short question section (PR 6, lib/vendorCategories/questions.ts): { key: answer }. Null = not answered yet.
+  answers      Json?
+  packages     VendorPackage[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([vendorId, categoryId])
+  @@index([categoryId])
+  @@map("vendor_categories")
+}
+
+// What a registration uploaded, one row per photo, menu card and video, each with its own review (vendor registration plan, PR 2,
+// 8 Dec 2026). Approving the application publishes only the APPROVED photos (the cover first) and the video only if it was
+// approved; a rejected one stays visible to the team only. Menu cards are kept for the team and are never put on the listing.
+// The rules are lib/vendorApplication/media.ts. Rows from before this table were filled in by migration 20261208200000: those of an
+// already approved application are marked APPROVED (they are already public); the listing itself was not touched.
+enum ApplicationMediaKind {
+  PHOTO
+  MENU
+  VIDEO
+}
+
+enum MediaReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model VendorApplicationMedia {
+  id             String               @id @default(uuid())
+  applicationId  String
+  application    VendorApplication    @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  kind           ApplicationMediaKind
+  url            String // our own upload: the route refuses any other address
+  position       Int                  @default(0)
+  status         MediaReviewStatus    @default(PENDING)
+  reason         String? // why it was rejected
+  isCover        Boolean              @default(false) // at most one per application (partial unique index in the migration)
+  reviewedById   String?
+  reviewedByName String?
+  reviewedAt     DateTime?
+  createdAt      DateTime             @default(now())
+
+  @@unique([applicationId, kind, url])
+  @@index([applicationId, position])
+  @@map("vendor_application_media")
+}
+
+// The review history of one application (vendor registration plan, PR 1, 8 Dec 2026): who did what, when, and why. Append-only
+// in the database: a row cannot be changed, and cannot be removed on its own; it goes only with its application, which the app
+// never deletes (migration 20261208100000). Who acted is kept as id + name at the time, so the history still reads right after a
+// team member's name changes or their login is removed.
+model VendorApplicationEvent {
+  id            String             @id @default(uuid())
+  applicationId String
+  application   VendorApplication  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  kind          String // STATUS (a status change) · RESTORED (the founder's Restore) · RECORDED (the state found when history began)
+  fromStatus    ApplicationStatus?
+  toStatus      ApplicationStatus
+  reason        String?
+  message       String? // Request info: the message for the vendor
+  actorId       String? // null = recorded by the system (the history backfill)
+  actorName     String?
+  createdAt     DateTime           @default(now())
+
+  @@index([applicationId, createdAt])
+  @@map("vendor_application_events")
 }
 
 // Sales-side outreach tracker for venues not yet on ShaadiShopping — distinct from VendorApplication
@@ -1415,6 +1611,10 @@ model Wedding {
   guestCount    Int?
   weddingType   String?
   totalBudget   Int? // planned budget; seeded from Consultation.totalBudget or Booking.total, editable after
+  // My Wedding banner background, set by the couple only (7 Dec 2026, lib/customer/banner.ts): a ready design and/or their own
+  // photo (our Cloudinary folder only). Null = the default design.
+  bannerTheme    String?
+  bannerImageUrl String?
 
   // Exactly one of these four is set, matching WeddingSource — the two live
   // conversion paths resolved in domain-model.md §5. @unique enforces one
@@ -1465,6 +1665,9 @@ model Wedding {
   coupleBudget       Int? // the couple's own total budget (25 Nov 2026) — not totalBudget, which is the team's planning figure
   quoteRequests      VendorQuoteRequest[] // "Ask for a quote" from My Wedding (22 Nov 2026)
   changeRequests     ChangeRequest[] // extras and changes after booking (6 Dec 2026)
+  businessExpenses   Expense[] // the owning business's own costs for this event (Venue OS money-out, 13 Dec 2026)
+  supplierBills      SupplierBill[] // the owning business's supplier bills for this event (Venue OS money-out, step 2)
+  costEstimates      CostEstimateLine[] // the owning business's expected costs for this event, by category (step 3)
 
   @@index([customerPhone])
   // Record ownership (docs/wedding-os/15-record-ownership.md). Phase A: every row belongs to Shaadi Shopping by default; Phase B
@@ -1585,6 +1788,9 @@ model Guest {
   email              String?
   category           String?
   accompanyingGuests Int             @default(0)
+  // Children coming with the guest (7 Dec 2026). accompanyingGuests above is the ADULTS with them from that date (before, it was
+  // "people with them", so older counts read as adults). Headcount = 1 + accompanyingGuests + childrenCount (lib/guest/party.ts).
+  childrenCount      Int             @default(0)
   rsvpStatus         GuestRsvpStatus @default(PENDING)
   notes              String? // shown as "Special requirements" (food, wheelchair, a room on the ground floor …)
   // Client OS guest management (19 Nov 2026), all optional so existing guests are unchanged:
@@ -1598,6 +1804,9 @@ model Guest {
   pairedGuest        Guest?          @relation("GuestPair", fields: [pairedGuestId], references: [id], onDelete: SetNull)
   pairedBy           Guest?          @relation("GuestPair")
   rsvpToken          String          @unique @default(uuid())
+  // When the couple (or the team) last opened WhatsApp to invite or remind this guest (7 Dec 2026). Tapping the button is what is
+  // recorded — whether they then pressed send is not known. Null = not invited from the app yet.
+  invitedAt          DateTime?
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
 
@@ -2689,6 +2898,7 @@ model Business {
   clients               BusinessClient[]
   offerings             BusinessOffering[]
   spaces                VenueSpace[]
+  roomTypes             VenueRoomType[]
   slots                 VenueSlot[]
   quotations            Quotation[]
   bookings              Booking[]
@@ -2697,6 +2907,11 @@ model Business {
   weddings              Wedding[]
   invoices              Invoice[]
   payments              Payment[]
+  suppliers             Supplier[] // the venue's own suppliers (Venue OS money-out, 13 Dec 2026)
+  expenses              Expense[] // money the business spent (Venue OS money-out, 13 Dec 2026)
+  supplierBills         SupplierBill[] // what the business owes its suppliers (Venue OS money-out, step 2)
+  billPayments          BillPayment[]
+  costEstimates         CostEstimateLine[] // expected costs per booking (Venue OS money-out, step 3)
 
   @@map("businesses")
 }
@@ -2807,11 +3022,74 @@ model VenueSpace {
   active     Boolean     @default(true) // false = kept (its slots still show) but not offered for new ones
   slots      VenueSlot[]
   functions  WeddingEvent[] // couple / staff functions placed in this space (22 Nov 2026)
+  // The public side of a hall or lawn (vendor registration plan, PR 5, 8 Dec 2026). All optional; Venue OS reads halls with fixed
+  // field lists and never these. The public page reads ONLY these (publicName, never `name`), and only when showPublicly.
+  publicName       String?
+  showPublicly     Boolean          @default(false)
+  spaceKind        String? // HALL | LAWN | ROOFTOP | POOLSIDE | OPEN_AREA | OTHER (lib/venue/property.ts)
+  indoor           Boolean?
+  seatedCapacity   Int?
+  floatingCapacity Int?
+  areaSqft         Int?
+  airConditioned   Boolean?
+  amenities        String[]         @default([])
+  suitsFunctions   String[]         @default([])
+  photos           String[]         @default([]) // approved photos only
+  priceType        PriceType?
+  priceUnit        VendorPriceUnit?
+  priceFrom        Int?
+  priceTo          Int?
+  nameHistory      VenueSpaceName[]
   createdAt  DateTime    @default(now())
   updatedAt  DateTime    @updatedAt
 
   @@unique([businessId, name])
   @@map("venue_spaces")
+}
+
+// Every name a hall has had (vendor registration plan, PR 5b, decision 9): written ONLY by a database trigger whenever
+// venue_spaces.name is set or changed, by any screen or script. Append-only (a trigger refuses changes; rows go only with their
+// hall). The name a reserved date was booked under = the latest row from on or before that slot's creation time.
+model VenueSpaceName {
+  id        String     @id @default(uuid())
+  spaceId   String
+  space     VenueSpace @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  name      String
+  validFrom DateTime   @default(now())
+
+  @@index([spaceId, validFrom])
+  @@map("venue_space_names")
+}
+
+// Who a room type is for (PR 5): hotel rooms anyone can book, rooms only for the wedding's guests, or both.
+enum RoomAudience {
+  ANYONE
+  WEDDING_GUESTS
+  BOTH
+}
+
+// A kind of guest room a venue has (PR 5): "Deluxe, 10 rooms, 2 guests, AC". On the business, like its halls. Shown publicly in
+// a rooms block worded for who the rooms are for. Not booked through the calendar.
+model VenueRoomType {
+  id                     String       @id @default(uuid())
+  businessId             String
+  business               Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name                   String
+  count                  Int
+  guestsPerRoom          Int?
+  airConditioned         Boolean?
+  pricePerNight          Int? // null = not given (complimentary rooms have none)
+  audience               RoomAudience @default(ANYONE)
+  complimentary          Boolean      @default(false)
+  complimentaryCount     Int?
+  complimentaryCondition String       @default("")
+  sortOrder              Int          @default(0)
+  active                 Boolean      @default(true)
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+
+  @@unique([businessId, name])
+  @@map("venue_room_types")
 }
 
 // One hall on one date for one shift. consultationId set = reserved by that enquiry: booked once its booking is confirmed,
@@ -3326,4 +3604,157 @@ model ChangeRequestApproval {
 
   @@unique([changeRequestId, party])
   @@map("change_request_approvals")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Venue OS money-out (13 Dec 2026): a business's OWN suppliers and the money it spends. Owned records (lib/ownership/owned.ts):
+// every read and write is limited to the business of the current scope, so Shaadi Shopping, other venues and vendors never see
+// them. Expenses are never deleted and their amount never changes (database guard, migration 20261213100000): a wrong one is
+// reversed with a reason and stays on record. Every change is written to finance_events.
+// ---------------------------------------------------------------------------------------------------------------------------
+
+model Supplier {
+  id           String    @id @default(uuid())
+  name         String
+  phone        String? // 10-digit mobile
+  supplies     String? // what they supply: "Flowers", "Tent and lights"
+  gstin        String?
+  notes        String?
+  archivedAt   DateTime? // no longer offered for new entries; its history stays
+  archivedById String?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  expenses     Expense[]
+  bills        SupplierBill[]
+
+  businessId String   @default("shaadi-shopping")
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@unique([businessId, name])
+  @@index([businessId])
+  @@map("suppliers")
+}
+
+enum ExpenseCategory {
+  FOOD
+  DECORATION
+  STAFF
+  ELECTRICITY
+  CLEANING
+  RENT_MAINTENANCE
+  MARKETING
+  OTHER
+}
+
+model Expense {
+  id             String          @id @default(uuid())
+  date           DateTime        @db.Date
+  amount         Int // rupees, more than 0; never changed after it is recorded
+  category       ExpenseCategory
+  supplierId     String?
+  supplier       Supplier?       @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  paidTo         String? // who was paid, when not one of the business's suppliers
+  method         String // CASH / UPI / BANK / CARD / CHEQUE / OTHER
+  reference      String? // UTR, cheque number
+  note           String?
+  weddingId      String? // the booking (the business's own wedding / event) this cost belongs to; none = a running cost
+  wedding        Wedding?        @relation(fields: [weddingId], references: [id], onDelete: Restrict)
+  createdById    String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  reversedAt     DateTime?
+  reversedById   String?
+  reversalReason String?
+
+  businessId String   @default("shaadi-shopping")
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@index([businessId])
+  @@index([businessId, date])
+  @@index([weddingId])
+  @@index([supplierId])
+  @@map("business_expenses")
+}
+
+// Venue OS money-out, step 2 (13 Dec 2026): what the business OWES its suppliers, and each payment against it. Owned records.
+// paidAmount is kept by the database from the live payments (never typed). A bill is never deleted: it is cancelled with a reason,
+// and only while nothing has been paid on it. A payment is never deleted and its amount never changes: a wrong one is reversed
+// with a reason. The database refuses a payment above what is still owed (migration 20261213200000).
+model SupplierBill {
+  id           String          @id @default(uuid())
+  supplierId   String
+  supplier     Supplier        @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  billNumber   String? // the supplier's own number on the bill
+  billDate     DateTime        @db.Date
+  dueDate      DateTime?       @db.Date
+  amount       Int // rupees: the bill's total, GST included
+  gstAmount    Int? // the GST inside that total, typed by hand from the bill; no credit is worked out
+  category     ExpenseCategory
+  note         String?
+  weddingId    String? // the booking this bill is for; none = a running cost
+  wedding      Wedding?        @relation(fields: [weddingId], references: [id], onDelete: Restrict)
+  paidAmount   Int             @default(0) // kept by the database: the live payments' total
+  createdById  String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  cancelledAt  DateTime?
+  cancelledById String?
+  cancelReason String?
+  payments     BillPayment[]
+
+  businessId String   @default("shaadi-shopping")
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@index([businessId])
+  @@index([businessId, dueDate])
+  @@index([supplierId])
+  @@index([weddingId])
+  @@map("supplier_bills")
+}
+
+model BillPayment {
+  id             String       @id @default(uuid())
+  billId         String
+  bill           SupplierBill @relation(fields: [billId], references: [id], onDelete: Restrict)
+  date           DateTime     @db.Date
+  amount         Int // rupees, more than 0; never changed after it is recorded
+  method         String // CASH / UPI / BANK / CARD / CHEQUE / OTHER
+  reference      String?
+  note           String?
+  createdById    String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  reversedAt     DateTime?
+  reversedById   String?
+  reversalReason String?
+
+  businessId String   @default("shaadi-shopping")
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@index([businessId])
+  @@index([businessId, date])
+  @@index([billId])
+  @@map("bill_payments")
+}
+
+// Venue OS money-out, step 3 (13 Dec 2026): what the business EXPECTS a booking to cost, one line per category — the "estimated"
+// column of the booking's cost sheet. The actual column is never stored: it is the booking's live expenses and bills. A plan, not
+// money moved: a line may be changed or cleared while the booking is open; every change is still written to finance_events.
+model CostEstimateLine {
+  id          String          @id @default(uuid())
+  weddingId   String
+  wedding     Wedding         @relation(fields: [weddingId], references: [id], onDelete: Restrict)
+  category    ExpenseCategory
+  amount      Int // rupees, 0 or more
+  updatedById String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  businessId String   @default("shaadi-shopping")
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@unique([weddingId, category])
+  @@index([businessId])
+  @@map("booking_cost_estimates")
 }

@@ -21,6 +21,12 @@ export const OWNED_MODELS = [
   'Payment',
   // A venue's client (11 Nov 2026): one per mobile per business — its enquiries hang from it.
   'BusinessClient',
+  // Venue OS money-out (13 Dec 2026): the business's own suppliers and the money it spends.
+  'Supplier',
+  'Expense',
+  'SupplierBill',
+  'BillPayment',
+  'CostEstimateLine',
 ] as const;
 
 export type OwnedModel = (typeof OWNED_MODELS)[number];
@@ -50,6 +56,11 @@ export const PARENT_LINKS: Record<OwnedModel | ChildModel, ParentLink[]> = {
   Lead: [],
   Consultation: [link('client', 'BusinessClient')],
   BusinessClient: [],
+  Supplier: [],
+  Expense: [link('supplier', 'Supplier'), link('wedding', 'Wedding')], // its supplier and its booking, both of the same business
+  SupplierBill: [link('supplier', 'Supplier'), link('wedding', 'Wedding')],
+  BillPayment: [link('bill', 'SupplierBill')],
+  CostEstimateLine: [link('wedding', 'Wedding')],
   Enquiry: [link('consultation', 'Consultation')],
   Quotation: [link('lead', 'Lead'), link('enquiry', 'Enquiry'), link('consultation', 'Consultation'), link('advanceInvoice', 'Invoice')],
   Booking: [link('enquiry', 'Enquiry'), link('consultation', 'Consultation'), link('quotation', 'Quotation')],
@@ -119,7 +130,12 @@ export const OWNED_RELATIONS: Partial<Record<OwnedModel | ChildModel, string[]>>
   Booking: ['enquiry', 'consultation', 'invoices', 'wedding', 'agreement', 'quotation'],
   CommercialAgreement: ['quotation', 'booking', 'confirmation'],
   Confirmation: ['quotation', 'agreement', 'invoices'],
-  Wedding: ['sourceLead', 'sourceEnquiry', 'sourceConsultation', 'sourceBooking', 'invoices'],
+  Wedding: ['sourceLead', 'sourceEnquiry', 'sourceConsultation', 'sourceBooking', 'invoices', 'businessExpenses', 'supplierBills', 'costEstimates'],
+  Supplier: ['expenses', 'bills'],
+  Expense: ['supplier', 'wedding'],
+  SupplierBill: ['supplier', 'wedding', 'payments'],
+  BillPayment: ['bill'],
+  CostEstimateLine: ['wedding'],
   Invoice: ['wedding', 'payments', 'quotation', 'booking', 'advanceForQuotation', 'confirmation'],
   Payment: ['invoice'],
   ConsultationVendorSelection: ['consultation'],

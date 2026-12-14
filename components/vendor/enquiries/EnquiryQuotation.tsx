@@ -18,13 +18,13 @@ import type { VenueQuotationState, VenueQuotationView } from '@/services/venueQu
 import BookingMoney from './BookingMoney';
 import SameDateWarning from './SameDateWarning';
 
-// The venue's own quotation for one of its own enquiries (Phase C): write it, send it with the couple's link on WhatsApp, and see
-// what the couple did — opened it, asked for changes, accepted. Phone-first. No totals are typed: the total is the lines minus the
+// The venue's own quotation for one of its own enquiries (Phase C): write it, send it with the customer's link on WhatsApp, and see
+// what the customer did — opened it, asked for changes, accepted. Phone-first. No totals are typed: the total is the lines minus the
 // discount plus GST, and the amount that confirms the booking is the venue's own rule (Settings).
 // GST (6 Oct 2026): each line has its own "GST %" box, empty until the venue types a rate — there is no default. The form shows the
 // GST and the line total as they type, worked out by the same code the server uses (lib/quotation/lineGst.ts).
 
-// details: what the line includes (a catering menu's dishes), frozen on the quotation and shown to the couple under the line.
+// details: what the line includes (a catering menu's dishes), frozen on the quotation and shown to the customer under the line.
 type Line = { description: string; quantity: string; unitPrice: string; function: FunctionType | ''; gstPercent: string; details: string };
 type Form = { items: Line[]; discount: string; validUntil: string; inclusions: string; exclusions: string; terms: string };
 
@@ -57,7 +57,7 @@ export default function EnquiryQuotation({ enquiryId, closed, onChanged }: { enq
   const [errors, setErrors] = useState<VenueQuoteErrors>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [link, setLink] = useState<string | null>(null); // the couple's link — the server shows it once
+  const [link, setLink] = useState<string | null>(null); // the customer's link — the server shows it once
   const [copied, setCopied] = useState(false);
   const [weddingDate, setWeddingDate] = useState('');
 
@@ -234,7 +234,7 @@ export default function EnquiryQuotation({ enquiryId, closed, onChanged }: { enq
               <li key={i} className="space-y-2 border-b border-[var(--color-border-subtle)] pb-4 last:border-b-0 last:pb-0">
                 <Input label={`Line ${i + 1}`} value={l.description} onChange={(ev) => setLine(i, 'description', ev.target.value)} error={errors[`items.${i}.description`]} placeholder="Hall for the reception" maxLength={VENUE_QUOTE_LIMITS.descriptionMax} className="min-h-12 text-base" />
                 {(l.details || /per plate/i.test(l.description)) && (
-                  <Textarea label="What this includes (optional)" value={l.details} onChange={(ev) => setLine(i, 'details', ev.target.value)} error={errors[`items.${i}.details`]} rows={Math.min(8, Math.max(2, l.details.split('\n').length))} maxLength={VENUE_QUOTE_LIMITS.detailsMax} helperText="The couple sees this under the line. Change it for this couple if you like — your menu stays as it is." />
+                  <Textarea label="What this includes (optional)" value={l.details} onChange={(ev) => setLine(i, 'details', ev.target.value)} error={errors[`items.${i}.details`]} rows={Math.min(8, Math.max(2, l.details.split('\n').length))} maxLength={VENUE_QUOTE_LIMITS.detailsMax} helperText="The customer sees this under the line. Change it for this customer if you like — your menu stays as it is." />
                 )}
                 <Select label="For which function? (optional)" value={l.function} onChange={(ev) => setLine(i, 'function', ev.target.value)} error={errors[`items.${i}.function`]} options={FUNCTION_OPTIONS} className="min-h-12 text-base" />
                 <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto] items-start gap-2">
@@ -377,7 +377,7 @@ export default function EnquiryQuotation({ enquiryId, closed, onChanged }: { enq
               </div>
             ) : (
               <>
-                {/* One link per couple (22 Nov 2026): a revision keeps the link the couple already has. */}
+                {/* One link per couple (22 Nov 2026): a revision keeps the link the customer already has. */}
                 {q.linkOnEarlierVersion && (
                   <p className="rounded-lg bg-[var(--color-success-bg,#ECFDF3)] p-3 text-sm text-[var(--color-success-text,#14532D)]">
                     {first}’s link already shows this new version — there is no new link to send. Just tell {first} it has been updated.
@@ -401,17 +401,17 @@ export default function EnquiryQuotation({ enquiryId, closed, onChanged }: { enq
               <BookingMoney q={q} money={q.booking} state={state} busy={busy} errors={errors} onPay={async (body) => (await call('/payments', body)) !== null} onClaim={async (claimId, body) => (await call(`/claims/${claimId}`, body)) !== null} />
             ) : (
               <>
-                {!state.customer.weddingDate && <Input label="Wedding date" type="date" min={istDay()} value={weddingDate} onChange={(ev) => setWeddingDate(ev.target.value)} helperText="Needed to make the booking" className="min-h-12 text-base" />}
+                {!state.customer.weddingDate && <Input label="Event date" type="date" min={istDay()} value={weddingDate} onChange={(ev) => setWeddingDate(ev.target.value)} helperText="Needed to make the booking" className="min-h-12 text-base" />}
                 <button type="button" disabled={busy || (!state.customer.weddingDate && !weddingDate)} onClick={() => call('/book', { weddingDate })} className={primary}>{busy ? 'Saving…' : 'Make the booking'}</button>
               </>
             )}
             {q.wedding && (
-              <Link href={`/vendor/weddings/${q.wedding.id}`} className={secondary}>Open the wedding · {q.wedding.number}</Link>
+              <Link href={`/vendor/weddings/${q.wedding.id}`} className={secondary}>Open the event · {q.wedding.number}</Link>
             )}
             {q.canCreateWedding && (
               <>
-                <p className="text-sm text-[var(--color-text-secondary)]">The booking is confirmed. Create its wedding to plan the functions and see what is still to do.</p>
-                <button type="button" disabled={busy} onClick={() => call('/wedding')} className={primary}>{busy ? 'Creating…' : 'Create the wedding'}</button>
+                <p className="text-sm text-[var(--color-text-secondary)]">The booking is confirmed. Create its event to plan the functions and see what is still to do.</p>
+                <button type="button" disabled={busy} onClick={() => call('/wedding')} className={primary}>{busy ? 'Creating…' : 'Create the event'}</button>
               </>
             )}
           </>

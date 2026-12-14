@@ -19,7 +19,7 @@ import { generateChangeRequestNumber, generateInvoiceNumber } from '@/services/d
 import { findAgreementForWedding } from '@/services/invoiceWorkflow.service';
 
 // Extras and changes after booking (PR #288, 6 Dec 2026) — rules in lib/changeRequest/rules.ts, enforced again by the database
-// (migration 20261206120000_invoice_lifecycle). The accepted agreement, its advance / balance invoices and their payments are never
+// (migration 20261214100000_invoice_lifecycle). The accepted agreement, its advance / balance invoices and their payments are never
 // touched: an approved change becomes its own ADDITIONAL invoice, made in the same transaction as the last approval, issued (and so
 // final) from that moment.
 

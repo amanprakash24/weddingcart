@@ -36,11 +36,11 @@ export default function ControlRoomHeader({
   const [error, setError] = useState<string | null>(null);
 
   const options: NonNullable<Pending>[] = [
-    ...(view.canComplete ? [{ to: 'COMPLETED' as const, label: 'Mark wedding as completed', question: 'Mark this wedding as completed?' }] : []),
-    ...(view.canResume ? [{ to: 'PLANNING' as const, label: 'Resume planning', question: 'Resume planning for this wedding?' }] : []),
+    ...(view.canComplete ? [{ to: 'COMPLETED' as const, label: 'Mark event as completed', question: 'Mark this event as completed?' }] : []),
+    ...(view.canResume ? [{ to: 'PLANNING' as const, label: 'Resume planning', question: 'Resume planning for this event?' }] : []),
     ...(view.canPostponeOrCancel ? [
-      { to: 'POSTPONED' as const, label: 'Postpone wedding', question: 'Postpone this wedding?' },
-      { to: 'CANCELLED' as const, label: 'Cancel wedding', question: 'Cancel this wedding? This cannot be undone.' },
+      { to: 'POSTPONED' as const, label: 'Postpone event', question: 'Postpone this event?' },
+      { to: 'CANCELLED' as const, label: 'Cancel event', question: 'Cancel this event? This cannot be undone.' },
     ] : []),
   ];
 
@@ -53,7 +53,7 @@ export default function ControlRoomHeader({
       setPending(null);
       setMenu(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not change the wedding');
+      setError(e instanceof Error ? e.message : 'Could not change the event');
     } finally {
       setBusy(false);
     }
@@ -65,7 +65,7 @@ export default function ControlRoomHeader({
     <header className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-6">
       <div className="flex items-start justify-between gap-3">
         <Link href="/admin/dashboard?section=upcoming" className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900">
-          <ArrowLeft className="h-4 w-4" aria-hidden /> Weddings
+          <ArrowLeft className="h-4 w-4" aria-hidden /> Events
         </Link>
         {options.length > 0 && (
           <div className="relative">
@@ -123,7 +123,7 @@ export default function ControlRoomHeader({
       {view.banner && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{view.banner}</p>}
 
       <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-400">
-        <span>{view.secondary.weddingNumber}</span>
+        <span>{view.eventLabel} · {view.secondary.weddingNumber}</span>
         {view.secondary.quotationNumber && <span>Quotation {view.secondary.quotationNumber}</span>}
         <span>Coordinator: {view.secondary.coordinator ?? 'not assigned'} <button type="button" onClick={() => setAssigning((v) => !v)} className="ml-1 text-gray-600 underline-offset-2 hover:underline">{view.secondary.coordinator ? 'Change' : 'Assign'}</button></span>
         {lead && <Link href={`/admin/crm/leads/${lead.sourceType}/${lead.id}`} className="text-gray-500 underline-offset-2 hover:underline">View lead</Link>}

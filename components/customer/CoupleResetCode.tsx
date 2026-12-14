@@ -148,7 +148,7 @@ export default function CoupleResetCode({ initialPhone, redirectPath, onBack, he
           {codeField('confirm', 'New code again')}
           {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
           <button type="submit" disabled={busy || v.otp.length !== 6 || v.next.length !== 6 || v.confirm.length !== 6} className="mt-1 h-[54px] rounded-[14px] bg-[var(--primary)] text-base font-semibold text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-55">
-            {busy ? 'Saving…' : 'Save and open my wedding'}
+            {busy ? 'Saving…' : 'Save and open my event'}
           </button>
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <button type="button" disabled={busy || wait > 0} onClick={() => send()} className="min-h-11 font-semibold text-[var(--color-primary-text)] disabled:text-[var(--color-text-muted)]">

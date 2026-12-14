@@ -62,7 +62,7 @@ export default function AgreementPanel({
         money.readyToConfirm ? (
           money.bookingId
             ? <button type="button" onClick={onConfirm} className={primary}>Confirm booking</button>
-            : <button type="button" onClick={onCreateWedding} className={primary}>Create wedding</button>
+            : <button type="button" onClick={onCreateWedding} className={primary}>Create event</button>
         ) : null
       }
     />

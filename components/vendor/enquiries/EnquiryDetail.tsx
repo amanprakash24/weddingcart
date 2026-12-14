@@ -121,7 +121,7 @@ export default function EnquiryDetail({ id, justAdded }: { id: string; justAdded
       ))}
       {e.viaShaadiShopping && (
         <p className="rounded-lg bg-[var(--color-info-bg)] p-3 text-sm text-[var(--color-info-text)]">
-          This couple came to you through Shaadi Shopping, so Shaadi Shopping’s commission applies when they book. You can work the enquiry here as usual.
+          This customer came to you through Shaadi Shopping, so Shaadi Shopping’s commission applies when they book. You can work the enquiry here as usual.
         </p>
       )}
 

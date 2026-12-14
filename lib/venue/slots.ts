@@ -4,10 +4,10 @@
 //
 // What a reserved slot counts as follows its enquiry — the same stages as the rest of the app:
 //   BOOKED   the enquiry's booking is confirmed (the amount to confirm was received)
-//   ACCEPTED the couple accepted; the booking waits for its confirming payment
-//   HELD     reserved on the enquiry and held for the couple until a set time (17 Nov 2026) — it takes the hall until then, and
+//   ACCEPTED the customer accepted; the booking waits for its confirming payment
+//   HELD     reserved on the enquiry and held for the customer until a set time (17 Nov 2026) — it takes the hall until then, and
 //            ends by itself: once the time passes it reads as QUOTED again. Nothing has to run for that to happen. A hold stops
-//            other holds, blocks AND another couple accepting a quotation for the same hall, date and shift (founder, 17 Nov:
+//            other holds, blocks AND another customer accepting a quotation for the same hall, date and shift (founder, 17 Nov:
 //            option B — enforced in the acceptance transaction, services/hallHold.service.ts).
 //   QUOTED   reserved on the enquiry, nothing accepted or held — shown, but it does not take the hall
 //   BLOCKED  the venue blocked it by hand (no enquiry)
@@ -41,7 +41,7 @@ export function holdEnd(now: Date, days: number, slotDate: string): Date {
 // "Fri, 20 Nov" — the day a hold ends, in India.
 export const holdWords = (iso: string) => new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(iso));
 
-// 'Thu, 19 Nov, 11:59 pm' — when a hold ends, with the time, in India (shown to a couple whose acceptance it stops).
+// 'Thu, 19 Nov, 11:59 pm' — when a hold ends, with the time, in India (shown to a customer whose acceptance it stops).
 // "Fri, 5 Feb, 2027" — a slot's date (stored as the start of its day in UTC).
 export const slotDayWords = (day: string) => new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00.000Z`));
 
@@ -69,11 +69,12 @@ export interface Slot {
   date: string; // YYYY-MM-DD
   shift: Shift;
   state: SlotState;
-  name: string | null; // the couple — null for a block
+  name: string | null; // the customer — null for a block
   note: string | null; // why it was blocked
   enquiryId: string | null;
   wedding: { id: string; number: string } | null;
   holdUntil: string | null; // ISO — when the hold ends (HELD), or ended (a QUOTED slot whose hold ran out); null = never held
+  bookedAs?: string | null; // the hall's name when this date was first reserved, only when it differs from today's (PR 5b)
 }
 
 // The enquiry behind a slot, as loaded: its stage and its bookings.
@@ -132,16 +133,16 @@ export function slotOf(row: Row, now: Date = new Date()): Slot | null {
 // The other slots that clash with this one: the same hall, the same date, an overlapping shift, and not the same enquiry. Booked
 // first, then accepted, blocked, quoted.
 const ORDER: Record<SlotState, number> = { BOOKED: 0, ACCEPTED: 1, HELD: 2, BLOCKED: 3, QUOTED: 4 };
-// THE acceptance rule (founder, 17 Nov 2026 — option B, extended by A): a couple's quotation that reserves a hall + date + shift cannot
+// THE acceptance rule (founder, 17 Nov 2026 — option B, extended by A): a customer's quotation that reserves a hall + date + shift cannot
 // be accepted while that hall and an overlapping shift is TAKEN by anyone else — booked, accepted, held (until the hold ends) or
 // blocked by hand. Returns what stops it (the strongest first), or undefined. The server (services/hallHold.service.ts) refuses on
-// it inside the acceptance transaction; the couple's page (lib/quotation/proposalHalls.ts) says so before they press Accept — both
+// it inside the acceptance transaction; the customer's page (lib/quotation/proposalHalls.ts) says so before they press Accept — both
 // from this one function, so they never disagree.
 export function blockingClash(slot: Pick<Slot, 'id' | 'spaceId' | 'date' | 'shift' | 'enquiryId'>, others: readonly Slot[]): Slot | undefined {
   return clashes(slot, others).find((c) => TAKES_HALL.includes(c.state));
 }
 
-// The one sentence a couple reads when their hall is taken — on their link before Accept, and as the server's refusal. Never says who.
+// The one sentence a customer reads when their hall is taken — on their link before Accept, and as the server's refusal. Never says who.
 export function hallUnavailableWords(h: { hall: string; shift: Shift; date: string; heldUntil: string | null }): string {
   const when = h.shift === 'FULL_DAY' ? `the full day of ${slotDayWords(h.date)}` : `the ${SHIFT_LABEL[h.shift].toLowerCase()} of ${slotDayWords(h.date)}`;
   return h.heldUntil
@@ -158,7 +159,7 @@ export function clashes(slot: Pick<Slot, 'id' | 'spaceId' | 'date' | 'shift' | '
 
 // The warning line for one clash: "Booked — Riya & Aman", "Blocked — maintenance".
 export function clashWords(c: Slot): string {
-  const who = c.state === 'BLOCKED' ? c.note || 'by you' : c.name || 'another couple';
+  const who = c.state === 'BLOCKED' ? c.note || 'by you' : c.name || 'another customer';
   return `${slotLabel(c)} — ${who} (${SHIFT_LABEL[c.shift]})`;
 }
 

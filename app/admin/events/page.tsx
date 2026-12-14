@@ -1,9 +1,14 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { eventService } from '@/services/event.service';
+import { requireRole } from '@/lib/auth/session';
+import { ADMIN_ROLES } from '@/lib/auth/roles';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminEventsPage() {
+  // The sign-in check in proxy.ts reads only the cookie; this page reads data itself, so it makes the full check.
+  if (!(await requireRole(ADMIN_ROLES))) redirect('/admin/login');
   const events = await eventService.listAll();
 
   return (

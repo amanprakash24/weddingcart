@@ -59,9 +59,9 @@ export default function CustomerLinkBox({ quotation, customerName, eventDate, on
         <b className="font-bold text-gray-900">Proposal link</b>
         <span className="text-xs text-gray-500">
           {quotation.customerViewedAt
-            ? `Opened by the couple on ${formatQuoteDate(quotation.customerViewedAt)}`
+            ? `Opened by the customer on ${formatQuoteDate(quotation.customerViewedAt)}`
             : quotation.linkOnEarlierVersion
-              ? 'The couple’s link (made for an earlier version) now shows this one'
+              ? 'The customer’s link (made for an earlier version) now shows this one'
               : quotation.hasCustomerLink
                 ? 'Link active · not opened yet'
                 : 'No link yet'}

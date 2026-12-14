@@ -34,7 +34,7 @@ export const PRIMARY: NavItem[] = [
   {
     // V1: the Command Center's "Upcoming weddings" list. A dedicated list comes later, once real usage says what it needs.
     key: 'weddings',
-    label: 'Weddings',
+    label: 'Events',
     href: `/admin/dashboard?section=${UPCOMING_SECTION}`,
     icon: Heart,
     isActive: ({ pathname, section }) => pathname.startsWith('/admin/weddings') || (pathname === '/admin/dashboard' && section === UPCOMING_SECTION),
@@ -99,7 +99,7 @@ export const OUR_TEAM: NavItem = { key: 'our-team', label: 'Our team', href: '/a
 
 // A couple's My Wedding sign-in by mobile number, and a new code if they lost theirs (services/coupleLogin.service.ts) — founder only,
 // like Our team: a new code is a way to sign in as the couple.
-export const COUPLE_SIGN_IN: NavItem = { key: 'couple-sign-in', label: 'Couple sign-in', href: '/admin/couple-sign-in', icon: Heart, isActive: ({ pathname }) => pathname.startsWith('/admin/couple-sign-in') };
+export const COUPLE_SIGN_IN: NavItem = { key: 'couple-sign-in', label: 'Customer sign-in', href: '/admin/couple-sign-in', icon: Heart, isActive: ({ pathname }) => pathname.startsWith('/admin/couple-sign-in') };
 
 // Development / setup only — shown to super admins.
 export const SETUP: NavItem = { key: 'setup', label: 'Setup & seed data', href: '/admin?tab=dashboard', icon: Database, isActive: onTab('dashboard') };

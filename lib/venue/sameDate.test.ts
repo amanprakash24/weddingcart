@@ -27,8 +27,8 @@ describe('the same-date booking warning', () => {
   test('the heading says how many and whether any is confirmed', () => {
     const [confirmed, , accepted] = [sameDateBookings(rows, 'e9')[0], null, sameDateBookings(rows, 'e9')[2]];
     expect(sameDateHeading([confirmed])).toBe('You already have a confirmed booking on this date');
-    expect(sameDateHeading([accepted])).toBe('Another couple has accepted a quotation for this date');
+    expect(sameDateHeading([accepted])).toBe('Another customer has accepted a quotation for this date');
     expect(sameDateHeading([confirmed, accepted])).toBe('You already have 2 bookings on this date (1 confirmed)');
-    expect(sameDateHeading([accepted, accepted])).toBe('2 other couples have accepted a quotation for this date');
+    expect(sameDateHeading([accepted, accepted])).toBe('2 other customers have accepted a quotation for this date');
   });
 });

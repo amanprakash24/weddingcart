@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 
 // Issued invoices, their cancellations and change requests can never be deleted, and an invoice's payments / payment links / credit
-// notes block deleting it (migration 20261206120000_invoice_lifecycle). Test clean-up only: the rules are lifted for this one
+// notes block deleting it (migration 20261214100000_invoice_lifecycle). Test clean-up only: the rules are lifted for this one
 // transaction, as the table owner, and are back on before it commits — no other connection ever sees them off. Never use this outside
 // tests-db.
 const LIFTED: [table: string, trigger: string][] = [

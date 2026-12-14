@@ -31,6 +31,12 @@ export interface Package {
   isPopular?: boolean;
   isPerPlate?: boolean;
   image?: string;
+  // PR 4: which category it is for, its unit, and what the couple should know before booking.
+  categorySlug?: string;
+  unit?: import('@/generated/prisma/enums').VendorPriceUnit | null;
+  notIncluded?: string[];
+  extraCharges?: string[];
+  conditions?: string;
 }
 
 export interface Vendor {
@@ -45,7 +51,7 @@ export interface Vendor {
   city: string;
   priceMin: number;
   priceMax: number;
-  priceUnit?: 'PER_PLATE' | 'PACKAGE';
+  priceUnit?: import('@/generated/prisma/enums').VendorPriceUnit;
   rating: number;
   reviewCount: number;
   image: string;
@@ -57,12 +63,27 @@ export interface Vendor {
   isFeatured?: boolean;
   address?: string;
   mapEmbedUrl?: string;
+  mapLink?: string; // the business's own Google Maps link
   faqs?: { q: string; a: string }[];
+  // Every category the listing is found under, primary first (vendor registration plan, PR 3).
+  categories?: {
+    slug: string;
+    name: string;
+    isPrimary: boolean;
+    details?: { label: string; value: string }[]; // the category's answered public questions (PR 6)
+    // PR 4: the category's price as customers read it ("₹850 per plate", "Contact for a customised quotation"), null = not given.
+    price?: string | null;
+    included?: string[];
+    notIncluded?: string[];
+    extraCharges?: string[];
+    customQuotes?: boolean;
+  }[];
 }
 
 export interface Category {
   _id?: string;
   id: CategoryType;
+  slug?: string; // the URL name; from the database categories API (the id there is the database id)
   name: string;
   icon: string;
   description: string;

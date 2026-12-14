@@ -18,12 +18,34 @@ export const FUNCTION_TYPE_LABELS: Record<FunctionType, string> = {
   OTHER: 'Other',
 };
 
+// The one function an event starts with when nothing more is known (13 Dec 2026): a venue hosts weddings, engagements, birthdays…
+// so a birthday starts with "Birthday", not "Wedding". The kinds are lib/venue/enquiry.ts EVENT_KINDS ids; anything unknown or
+// missing is a wedding, as before. A kind with no function type of its own is an "Other" function carrying the kind's name.
+const MAIN_FUNCTION: Record<string, { type: FunctionType; label: string | null }> = {
+  wedding: { type: 'WEDDING', label: null },
+  engagement: { type: 'ENGAGEMENT', label: null },
+  janeu: { type: 'JANEU', label: null },
+  anniversary: { type: 'ANNIVERSARY', label: null },
+  griha_pravesh: { type: 'GRIHA_PRAVESH', label: null },
+  birthday: { type: 'OTHER', label: 'Birthday' },
+  corporate: { type: 'OTHER', label: 'Corporate event' },
+  other: { type: 'OTHER', label: 'Event' },
+};
+export function mainFunctionFor(eventKind: string | null | undefined): { type: FunctionType; label: string | null } {
+  return MAIN_FUNCTION[eventKind?.trim().toLowerCase() ?? ''] ?? MAIN_FUNCTION.wedding;
+}
+
 // The functions a quotation's lines name ("Haldi", "Reception" …), in the order a wedding runs, each once. A business's own booking
 // becomes a wedding with exactly these functions; lines that name none give the one "Wedding" function every wedding starts with.
 export function functionsFromLabels(labels: (string | null | undefined)[]): FunctionType[] {
-  const wanted = new Set(labels.map((l) => l?.trim().toLowerCase()).filter(Boolean));
-  const found = FUNCTION_TYPES.filter((fn) => wanted.has(FUNCTION_TYPE_LABELS[fn].toLowerCase()));
+  const found = functionsNamedBy(labels);
   return found.length ? found : ['WEDDING'];
+}
+
+// Only the functions the lines actually name — none when they name none (the caller then starts with mainFunctionFor the event).
+export function functionsNamedBy(labels: (string | null | undefined)[]): FunctionType[] {
+  const wanted = new Set(labels.map((l) => l?.trim().toLowerCase()).filter(Boolean));
+  return FUNCTION_TYPES.filter((fn) => wanted.has(FUNCTION_TYPE_LABELS[fn].toLowerCase()));
 }
 
 export interface FunctionFields {
@@ -70,7 +92,7 @@ export function primaryDateFor(events: { type: string; date: Date }[], current: 
 // Why a function cannot be deleted, or null when it can. Nothing that has history or a promise attached is thrown away with it.
 // `vendorBookings` counts the vendors still in play (waiting, confirmed or done) — a declined or cancelled one is no longer a promise.
 export function functionDeleteBlocker(facts: { isLastFunction: boolean; vendorBookings: number; servicesWithoutVendor: number; guestReplies: number }): string | null {
-  if (facts.isLastFunction) return 'A wedding needs at least one function';
+  if (facts.isLastFunction) return 'An event needs at least one function';
   if (facts.vendorBookings > 0) return `${facts.vendorBookings === 1 ? 'A vendor is' : `${facts.vendorBookings} vendors are`} booked for this function — cancel them first`;
   if (facts.servicesWithoutVendor > 0) return `${facts.servicesWithoutVendor === 1 ? 'A quoted service is' : `${facts.servicesWithoutVendor} quoted services are`} still waiting for a vendor here — assign or remove them first`;
   if (facts.guestReplies > 0) return `Guests have already replied to this function (${facts.guestReplies}) — deleting it would lose those replies`;

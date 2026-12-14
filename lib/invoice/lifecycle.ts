@@ -150,7 +150,7 @@ export function checkVoid(
 
 // Master instruction §12 (6 Dec 2026): an issued invoice is final — what it says never changes and it is never deleted, by anyone.
 // An invoice made from an accepted quotation or a confirmation is computed from frozen terms, so it is fixed from the moment it is
-// made. The database enforces the same rule (migration 20261206120000); this is the app's copy, for clear messages and the screens.
+// made. The database enforces the same rule (migration 20261214100000); this is the app's copy, for clear messages and the screens.
 export function isInvoiceFinal(i: { status: InvoiceStatus | string; issuedAt?: Date | string | null }): boolean {
   return String(i.status).toUpperCase() !== 'DRAFT' || Boolean(i.issuedAt);
 }

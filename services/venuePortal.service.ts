@@ -62,6 +62,8 @@ function bookingView(payable: number | null, booking: {
       type: booking.wedding.weddingType || 'Event',
       guestCount: booking.wedding.guestCount,
       function: booking.weddingEvent ? booking.weddingEvent.label || booking.weddingEvent.type : booking.description || booking.serviceCategory || 'Service',
+      // What was booked, from its quotation line ("Veg Platinum") — so two services at one function can be told apart (7 Dec 2026).
+      service: booking.serviceCategory || booking.description || null,
       date: (booking.serviceDate ?? booking.weddingEvent?.date ?? booking.wedding.primaryDate).toISOString(),
       startTime: booking.weddingEvent?.startTime ?? null,
       venueName: booking.weddingEvent?.venueName ?? null,

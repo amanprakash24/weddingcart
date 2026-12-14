@@ -196,7 +196,7 @@ export interface WeddingWorkspace {
   finance: WeddingWorkspaceFinance;
   guests: {
     id: string; name: string; phone: string | null; email: string | null; category: string | null;
-    accompanyingGuests: number; rsvpStatus: string; rsvpToken: string;
+    accompanyingGuests: number; childrenCount: number; rsvpStatus: string; rsvpToken: string; invitedAt?: Date | string | null;
     notes: string | null; side: string | null; familyGroup: string | null; relation: string | null; isVip: boolean; pairedGuestId: string | null;
     functionResponses: { status: string; weddingEvent: { id: string; type: string; label: string | null } }[];
   }[];
@@ -1223,7 +1223,8 @@ export const weddingWorkspaceService = {
   async searchVendors(q: string) {
     if (q.trim().length < 2) return [];
     const vendors = await prisma.vendor.findMany({
-      where: { name: { contains: q.trim(), mode: 'insensitive' } },
+      // An archived vendor (7 Dec 2026) is not offered for new bookings.
+      where: { name: { contains: q.trim(), mode: 'insensitive' }, status: { not: 'ARCHIVED' } },
       select: { id: true, name: true, city: true, category: { select: { name: true } } },
       orderBy: { name: 'asc' },
       take: 10,
