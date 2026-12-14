@@ -49,7 +49,10 @@ export default function ContactBanner() {
     return () => { mo.disconnect(); io.disconnect(); setCtaOnScreen(false); };
   }, [pathname, visible]);
 
-  if (pathname.startsWith('/admin') || isVendorOsPath(pathname) || isProposalPath(pathname) || pathname.startsWith('/growth-partner') || !visible || ctaOnScreen) return null;
+  // A venue page (/venues/<slug>, not the /venues/patna area pages) has its own Call / WhatsApp card and phone bar; this
+  // button sat on top of its enquiry button on phones (9 Dec 2026).
+  const venuePage = /^\/venues\/[^/]+\/?$/.test(pathname) && !/^\/venues\/patna\/?$/.test(pathname);
+  if (pathname.startsWith('/admin') || isVendorOsPath(pathname) || isProposalPath(pathname) || pathname.startsWith('/growth-partner') || venuePage || !visible || ctaOnScreen) return null;
 
   return (
     <div className="fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-50 flex flex-col items-end gap-2.5">

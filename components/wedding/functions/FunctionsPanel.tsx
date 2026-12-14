@@ -120,7 +120,7 @@ function FunctionsSection({ events, unassigned, defaultCity, functions, adding, 
         </div>
       )}
       {events.length === 0 ? (
-        <p className="mt-4 text-sm text-gray-500">No functions yet. Add the first one — the wedding day, or a Haldi or Mehndi before it.</p>
+        <p className="mt-4 text-sm text-gray-500">No functions yet. Add the first one — the main day, or a Haldi or Mehndi before it.</p>
       ) : (
         <div className="mt-4 grid grid-cols-1 gap-4">
           {events.map((event) => (
@@ -336,7 +336,7 @@ function ServiceRow({ booking, functionId, functions, ...h }: { booking: Booking
 
       {mode === 'cancelling' && (
         <div className="mt-2 grid grid-cols-1 gap-2">
-          <p className="text-xs text-gray-600">{ours ? 'This service is no longer needed — it is taken off the wedding.' : `${booking.vendorName} is dropped and this service goes back to the list of things to assign. Nobody is messaged — tell the vendor yourself if needed.`}</p>
+          <p className="text-xs text-gray-600">{ours ? 'This service is no longer needed — it is taken off the event.' : `${booking.vendorName} is dropped and this service goes back to the list of things to assign. Nobody is messaged — tell the vendor yourself if needed.`}</p>
           <div className="flex flex-wrap items-center gap-2">
             <input aria-label="Why cancel" placeholder="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} className={`${input} min-w-0 flex-1`} />
             <button type="button" disabled={busy} onClick={() => done(() => h.onCancelVendor(booking.id, reason.trim()))} className={`${btn} bg-red-600 text-white disabled:opacity-40`}>{busy ? 'Saving…' : ours ? 'Cancel service' : 'Cancel vendor'}</button>

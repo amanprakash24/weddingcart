@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { bookedAs, hallLabel } from '@/lib/venue/hallNames';
 import { weddingWorkspaceService } from '@/services/weddingWorkspace.service';
 import { approvalService } from '@/services/approval.service';
 import { customerActivityText } from '@/lib/customer/activityText';
@@ -9,6 +10,7 @@ import { budgetSummary, type BudgetSummary } from '@/lib/wedding/coupleBudget';
 import { coupleBudgetService, type BudgetRecords } from '@/services/coupleChecklistBudget.service';
 import { runInScope } from '@/lib/ownership/scope';
 import { PLATFORM_BUSINESS_ID } from '@/lib/ownership/owned';
+import { isVenueCategory } from '@/lib/quotation/terms';
 import { upiLink, upiPayeeFrom, upiPayeeOf } from '@/lib/payments/upi';
 import { groupReceipts, type CustomerReceipt } from '@/lib/payments/customerPayment';
 import { coupleMoneyService } from '@/services/coupleMoney.service';
@@ -94,7 +96,7 @@ export interface ClientPortalEvent {
   documents: { id: string; fileName: string; category: string; url: string; createdAt: string }[];
   activity: { id: string; type: string; summary: string; createdAt: string }[];
   approvals: { id: string; type: string; title: string; description: string | null; amount: number | null; deadline: string | null; functionName: string | null; status: string; clientComment: string | null }[];
-  guests: { id: string; name: string; phone: string | null; email: string | null; category: string | null; accompanyingGuests: number; rsvpStatus: string; rsvpToken: string; notes: string | null; side: string | null; familyGroup: string | null; relation: string | null; isVip: boolean; pairedGuestId: string | null; functionResponses: { status: string; weddingEvent: { id: string; type: string; label: string | null } }[] }[];
+  guests: { id: string; name: string; phone: string | null; email: string | null; category: string | null; accompanyingGuests: number; childrenCount: number; rsvpStatus: string; rsvpToken: string; notes: string | null; side: string | null; familyGroup: string | null; relation: string | null; isVip: boolean; pairedGuestId: string | null; invitedAt?: Date | string | null; functionResponses: { status: string; weddingEvent: { id: string; type: string; label: string | null } }[] }[];
   // My Wedding (28 Oct 2026): who runs this wedding (Shaadi Shopping, or a venue / vendor on Vivah OS) and how to reach them.
   business: { name: string; isShaadiShopping: boolean; phone: string | null };
   budget: number | null;
@@ -143,6 +145,8 @@ export interface ClientPortalEvent {
   // Family access (23 Nov 2026): who is looking. OWNER = the couple; otherwise a family member's role. What a role may not see is
   // removed on the server (forRole below) — the screens only hide buttons.
   access: { role: CoupleRole; relation: string | null; canMoney: boolean; canPlan: boolean; canFamily: boolean };
+  /** The My Wedding banner background the couple chose (7 Dec 2026, lib/customer/banner.ts). */
+  banner: { theme: string | null; imageUrl: string | null };
 }
 
 // Removes what this role may not see. Without the money permission: no payments, receipts, claims, invoices, quotation, documents,
@@ -164,8 +168,11 @@ export function forRole(event: ClientPortalEvent, role: CoupleRole, relation: st
     ownVendors: event.ownVendors.map((v) => ({ ...v, price: null })),
     quoteRequests: event.quoteRequests.map((r) => ({ ...r, staffNote: null })),
     coupleBudget: null,
+    // The home screen's updates (7 Dec 2026): "Payment received" is about money too, so it goes with the rest of it.
+    activity: event.activity.filter((a) => !MONEY_ACTIVITY.has(a.type)),
   };
 }
+const MONEY_ACTIVITY = new Set(['PAYMENT_RECEIVED']);
 
 export const clientPortalService = {
   async getEventsForClient(userId: string): Promise<ClientPortalEvent[]> {
@@ -175,10 +182,11 @@ export const clientPortalService = {
   },
 
   async buildEvent(weddingId: string, businessId: string, userId: string): Promise<ClientPortalEvent> {
-    const [workspace, approvals, biz] = await Promise.all([
+    const [workspace, approvals, biz, look] = await Promise.all([
       weddingWorkspaceService.getWorkspace(weddingId),
       approvalService.listForClient(userId),
       prisma.business.findUnique({ where: { id: businessId }, select: { name: true, contactPhone: true, upiId: true, upiName: true, logoUrl: true, gstin: true } }),
+      prisma.wedding.findUnique({ where: { id: weddingId }, select: { bannerTheme: true, bannerImageUrl: true } }),
     ]);
     const [ownVendors, quoteRequests] = await Promise.all([
       prisma.coupleVendor.findMany({ where: { weddingId }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true, category: true, phone: true, price: true, notes: true, weddingEventId: true } }),
@@ -190,6 +198,21 @@ export const clientPortalService = {
       businessId === PLATFORM_BUSINESS_ID
         ? []
         : await prisma.venueSpace.findMany({ where: { businessId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: { id: true, name: true, active: true } });
+    // The name each function's hall had when its date was first reserved, if it has been renamed since (PR 5b, decision 9).
+    const istDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+    const placed = workspace.events.filter((e) => e.venueSpaceId && spaces.some((sp) => sp.id === e.venueSpaceId));
+    const [nameHistory, reservedSlots] = placed.length
+      ? await Promise.all([
+          prisma.venueSpaceName.findMany({ where: { spaceId: { in: [...new Set(placed.map((e) => e.venueSpaceId!))] } }, select: { spaceId: true, name: true, validFrom: true } }),
+          prisma.venueSlot.findMany({ where: { businessId, spaceId: { in: [...new Set(placed.map((e) => e.venueSpaceId!))] } }, select: { spaceId: true, date: true, createdAt: true }, orderBy: { createdAt: 'asc' } }),
+        ])
+      : [[], []];
+    const hallNameOf = (event: { venueSpaceId: string | null; date: Date }) => {
+      const current = spaces.find((sp) => sp.id === event.venueSpaceId)?.name ?? null;
+      if (!current || !event.venueSpaceId) return current;
+      const first = reservedSlots.find((sl) => sl.spaceId === event.venueSpaceId && sl.date.toISOString().slice(0, 10) === istDay(event.date));
+      return first ? hallLabel(current, bookedAs(nameHistory, event.venueSpaceId, first.createdAt, current)) : current;
+    };
     // The payment schedule (22 Nov 2026): the dated instalments staff set for the agreement's balance.
     const agreementQuotationId = workspace.finance.agreement?.quotationId ?? null;
     const instalments = agreementQuotationId
@@ -214,7 +237,7 @@ export const clientPortalService = {
       const { wedding, couple, events, tasks, timeline, finance, documents, activity, guests } = workspace;
       const services = events.flatMap((event) =>
         event.vendorBookings.map((booking) => ({
-          name: booking.vendorCategory || 'Service',
+          name: booking.serviceCategory || booking.vendorCategory || 'Service', // what was booked (the quotation line), else the vendor's kind
           functionName: event.label || event.type,
           status: booking.status,
           provider: booking.vendorName || null,
@@ -278,7 +301,7 @@ export const clientPortalService = {
           location: event.venueName || event.venueAddress || event.city,
           status: event.vendorBookings.length > 0 ? 'SERVICES IN PROGRESS' : 'PLANNING',
           services: event.vendorBookings.map((booking) => ({
-            name: booking.vendorCategory || 'Service',
+            name: booking.serviceCategory || booking.vendorCategory || 'Service', // what was booked (the quotation line), else the vendor's kind
             status: booking.status,
             provider: booking.vendorName || null,
           })),
@@ -289,7 +312,7 @@ export const clientPortalService = {
           description: event.description,
           place: event.atBookedVenue || event.venueSpaceId ? ('BOOKED_VENUE' as const) : ('ELSEWHERE' as const),
           venueSpaceId: event.venueSpaceId,
-          spaceName: spaces.find((s) => s.id === event.venueSpaceId)?.name ?? null,
+          spaceName: hallNameOf(event),
           venueName: event.venueName,
           venueAddress: event.venueAddress,
           addedByCouple: event.addedByCouple,
@@ -298,8 +321,14 @@ export const clientPortalService = {
           pendingChange: event.pendingChange,
         })),
         booking: {
-          // a venue's wedding is at that venue; on Shaadi Shopping's, the main "Wedding" function's place (if staff set one)
-          venueName: businessId !== PLATFORM_BUSINESS_ID ? (biz?.name ?? null) : (events.find((e) => e.type === 'WEDDING' && !e.addedByCouple)?.venueName ?? null),
+          // a venue's wedding is at that venue; on Shaadi Shopping's, the venue vendor booked for it (7 Dec 2026), else the main
+          // "Wedding" function's place (if staff set one)
+          venueName:
+            businessId !== PLATFORM_BUSINESS_ID
+              ? (biz?.name ?? null)
+              : (events.flatMap((e) => e.vendorBookings).find((b) => isVenueCategory(b.vendorCategory) && b.status !== 'CANCELLED' && b.status !== 'DECLINED')?.vendorName ??
+                events.find((e) => e.type === 'WEDDING' && !e.addedByCouple)?.venueName ??
+                null),
           spaces: spaces.filter((s) => s.active).map((s) => ({ id: s.id, name: s.name })),
         },
         services,
@@ -394,6 +423,7 @@ export const clientPortalService = {
         canAskForQuotes: businessId === PLATFORM_BUSINESS_ID,
         coupleBudget: null as { records: BudgetRecords; summary: BudgetSummary } | null, // filled below from the same money figures
         access: { role: 'OWNER' as const, relation: null, canMoney: true, canPlan: true, canFamily: true }, // set per person by forRole
+        banner: { theme: look?.bannerTheme ?? null, imageUrl: look?.bannerImageUrl ?? null },
       };
     }).map((event) => ({
       ...event,

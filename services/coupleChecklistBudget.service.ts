@@ -1,7 +1,7 @@
 import { ActivityType } from '@/generated/prisma/enums';
 import { prisma } from '@/lib/prisma';
 import { NotFoundError, ValidationError } from '@/lib/errors';
-import { checkChecklistItem, checklistSeed, redatedDue, type ChecklistItemInput } from '@/lib/wedding/checklist';
+import { checkChecklistItem, checklistSeed, isWeddingKind, redatedDue, WEDDING_TEMPLATE_KEYS, type ChecklistItemInput } from '@/lib/wedding/checklist';
 import { categoryLabel, checkExpense, checkPlanned, checkTotal, type ExpenseInput } from '@/lib/wedding/coupleBudget';
 
 // The couple's checklist and budget (25 Nov 2026, Client OS). Couple calls run inside asCoupleWedding (the wedding is theirs or their
@@ -23,7 +23,7 @@ export interface ChecklistItemView {
 }
 
 async function weddingDay(weddingId: string) {
-  const w = await prisma.wedding.findUnique({ where: { id: weddingId }, select: { primaryDate: true, status: true, events: { select: { type: true } } } });
+  const w = await prisma.wedding.findUnique({ where: { id: weddingId }, select: { primaryDate: true, status: true, weddingType: true, events: { select: { type: true } } } });
   if (!w) throw new NotFoundError('Wedding', weddingId);
   return w;
 }
@@ -69,8 +69,13 @@ export const coupleChecklistService = {
     const w = await weddingDay(weddingId);
     const day = ymd(w.primaryDate)!;
     const today = indiaToday();
-    const seed = checklistSeed(day, w.events.map((e) => e.type), today);
+    const seed = checklistSeed(day, w.events.map((e) => e.type), today, w.weddingType);
     await prisma.coupleChecklistItem.createMany({ data: seed.map((s) => ({ ...s, weddingId })), skipDuplicates: true });
+    // 13 Dec 2026: a birthday, engagement … created before the event list existed was given the wedding list (baraat, pandit ji …).
+    // Those ready-made wedding items are taken off — hidden, like one the customer removed — unless they ticked it or chose its date.
+    if (!isWeddingKind(w.weddingType)) {
+      await prisma.coupleChecklistItem.updateMany({ where: { weddingId, templateKey: { in: [...WEDDING_TEMPLATE_KEYS] }, done: false, customDate: false, hidden: false }, data: { hidden: true } });
+    }
     // The wedding day moved: ready-made items follow it, unless the couple chose the date or already ticked the item.
     const auto = await prisma.coupleChecklistItem.findMany({ where: { weddingId, templateKey: { not: null }, customDate: false, done: false }, select: { id: true, templateKey: true, dueDate: true } });
     const moves = auto.flatMap((i) => {

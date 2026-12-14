@@ -313,7 +313,7 @@ export default function WeddingWorkspaceClient({ id }: { id: string }) {
         <div className="space-y-4">
           <CoupleCard couple={workspace.couple} onSave={saveCouple} />
           <CoupleSignInCard apiPath={`${basePath}/couple-login`} coupleName={workspace.couple?.brideName ?? undefined} />
-          <GuestRsvp weddingId={id} events={workspace.events} initialGuests={workspace.guests} />
+          <GuestRsvp weddingId={id} events={workspace.events} initialGuests={workspace.guests} inviteFrom={[workspace.couple?.brideName, workspace.couple?.groomName].filter(Boolean).join(' & ') || null} />
         </div>
       )}
 

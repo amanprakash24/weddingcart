@@ -51,7 +51,7 @@ export default function CoupleFunctionReview({ fn, decisionUrl, onDecided }: { f
   return (
     <div className={`mt-2 rounded-lg px-3 py-2 text-sm ${waiting ? 'bg-amber-50 text-amber-900' : fn.confirmation === 'NOT_POSSIBLE' ? 'bg-red-50 text-red-800' : 'bg-gray-50 text-gray-700'}`}>
       <p>
-        <b>{fn.pendingChange ? 'The couple asked to change this' : 'Added by the couple'}</b>
+        <b>{fn.pendingChange ? 'The customer asked to change this' : 'Added by the customer'}</b>
         {fn.pendingChange && ` → ${fn.pendingChange.label || FUNCTION_TYPE_LABELS[fn.pendingChange.type as FunctionType]} on ${fn.pendingChange.date}${fn.pendingChange.startTime ? ` at ${fn.pendingChange.startTime}` : ''}${fn.pendingChange.endTime ? `–${fn.pendingChange.endTime}` : ''} · ${fn.pendingChange.atBookedVenue ? 'at the booked venue' : fn.pendingChange.venueName || 'place not set'}`}
         {waiting && !fn.pendingChange && ' · waiting for your confirmation'}
         {fn.confirmation === 'NOT_POSSIBLE' && ` · you said not possible: ${fn.confirmationNote ?? ''}`}
@@ -60,7 +60,7 @@ export default function CoupleFunctionReview({ fn, decisionUrl, onDecided }: { f
       {fn.description && <p className="mt-0.5 text-xs opacity-80">{fn.description}</p>}
       {waiting && (
         <>
-          <p className="mt-1 text-xs opacity-80">{fn.pendingChange ? 'Confirming applies this change to the schedule (and the wedding date, if this is the Wedding). It does not move vendors, halls or the price — check them first.' : 'Confirming does not book the hall or change the price — check availability first.'}</p>
+          <p className="mt-1 text-xs opacity-80">{fn.pendingChange ? 'Confirming applies this change to the schedule (and the event date, if this is the Wedding). It does not move vendors, halls or the price — check them first.' : 'Confirming does not book the hall or change the price — check availability first.'}</p>
           {!reasonOpen ? (
             <div className="mt-2 flex flex-wrap gap-2">
               <button type="button" disabled={busy} onClick={() => decide('CONFIRM')} className="min-h-9 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Confirm'}</button>
@@ -72,7 +72,7 @@ export default function CoupleFunctionReview({ fn, decisionUrl, onDecided }: { f
                 <input aria-label="Reason it is not possible" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} placeholder="e.g. The hall is booked that evening" className="min-h-9 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-sm text-gray-900" />
               </label>
               <div className="flex gap-2">
-                <button type="button" disabled={busy || !reason.trim()} onClick={() => decide('NOT_POSSIBLE')} className="min-h-9 rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40">Tell the couple</button>
+                <button type="button" disabled={busy || !reason.trim()} onClick={() => decide('NOT_POSSIBLE')} className="min-h-9 rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40">Tell the customer</button>
                 <button type="button" disabled={busy} onClick={() => setReasonOpen(false)} className="min-h-9 rounded-lg px-3 py-1.5 text-sm">Cancel</button>
               </div>
             </div>

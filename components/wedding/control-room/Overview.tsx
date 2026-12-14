@@ -27,7 +27,7 @@ export function NoMoneyAccess() {
   return (
     <section aria-label="Money" className={card}>
       <h2 className={h2}>Money</h2>
-      <p className="mt-3 text-sm text-gray-500">Only this wedding&rsquo;s coordinator and the founder can see its money.</p>
+      <p className="mt-3 text-sm text-gray-500">Only this event&rsquo;s coordinator and the founder can see its money.</p>
     </section>
   );
 }
@@ -83,8 +83,8 @@ function MoneyTiles({ view }: { view: ControlRoomView }) {
 
 function Pulse({ cards, onOpen }: { cards: PulseCard[]; onOpen: (t: ActionTarget) => void }) {
   return (
-    <section aria-label="Wedding pulse">
-      <h2 className={`${h2} mb-2`}>Wedding pulse</h2>
+    <section aria-label="Event pulse">
+      <h2 className={`${h2} mb-2`}>Event pulse</h2>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {cards.map((c) => (
           <button key={c.key} type="button" onClick={() => onOpen(c.target)} className="rounded-2xl border border-gray-100 bg-white p-3 text-left hover:border-gray-300 sm:p-4">
@@ -104,7 +104,7 @@ function Pulse({ cards, onOpen }: { cards: PulseCard[]; onOpen: (t: ActionTarget
 
 function Journey({ steps }: { steps: JourneyStep[] }) {
   return (
-    <section aria-label="Wedding journey" className={card}>
+    <section aria-label="Event journey" className={card}>
       <h2 className={h2}>Journey</h2>
       <ol className="mt-3 grid grid-cols-5 gap-1">
         {steps.map((s, i) => (

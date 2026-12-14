@@ -18,7 +18,7 @@ export interface AgreementMoneyInvoice {
   gstAmount?: number;
   sellerGstin?: string | null;
   creditedAmount?: number; // PR 7: credit notes on this invoice — what is owed goes down by them
-  payments: { id: string; amount: number; method: string; status: string; paidAt: Date | string; reference?: string | null; recordedByName?: string | null; receiptId?: string | null }[];
+  payments: { id: string; amount: number; method: string; status: string; paidAt: Date | string; reference?: string | null; recordedByName?: string | null; receiptId?: string | null; reversedAt?: Date | string | null; reversalReason?: string | null; reversedByName?: string | null }[];
 }
 
 export type MoneyNext =
@@ -51,6 +51,8 @@ export interface AgreementMoneyView {
   stateLabel: string; // "Date held — 5 of 7 days left", "Booking confirmed", …
   invoices: { id: string; invoiceNumber: string; kind: 'ADVANCE' | 'BALANCE' | 'OTHER'; status: string; total: number; paid: number; credited: number; outstanding: number; taxable: number; gst: number; sellerGstin: string | null }[]; // taxable + gst = total; gst is 0 and sellerGstin null on an invoice with no tax line
   payments: { id: string; invoiceNumber: string; kind: string; amount: number; method: string; reference: string | null; paidAt: string; recordedByName: string | null; receiptId: string | null }[];
+  // 7 Dec 2026: payments recorded by mistake and reversed — shown struck through with the reason; they count for nothing.
+  reversedPayments: { id: string; invoiceNumber: string; amount: number; method: string; reference: string | null; paidAt: string; recordedByName: string | null; reversedAt: string; reversalReason: string; reversedByName: string | null }[];
   next: MoneyNext;
 }
 
@@ -97,6 +99,14 @@ export function buildAgreementMoney(input: {
         .map((p) => ({ id: p.id, invoiceNumber: i.invoiceNumber, kind: i.kind, amount: p.amount, method: p.method, reference: p.reference ?? null, paidAt: iso(p.paidAt) as string, recordedByName: p.recordedByName ?? null, receiptId: p.receiptId ?? null })),
     )
     .sort((a, b) => a.paidAt.localeCompare(b.paidAt));
+  const reversedPayments = input.invoices
+    .filter((i) => i.kind !== 'OTHER')
+    .flatMap((i) =>
+      i.payments
+        .filter((p) => p.status === 'REVERSED')
+        .map((p) => ({ id: p.id, invoiceNumber: i.invoiceNumber, amount: p.amount, method: p.method, reference: p.reference ?? null, paidAt: iso(p.paidAt) as string, recordedByName: p.recordedByName ?? null, reversedAt: iso(p.reversedAt) ?? '', reversalReason: p.reversalReason ?? '', reversedByName: p.reversedByName ?? null })),
+    )
+    .sort((a, b) => a.reversedAt.localeCompare(b.reversedAt));
 
   const status = confirmationStatus({ required, received, holdStartedAt: agreement?.holdStartedAt ? new Date(agreement.holdStartedAt) : null, holdWindowDays: windowDays, now: input.now });
   // credit notes on the agreement's invoices lower what is still to receive (PR 7); the 25% confirmation amount stays as agreed
@@ -148,6 +158,7 @@ export function buildAgreementMoney(input: {
     stateLabel,
     invoices,
     payments,
+    reversedPayments,
     next,
   };
 }

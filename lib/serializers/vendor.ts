@@ -1,6 +1,8 @@
 import { categoryRepository } from '@/repositories/category.repository';
+import { publicDetails } from '@/lib/vendorCategories/questions';
 import type { VendorWithRelations } from '@/repositories/vendor.repository';
 import type { Vendor, CategoryType } from '@/types';
+import { priceLine } from '@/lib/vendorCategories/pricing';
 
 // Public pages and their client components (VendorCard, VendorDetailClient,
 // VendorPortfolioClient, CityPageClient, CategoryPageClient) were all built
@@ -14,9 +16,8 @@ export function toLegacyVendor(vendor: VendorWithRelations, categorySlug: string
     id: vendor.slug,
     slug: vendor.slug,
     name: vendor.name,
-    ownerName: vendor.ownerName || undefined,
-    ownerPhone: vendor.ownerPhone || undefined,
-    ownerEmail: vendor.ownerEmail || undefined,
+    // No owner name, phone or email (8 Dec 2026): this shape is only for public pages, and it put them into the /vendors page's
+    // data. Couples contact Shaadi Shopping, never the vendor directly.
     category: categorySlug as CategoryType,
     city: vendor.city,
     priceMin: vendor.priceMin,
@@ -30,6 +31,11 @@ export function toLegacyVendor(vendor: VendorWithRelations, categorySlug: string
     description: vendor.description,
     features: vendor.features,
     packages: vendor.packages.map((p) => ({
+      categorySlug: (vendor.categories ?? []).find((c) => c.id === p.vendorCategoryId)?.category.slug,
+      unit: p.unit,
+      notIncluded: p.notIncluded,
+      extraCharges: p.extraCharges,
+      conditions: p.conditions || undefined,
       id: p.id,
       name: p.name,
       description: p.description,
@@ -42,7 +48,20 @@ export function toLegacyVendor(vendor: VendorWithRelations, categorySlug: string
     isFeatured: vendor.isFeatured,
     address: vendor.address || undefined,
     mapEmbedUrl: vendor.mapEmbedUrl || undefined,
+    mapLink: vendor.mapLink || undefined,
     faqs: vendor.faqs.map((f) => ({ q: f.question, a: f.answer })),
+    // Every category it is found under, primary first (PR 3).
+    categories: (vendor.categories ?? []).map((c) => ({
+      slug: c.category.slug,
+      name: c.category.name,
+      isPrimary: c.isPrimary,
+      price: priceLine(c),
+      included: c.included,
+      notIncluded: c.notIncluded,
+      extraCharges: c.extraCharges,
+      customQuotes: c.customQuotes,
+      details: publicDetails(c.category.slug, c.answers), // answered public questions only (PR 6) — never the raw answers
+    })),
   };
 }
 

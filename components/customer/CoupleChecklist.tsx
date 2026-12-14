@@ -7,6 +7,8 @@ import type { ChecklistItemView } from '@/services/coupleChecklistBudget.service
 import { checklistGroup, checkChecklistItem, type ChecklistGroup } from '@/lib/wedding/checklist';
 import { functionDisplayName } from '@/lib/wedding/coupleFunctions';
 import { SS_PLANNING, planningScope } from '@/lib/planning/ssPlanning';
+import { QUICK_ADD_EVENT, type QuickAdd } from '@/lib/customer/whatsNext';
+import { eventWords } from '@/lib/customer/eventWords';
 
 // My Wedding → Checklist (25 Nov 2026). A ready-made list dated back from the wedding day; the couple (and family who help plan) tick,
 // edit, remove and add their own. The team's own work stays under "Your expert is doing" (tasks) — never mixed in here.
@@ -26,7 +28,7 @@ const FOLD_AFTER = 5; // "Coming up" and "Earlier steps" show this many, then "S
 type Form = { id: string | null; title: string; dueDate: string; weddingEventId: string; notes: string };
 const blank: Form = { id: null, title: '', dueDate: '', weddingEventId: '', notes: '' };
 
-export default function CoupleChecklist({ event }: { event: ClientPortalEvent }) {
+export default function CoupleChecklist({ event, onItems }: { event: ClientPortalEvent; onItems?: (items: ChecklistItemView[] | 'error') => void }) {
   const base = `/api/customer/weddings/${event.id}/checklist`;
   const canEdit = event.access.canPlan && event.status !== 'CANCELLED';
   const [items, setItems] = useState<ChecklistItemView[] | null>(null);
@@ -40,12 +42,30 @@ export default function CoupleChecklist({ event }: { event: ClientPortalEvent })
     const res = await fetch(base, { cache: 'no-store' });
     const json = await res.json().catch(() => null);
     if (res.ok && json?.success) setItems(json.data);
-    else setError(json?.error || 'Could not load your checklist');
-  }, [base]);
+    else {
+      setError(json?.error || 'Could not load your checklist');
+      onItems?.('error');
+    }
+  }, [base, onItems]);
   useEffect(() => {
     const t = setTimeout(load, 0);
     return () => clearTimeout(t);
   }, [load]);
+  // The home screen counts what is due from this same list (loaded once, here), and sees each tick as it happens.
+  useEffect(() => {
+    if (items) onItems?.(items);
+  }, [items, onItems]);
+  // "Add a to-do" from the home screen's quick actions.
+  useEffect(() => {
+    const quick = (e: Event) => {
+      if ((e as CustomEvent<QuickAdd>).detail !== 'task' || !canEdit) return;
+      setError(null);
+      setForm(blank);
+      document.getElementById('checklist')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    window.addEventListener(QUICK_ADD_EVENT, quick);
+    return () => window.removeEventListener(QUICK_ADD_EVENT, quick);
+  }, [canEdit]);
 
   const call = async (key: string, url: string, method: string, body?: unknown) => {
     setBusy(key);
@@ -114,7 +134,7 @@ export default function CoupleChecklist({ event }: { event: ClientPortalEvent })
           </label>
           <label className="grid gap-1 text-sm text-[var(--color-text-secondary)]">For which function <span className="text-xs text-[var(--color-text-muted)]">(optional)</span>
             <select aria-label="For which function" value={form.weddingEventId} onChange={(e) => setForm({ ...form, weddingEventId: e.target.value })} className={field}>
-              <option value="">Whole wedding</option>
+              <option value="">Whole {eventWords(event.eventType).noun}</option>
               {event.functions.map((f) => <option key={f.id} value={f.id}>{functionDisplayName(f)}</option>)}
             </select>
           </label>

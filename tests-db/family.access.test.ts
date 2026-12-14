@@ -42,6 +42,8 @@ dbDescribe('Family access and permissions (real database)', () => {
     weddingId = (await app.prisma.wedding.findFirstOrThrow({ where: { sourceBookingId: booking.id } })).id;
     await app.prisma.wedding.update({ where: { id: weddingId }, data: { customerId: couple } });
     await app.prisma.guest.create({ data: { weddingId, name: 'Mausi ji', phone: '9811111111', email: 'mausi@example.com' } });
+    // one update of each kind the couple may see: a payment (money) and a document
+    await app.prisma.activityLog.createMany({ data: [{ weddingId, type: 'PAYMENT_RECEIVED', summary: 'Payment 21375 received' }, { weddingId, type: 'DOCUMENT_UPLOADED', summary: 'Menu uploaded' }] });
   });
   afterAll(async () => {
     if (fx) await fx.purge(); // the wedding goes, and its members with it (cascade)
@@ -97,6 +99,26 @@ dbDescribe('Family access and permissions (real database)', () => {
     expect((await run(staff, 'view'))?.name).toBe('NotFoundError');
   });
 
+  test('banner background (7 Dec 2026): only the couple may change it; family see what the couple chose', async () => {
+    const { weddingBannerService: banner } = await import('@/services/weddingBanner.service');
+    for (const role of ['FULL', 'PLANNING', 'VIEW'] as const) {
+      expect((await errorOf(asCouple(weddingId, member[role].userId, () => banner.setTheme(weddingId, 'gold'), 'banner')))?.name).toBe('ForbiddenError');
+    }
+    expect((await errorOf(asCouple(weddingId, couple, () => banner.setTheme(weddingId, 'purple'), 'banner')))?.name).toBe('ValidationError');
+
+    const photo = await asCouple(weddingId, couple, () => banner.setPhoto(weddingId, 'https://res.cloudinary.com/test/image/upload/v1/shaadishopping/wedding-banner/a.jpg'), 'banner');
+    expect(photo.replaced).toBeNull();
+    const next = await asCouple(weddingId, couple, () => banner.setPhoto(weddingId, 'https://res.cloudinary.com/test/image/upload/v1/shaadishopping/wedding-banner/b.jpg'), 'banner');
+    expect(next.replaced).toContain('/a.jpg'); // the old file is handed back to be deleted
+    const seen = (await app.clientPortalService.getEventsForClient(member.VIEW.userId)).find((e) => e.id === weddingId)!;
+    expect(seen.banner.imageUrl).toContain('/b.jpg');
+
+    const themed = await asCouple(weddingId, couple, () => banner.setTheme(weddingId, 'rose'), 'banner');
+    expect(themed).toMatchObject({ banner: { theme: 'rose', imageUrl: null } }); // a design takes the photo off
+    expect(themed.replaced).toContain('/b.jpg');
+    await asCouple(weddingId, couple, () => app.prisma.wedding.update({ where: { id: weddingId }, data: { bannerTheme: null } }), 'banner');
+  });
+
   test('what each role receives: money only with full access; guest contacts hidden from view-only', async () => {
     const eventOf = async (userId: string) => (await app.clientPortalService.getEventsForClient(userId)).find((e) => e.id === weddingId)!;
     const own = await eventOf(couple);
@@ -111,6 +133,7 @@ dbDescribe('Family access and permissions (real database)', () => {
     const planning = await eventOf(member.PLANNING.userId);
     expect(planning.access).toMatchObject({ role: 'PLANNING', canMoney: false, canPlan: true });
     expect(planning.money).toMatchObject({ agreed: 0, received: 0, receipts: [], claims: [] });
+    expect(planning.money.plan.steps).toEqual([]); // the timeline's payment dates come only from here (7 Dec 2026)
     expect([planning.quotation, planning.budget, planning.finance.invoices.length, planning.finance.payments.length, planning.documents.length, planning.approvals.length]).toEqual([null, null, 0, 0, 0, 0]);
     expect(JSON.stringify(planning)).not.toContain('21375');
     expect(planning.guests[0]).toMatchObject({ name: 'Mausi ji', phone: '9811111111' });
@@ -120,6 +143,12 @@ dbDescribe('Family access and permissions (real database)', () => {
     expect(view.guests[0]).toMatchObject({ name: 'Mausi ji', phone: null, email: null, rsvpToken: '' });
     expect(JSON.stringify(view)).not.toContain('9811111111');
     expect(JSON.stringify(view)).not.toContain('21375');
+
+    // the home screen's updates: "Payment received" is money, so only those who see money get it (7 Dec 2026)
+    expect(own.activity.some((a) => a.type === 'PAYMENT_RECEIVED')).toBe(true);
+    expect(full.activity.some((a) => a.type === 'PAYMENT_RECEIVED')).toBe(true);
+    expect([...planning.activity, ...view.activity].some((a) => a.type === 'PAYMENT_RECEIVED')).toBe(false);
+    expect(planning.activity.map((a) => a.summary)).toEqual(['A document was added to your event']); // fixed customer words, never the staff summary
 
     // the guest list itself works for family (listForClient used to accept only the couple)
     expect((await guests.listForClient(weddingId, member.VIEW.userId)).length).toBe(1);

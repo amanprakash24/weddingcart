@@ -19,12 +19,12 @@ export const PRIMARY: NavItem[] = [
   { key: 'today', label: 'Today', href: '/vendor/today', icon: LayoutDashboard, isActive: (p) => p === '/vendor/today' },
   // Phase C: the venue's own enquiries (+ New Enquiry) and Shaadi Shopping's availability requests, on one screen.
   { key: 'enquiries', label: 'Enquiries', href: '/vendor/enquiries', icon: Inbox, isActive: (p) => p.startsWith('/vendor/enquiries') },
-  { key: 'weddings', label: 'Weddings', href: '/vendor/weddings', icon: Heart, isActive: (p) => p.startsWith('/vendor/weddings') },
+  { key: 'weddings', label: 'Events', href: '/vendor/weddings', icon: Heart, isActive: (p) => p.startsWith('/vendor/weddings') },
   { key: 'services', label: 'Services', href: '/vendor/services', icon: Briefcase, isActive: (p) => p.startsWith('/vendor/services') },
   // Shaadi Shopping's proposals its couples accepted that include this vendor's work (13 Oct 2026: in the menu, for the team too).
   { key: 'proposals', label: 'Proposals', href: '/vendor/proposals', icon: FileText, isActive: (p) => p.startsWith('/vendor/proposals') },
   { key: 'availability', label: 'Availability', href: '/vendor/availability', icon: CalendarClock, isActive: (p) => p.startsWith('/vendor/availability') },
-  { key: 'payments', label: 'Payments', href: '/vendor/payments', icon: Receipt, isActive: (p) => p.startsWith('/vendor/payments') },
+  { key: 'payments', label: 'Money', href: '/vendor/payments', icon: Receipt, isActive: (p) => p.startsWith('/vendor/payments') },
   // Phase C: the venue's own price list, function by function (Haldi: lawn, decoration …).
   { key: 'offerings', label: 'What we offer', href: '/vendor/offerings', icon: ListChecks, isActive: (p) => p.startsWith('/vendor/offerings') },
   // Phase C: the venue's own number and booking rule, for the customers it brings itself.

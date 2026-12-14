@@ -1,9 +1,13 @@
+import { UNIT_LABEL } from '@/lib/vendorCategories/pricing';
 // The master venue page (/venues/[slug]) shows every venue the same way, built only from its saved listing.
 // This turns a listing into what the page shows: one set of rules for every venue, and anything missing is hidden or
 // shown as "Ask us", never blank and never made up. Pure; no database or browser code. (Founder-approved design,
 // 19 Nov 2026: one category = one master design.)
 
+import { mapEmbedFrom } from '@/lib/location/mapLink';
+
 export const ASK_US = 'Ask us';
+const EXPERIENCE = /\s*of experience$/i;
 
 export interface VenueListing {
   slug: string;
@@ -23,9 +27,10 @@ export interface VenueListing {
   virtualTourVideo?: string | null;
   description?: string | null;
   features?: string[] | null;
-  packages?: { id: string; name: string; price: number; features?: string[] | null; isPerPlate?: boolean | null }[] | null;
+  packages?: { id: string; name: string; price: number; features?: string[] | null; isPerPlate?: boolean | null; unit?: string | null }[] | null;
   faqs?: { q: string; a: string }[] | null;
   mapEmbedUrl?: string | null;
+  mapLink?: string | null; // the venue's own Google Maps link (9 Dec 2026)
 }
 
 export interface VenueSpaceView { name: string; kind: string; seated: string; max: string }
@@ -48,12 +53,18 @@ export interface VenueView {
   amenities: string[];
   packages: VenuePackageView[];
   faqs: { q: string; a: string }[];
-  mapEmbedUrl: string | null;
+  mapEmbedUrl: string;
   mapsLink: string;
 }
 
 const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 const titleCase = (s: string) => s.split(/[-\s]+/).filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+
+/** What Google Maps is asked for: the venue's name with its address (or just its city when there is no address). */
+export function mapQuery(v: { name: string; address?: string | null; city: string }): string {
+  const address = v.address?.trim();
+  return `${v.name}, ${address && address.toLowerCase() !== v.city.trim().toLowerCase() ? address : v.city}`;
+}
 
 /** The locality from a free-text address: the segment right before the city name, unless it is a landmark ("Near X"). */
 export function localityFromAddress(address: string | null | undefined, city: string): string | null {
@@ -144,7 +155,11 @@ export function toVenueView(v: VenueListing): VenueView {
   const hoursLine = features.map((f) => HOURS.exec(f)).find((m) => m);
   const spaces = venueSpaces(features, v.guestCapacity);
   const rooms = venueRooms(features);
-  const description = (v.description ?? '').trim();
+  // The sentence approval writes when a registration has no description is not shown as the venue's "About".
+  const rawDescription = (v.description ?? '').trim();
+  const description = rawDescription === `${v.name} — a verified ShaadiShopping vendor.` ? '' : rawDescription;
+  // "3–5 years of experience" (added at approval from the registration) is a fact about the business, not a facility.
+  const experienceLine = features.find((f) => EXPERIENCE.test(f));
   const perPlate = isPerPlateVenue(v);
 
   const maxGuests = v.guestCapacity && v.guestCapacity > 0
@@ -155,6 +170,7 @@ export function toVenueView(v: VenueListing): VenueView {
     { label: 'Starting price', value: venueStartingPrice(v) },
     ...(spaces.length > 0 ? [{ label: 'Spaces', value: spaces.length <= 2 ? spaces.map((s) => s.name).join(' + ') : `${spaces.length} spaces` }] : []),
     ...(rooms ? [{ label: 'Guest rooms', value: `${rooms} rooms` }] : []),
+    ...(experienceLine ? [{ label: 'Experience', value: experienceLine.replace(EXPERIENCE, '').trim() }] : []),
   ];
 
   const photos = [...new Set([v.image, ...(v.images ?? [])].filter((p): p is string => typeof p === 'string' && p.trim() !== ''))];
@@ -167,7 +183,7 @@ export function toVenueView(v: VenueListing): VenueView {
         id: p.id,
         name: p.name.trim(),
         price: p.price > 0 ? rupees(p.price) : ASK_US,
-        unit: p.price > 0 && pkgPerPlate ? '/ plate' : '',
+        unit: p.price <= 0 ? '' : pkgPerPlate ? '/ plate' : p.unit && p.unit !== 'PACKAGE' && p.unit in UNIT_LABEL ? UNIT_LABEL[p.unit as keyof typeof UNIT_LABEL] : '',
         points: (p.features ?? []).map((f) => f.trim()).filter((f) => f && !PRICE_LINE.test(f)),
       };
     });
@@ -186,10 +202,13 @@ export function toVenueView(v: VenueListing): VenueView {
     hours: hoursLine ? hoursLine[1].trim() : null,
     events: venueEvents(description),
     spaces,
-    amenities: features.filter((f) => !HOURS.test(f) && !CAPACITY.test(f)),
+    amenities: features.filter((f) => !HOURS.test(f) && !CAPACITY.test(f) && !EXPERIENCE.test(f)),
     packages,
     faqs: (v.faqs ?? []).filter((f) => f.q?.trim() && f.a?.trim()),
-    mapEmbedUrl: v.mapEmbedUrl?.trim() || null,
-    mapsLink: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${v.name}, ${v.address?.trim() || v.city}`)}`,
+    // The team's own embed when they set one; otherwise Google's keyless map searched by the venue's name and address,
+    // so every venue page shows a map (9 Dec 2026: the box was empty for venues without a pasted embed).
+    // The venue's own link (9 Dec 2026) pins its exact spot when it carries one, and is what "Open in Google Maps" opens.
+    mapEmbedUrl: v.mapEmbedUrl?.trim() || mapEmbedFrom(v.mapLink, mapQuery(v)),
+    mapsLink: v.mapLink?.trim() || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery(v))}`,
   };
 }

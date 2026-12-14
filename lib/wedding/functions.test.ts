@@ -1,6 +1,6 @@
 /// <reference types="bun-types" />
 import { describe, test, expect } from 'bun:test';
-import { functionDeleteBlocker, functionProblem, functionSpend, functionsFromLabels, normalizeFunction, primaryDateFor } from './functions';
+import { functionDeleteBlocker, functionProblem, functionSpend, functionsFromLabels, functionsNamedBy, mainFunctionFor, normalizeFunction, primaryDateFor } from './functions';
 
 const d = (s: string) => new Date(`${s}T00:00:00.000Z`);
 
@@ -86,5 +86,29 @@ describe('functionsFromLabels — the functions a quotation’s lines name', () 
   test('a label that is not a function is ignored', () => {
     expect(functionsFromLabels(['Cocktail night', 'Sangeet'])).toEqual(['SANGEET']);
     expect(functionsFromLabels(['Cocktail night'])).toEqual(['WEDDING']);
+  });
+});
+
+describe('mainFunctionFor (13 Dec 2026: each event starts with its own function)', () => {
+  test('a wedding, or anything unknown or missing, starts with Wedding', () => {
+    expect(mainFunctionFor('wedding')).toEqual({ type: 'WEDDING', label: null });
+    expect(mainFunctionFor('Wedding')).toEqual({ type: 'WEDDING', label: null });
+    expect(mainFunctionFor(null)).toEqual({ type: 'WEDDING', label: null });
+    expect(mainFunctionFor('hindu')).toEqual({ type: 'WEDDING', label: null });
+  });
+  test('kinds with a function of their own use it', () => {
+    expect(mainFunctionFor('engagement').type).toBe('ENGAGEMENT');
+    expect(mainFunctionFor('anniversary').type).toBe('ANNIVERSARY');
+    expect(mainFunctionFor('griha_pravesh').type).toBe('GRIHA_PRAVESH');
+    expect(mainFunctionFor('janeu').type).toBe('JANEU');
+  });
+  test('the others are an "Other" function named for the event', () => {
+    expect(mainFunctionFor('birthday')).toEqual({ type: 'OTHER', label: 'Birthday' });
+    expect(mainFunctionFor('corporate')).toEqual({ type: 'OTHER', label: 'Corporate event' });
+    expect(mainFunctionFor('other')).toEqual({ type: 'OTHER', label: 'Event' });
+  });
+  test('functionsNamedBy names nothing when the lines name nothing', () => {
+    expect(functionsNamedBy([null, 'Hall'])).toEqual([]);
+    expect(functionsNamedBy(['haldi', 'Wedding'])).toEqual(['HALDI', 'WEDDING']);
   });
 });

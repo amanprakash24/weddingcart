@@ -22,7 +22,8 @@ async function handleGET(
       throw new NotFoundError('Invoice', invoiceId);
     }
 
-    const payment = invoice.payments.find((p) => p.id === paymentId);
+    // A reversed payment (recorded by mistake) has no receipt: the money never arrived.
+    const payment = invoice.payments.find((p) => p.id === paymentId && p.status === 'SUCCESS');
     if (!payment) {
       throw new NotFoundError('Payment', paymentId);
     }

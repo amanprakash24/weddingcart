@@ -9,7 +9,7 @@ const empty: VendorTodayView = {
   nextAction: { title: 'Nothing needs your attention right now', tone: 'calm' },
   attentionItems: [], todaysServices: [], upcomingWeddings: [], pendingResponses: [], recentActivity: [],
 };
-const own = (id: string, daysToGo: number | null, stage: VenueWeddingListItem['stage'] = 'PLANNING'): VenueWeddingListItem => ({
+const own = (id: string, daysToGo: number | null, stage: VenueWeddingListItem['stage'] = 'PLANNING'): VenueWeddingListItem => ({ eventLabel: 'Wedding',
   id, number: `KUS-WED-${id}`, customerName: `Couple ${id}`, date: '2027-01-20', guestCount: 200, stage, stageLabel: stage, daysToGo, functions: ['Haldi', 'Wedding'],
 });
 

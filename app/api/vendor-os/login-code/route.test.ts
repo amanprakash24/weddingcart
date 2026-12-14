@@ -54,7 +54,7 @@ describe('POST /api/vendor-os/login-code', () => {
     const res = await POST(post({ current: '482913', next: '730518', confirm: '730518', userId: 'someone-else' }));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ success: true });
-    expect(change).toHaveBeenCalledWith('u1', { current: '482913', next: '730518', confirm: '730518' });
+    expect(change).toHaveBeenCalledWith('u1', { current: '482913', next: '730518', confirm: '730518' }, { kind: 'CHANGED_BY_THEMSELVES', byUserId: 'u1', via: 'Vivah OS · Settings' });
   });
 
   test('a refused change → 400 with a sentence per box', async () => {
@@ -85,7 +85,7 @@ describe('POST /api/vendors/[id]/login-code — the founder makes a new code', (
     const res = await issueRoute(req(), ctx);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ success: true, loginCode: '730518', mobile: '9876543210' });
-    expect(issue).toHaveBeenCalledWith('v1');
+    expect(issue).toHaveBeenCalledWith('v1', 'admin-1'); // the founder is recorded as the one who made it
     expect(res.headers.get('cache-control')).toBe('no-store');
   });
 
