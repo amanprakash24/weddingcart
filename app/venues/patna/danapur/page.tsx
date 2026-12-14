@@ -12,7 +12,7 @@ const PAGE_URL = `${BASE_URL}/venues/patna/danapur`;
 const WHATSAPP_MESSAGE = 'Hi, I am looking for a wedding venue in Danapur, Patna. Please help.';
 
 export const metadata: Metadata = {
-  title: 'Banquet Halls in Danapur, Patna — Verified Venues & Pricing',
+  title: 'Banquet Halls in Danapur, Patna',
   description:
     'Looking for a banquet hall in Danapur, Patna? Compare verified venues like Swayamvar Hall & Homestay — real pricing from ₹1,000/plate, capacity up to 500 guests. Free consultation with a ShaadiShopping Wedding Expert.',
   keywords: [
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   ],
   alternates: { canonical: PAGE_URL },
   openGraph: {
-    title: 'Banquet Halls in Danapur, Patna — Verified Venues & Pricing',
+    title: 'Banquet Halls in Danapur, Patna',
     description: 'Compare verified Danapur wedding venues — real pricing, capacity, and photos. Get a free quote via ShaadiShopping.',
     url: PAGE_URL,
     type: 'website',
@@ -63,9 +63,8 @@ const breadcrumbSchema = {
   '@type': 'BreadcrumbList',
   itemListElement: [
     { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_URL },
-    { '@type': 'ListItem', position: 2, name: 'Venues', item: `${BASE_URL}/venues/patna` },
-    { '@type': 'ListItem', position: 3, name: 'Patna', item: `${BASE_URL}/venues/patna` },
-    { '@type': 'ListItem', position: 4, name: 'Danapur', item: PAGE_URL },
+    { '@type': 'ListItem', position: 2, name: 'Venues in Patna', item: `${BASE_URL}/cities/patna/venue` },
+    { '@type': 'ListItem', position: 3, name: 'Danapur', item: PAGE_URL },
   ],
 };
 
@@ -92,7 +91,7 @@ function buildLocalBusinessSchema(venue: { name: string; image: string; href: st
 
 const NEARBY_AREAS = [
   { name: 'Saguna Mor', href: '/venues/patna/saguna-mor', desc: 'Just down Danapur Khagaul Road — newer venues, in-house DJ options.' },
-  { name: 'All Patna Venues', href: '/venues/patna', desc: 'Compare every verified venue we list across Patna.' },
+  { name: 'All Patna Venues', href: '/cities/patna/venue', desc: 'Compare every verified venue we list across Patna.' },
   { name: 'Boring Road', href: '/venues/patna/boring-road', desc: "Patna's premier shopping corridor, ~20–30 min from Danapur." },
 ];
 

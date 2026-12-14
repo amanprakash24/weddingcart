@@ -32,6 +32,7 @@ export function LocalityVenuesPage({
   nearbyAreas,
   faqs,
   whatsappMessage,
+  venuesHeading,
 }: {
   breadcrumbLabel: string;
   heroTitle: string;
@@ -42,6 +43,8 @@ export function LocalityVenuesPage({
   nearbyAreas: LocalityNearbyArea[];
   faqs: LocalityFaq[];
   whatsappMessage: string;
+  /** The heading over the venue list; default "Verified Wedding Venues in <area>". */
+  venuesHeading?: string;
 }) {
   const wa = shaadiWhatsAppLink(whatsappMessage);
   const hasVenues = venues.length > 0;
@@ -54,7 +57,7 @@ export function LocalityVenuesPage({
           <nav className="flex items-center justify-center flex-wrap gap-2 text-[#C5A46D]/60 text-xs mb-6">
             <Link href="/" className="hover:text-[#C5A46D] transition-colors">Home</Link>
             <ChevronRight className="w-3 h-3" />
-            <Link href="/venues/patna" className="hover:text-[#C5A46D] transition-colors">Venues in Patna</Link>
+            <Link href="/cities/patna/venue" className="hover:text-[#C5A46D] transition-colors">Venues in Patna</Link>
             <ChevronRight className="w-3 h-3" />
             <span className="text-[#C5A46D]">{breadcrumbLabel}</span>
           </nav>
@@ -95,7 +98,7 @@ export function LocalityVenuesPage({
           <div className="text-center mb-8">
             <p className="text-[#C5A46D] text-[0.65rem] font-bold uppercase tracking-[0.2em] mb-2">Verified &amp; Trusted</p>
             <h2 className="text-2xl sm:text-3xl font-bold text-[#2A1F1B]" style={{ fontFamily: 'var(--font-playfair, serif)' }}>
-              Verified Wedding Venues in {breadcrumbLabel}
+              {venuesHeading ?? `Verified Wedding Venues in ${breadcrumbLabel}`}
             </h2>
           </div>
           <VenueFilterList venues={venues} />

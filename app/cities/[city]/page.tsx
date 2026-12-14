@@ -151,10 +151,10 @@ export async function generateMetadata({
   const isPatna = city.toLowerCase() === 'patna';
   const isBihar = state === 'Bihar';
   const title = isPatna
-    ? `Wedding Vendors in Patna, Bihar — Venues, Makeup, Catering & More | ShaadiShopping`
+    ? `Wedding Venues & Vendors in Patna, Bihar`
     : isBihar
-      ? `Wedding Vendors in ${name}, Bihar — Venues, Makeup, Catering & More | ShaadiShopping`
-      : `Wedding Vendors in ${name} — Venues, Makeup, Catering & More | ShaadiShopping`;
+      ? `Wedding Venues & Vendors in ${name}, Bihar`
+      : `Wedding Venues & Vendors in ${name}`;
   const description = isPatna
     ? `Plan your shaadi in Patna, Bihar with Patna's trusted wedding planning platform. Compare verified wedding venues, makeup artists, caterers, decorators & photographers, with one dedicated Wedding Expert from booking to vidaai.`
     : isBihar

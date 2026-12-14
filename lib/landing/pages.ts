@@ -66,7 +66,7 @@ const PLANNER: LandingPage = {
     { q: 'Do you handle events other than weddings?', a: 'Yes: engagements, birthdays, anniversaries, griha pravesh, janeu and corporate events are planned the same way.' },
   ],
   related: [
-    { name: 'Banquet halls in Patna', href: '/venues/patna', desc: 'Compare the venues we list across Patna.' },
+    { name: 'Banquet halls in Patna', href: '/cities/patna/venue', desc: 'Compare the venues we list across Patna.' },
     { name: 'Destination weddings', href: '/destination-wedding-bihar', desc: 'Bodh Gaya, Rajgir and other places within reach of Patna.' },
     { name: 'Lawn weddings in Patna', href: '/venues/patna/lawn-wedding-venues', desc: 'Open-air weddings on a lawn or ground.' },
   ],
@@ -111,7 +111,7 @@ const DESTINATION: LandingPage = {
   related: [
     { name: 'Wedding planner in Patna', href: '/wedding-planner-patna', desc: 'Full planning and coordination for weddings in the city.' },
     { name: 'Lawn weddings in Patna', href: '/venues/patna/lawn-wedding-venues', desc: 'Open-air weddings closer to home.' },
-    { name: 'Banquet halls in Patna', href: '/venues/patna', desc: 'Compare the venues we list across Patna.' },
+    { name: 'Banquet halls in Patna', href: '/cities/patna/venue', desc: 'Compare the venues we list across Patna.' },
   ],
   whatsappMessage: 'Hi, we are planning a destination wedding. Please help.',
 };
@@ -152,7 +152,7 @@ const LAWNS: LandingPage = {
     { q: 'Can we play music late?', a: 'Rules on sound and timing depend on the area. We plan the DJ or band around what is allowed, so the celebration is not stopped halfway.' },
   ],
   related: [
-    { name: 'All Patna venues', href: '/venues/patna', desc: 'Compare the halls and venues we list across Patna.' },
+    { name: 'All Patna venues', href: '/cities/patna/venue', desc: 'Compare the halls and venues we list across Patna.' },
     { name: 'Wedding planner in Patna', href: '/wedding-planner-patna', desc: 'Full planning and coordination.' },
     { name: 'Destination weddings', href: '/destination-wedding-bihar', desc: 'Bodh Gaya, Rajgir and beyond.' },
   ],
@@ -194,7 +194,7 @@ const EVENTS: LandingPage = {
     { q: 'How soon can you arrange it?', a: 'Often within days for smaller events, depending on the date. Weekend evenings in the wedding season fill fastest, so ask early if your date is then.' },
   ],
   related: [
-    { name: 'Banquet halls in Patna', href: '/venues/patna', desc: 'Compare the venues we list across Patna.' },
+    { name: 'Banquet halls in Patna', href: '/cities/patna/venue', desc: 'Compare the venues we list across Patna.' },
     { name: 'Wedding planner in Patna', href: '/wedding-planner-patna', desc: 'Full planning for weddings and big events.' },
     { name: 'Lawn venues in Patna', href: '/venues/patna/lawn-wedding-venues', desc: 'Open-air venues for large gatherings.' },
   ],

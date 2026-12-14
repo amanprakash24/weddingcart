@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { JsonLd } from '@/components/JsonLd';
-import { vendorRepository } from '@/repositories/vendor.repository';
-import { areaVenueRows, toLocalityVenues } from '@/lib/venues/localityVendors';
+import { northPatnaVenues } from '@/lib/venues/northPatna';
 import { LocalityVenuesPage } from '@/components/venues/LocalityVenuesPage';
 import { SITE_URL } from '@/lib/site/siteUrl';
 
@@ -9,22 +8,27 @@ const AREA_LABEL = 'Boring Road';
 
 const BASE_URL = SITE_URL;
 const PAGE_URL = `${BASE_URL}/venues/patna/boring-road`;
-const WHATSAPP_MESSAGE = 'Hi, I am planning a wedding near Boring Road, Patna. Please recommend verified venues.';
+const WHATSAPP_MESSAGE = 'Hi, I am looking for a banquet hall near Boring Road, Patna. Please help.';
+const TITLE = 'Banquet Halls near Boring Road, Patna';
 
 export const metadata: Metadata = {
-  title: 'Wedding Venues Near Boring Road, Patna — Area Guide',
+  title: TITLE,
   description:
-    'Planning a wedding near Boring Road, Patna? Get honest budget, capacity, and parking guidance, plus the closest verified wedding venue (Ashiyana Resort, Digha). Free consultation with a ShaadiShopping Wedding Expert.',
+    'Banquet halls near Boring Road, Patna — with Rajeev Nagar and Patliputra Colony next door. Compare real venues, get honest budget and parking guidance, and a free call back from a Shaadi Shopping Wedding Expert.',
   keywords: [
     'wedding venue boring road patna',
     'banquet hall boring road',
     'boring road patna wedding',
     'marriage hall near boring road',
+    'banquet hall near boring road patna',
+    'party hall boring road patna',
+    'banquet hall rajeev nagar',
+    'banquet hall patliputra colony',
   ],
   alternates: { canonical: PAGE_URL },
   openGraph: {
-    title: 'Wedding Venues Near Boring Road, Patna — Area Guide',
-    description: 'Honest budget, capacity, and parking guidance for weddings near Boring Road, Patna — plus the closest verified venue.',
+    title: TITLE,
+    description: 'Banquet halls near Boring Road, Rajeev Nagar and Patliputra Colony — real venues and honest guidance.',
     url: PAGE_URL,
     type: 'website',
     locale: 'en_IN',
@@ -35,12 +39,12 @@ export const metadata: Metadata = {
 
 const FAQS = [
   {
-    q: 'Is there a verified wedding venue on Boring Road itself?',
-    a: "Ask our Wedding Expert for the current list — none is confirmed to be located directly on Boring Road today. The closest verified option is Ashiyana Resort, in nearby Digha/Rukanpura (west Patna), which serves Boring Road families among others.",
+    q: 'Which banquet halls are near Boring Road?',
+    a: 'This page lists the venues we have on and around Boring Road, together with those in Rajeev Nagar and Patliputra Colony, which are a few minutes away. For a hall that fits your date, guests and budget, fill in the form at the top and our Wedding Expert will call you.',
   },
   {
     q: 'What is a typical wedding budget in Patna?',
-    a: 'Across Patna, banquet halls typically charge ₹999–₹1,600 per plate all-inclusive, and total wedding budgets commonly range from ₹5 lakh to ₹50 lakh depending on guest count, venue, and services. Ashiyana Resort, the nearest verified option to Boring Road, starts from ₹900/plate.',
+    a: 'Across Patna, banquet halls typically charge ₹999–₹1,600 per plate all-inclusive, and total wedding budgets commonly range from ₹5 lakh to ₹50 lakh depending on guest count, venue, and services.',
   },
   {
     q: 'Is parking difficult near Boring Road?',
@@ -57,9 +61,8 @@ const breadcrumbSchema = {
   '@type': 'BreadcrumbList',
   itemListElement: [
     { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_URL },
-    { '@type': 'ListItem', position: 2, name: 'Venues', item: `${BASE_URL}/venues/patna` },
-    { '@type': 'ListItem', position: 3, name: 'Patna', item: `${BASE_URL}/venues/patna` },
-    { '@type': 'ListItem', position: 4, name: 'Boring Road', item: PAGE_URL },
+    { '@type': 'ListItem', position: 2, name: 'Venues in Patna', item: `${BASE_URL}/cities/patna/venue` },
+    { '@type': 'ListItem', position: 3, name: 'Boring Road', item: PAGE_URL },
   ],
 };
 
@@ -81,14 +84,12 @@ function buildLocalBusinessSchema(venue: { name: string; image: string; href: st
   };
 }
 
-// Ashiyana Resort is genuinely NEAR Boring Road (Digha/Rukanpura), not on it — kept as a manual "closest
-// option" recommendation here, never given area="Boring Road" in the database. That distinction was a
-// real, deliberate call made earlier in this project (verify proximity before publishing a locality
-// match) and this dynamic rewrite preserves it rather than loosening it for convenience.
+// A venue appears here only when its listing's area is Boring Road, Rajeev Nagar or Patliputra Colony (set by the team
+// on the Areas screen). Nearby-but-elsewhere venues (e.g. Digha/Rukanpura) are never given one of these areas.
 const NEARBY_AREAS = [
-  { name: 'Ashiyana Resort', href: '/vendors/ashiyana-resort-rukanpura', desc: 'Closest verified venue — Digha/Rukanpura, serving Boring Road families. From ₹900/plate.' },
-  { name: 'All Patna Venues', href: '/venues/patna', desc: 'Compare every verified venue we list across Patna.' },
-  { name: 'Danapur', href: '/venues/patna/danapur', desc: 'Large-capacity halls built for big Bihari weddings.' },
+  { name: 'Rajeev Nagar', href: '/venues/patna/rajeev-nagar', desc: 'Next to Boring Road — halls close to home for north-west Patna.' },
+  { name: 'Patliputra Colony', href: '/venues/patna/patliputra-colony', desc: 'A few minutes away — more halls nearby.' },
+  { name: 'All Patna Venues', href: '/cities/patna/venue', desc: 'Compare every venue we list across Patna.' },
 ];
 
 const CONTENT = (
@@ -103,8 +104,7 @@ const CONTENT = (
     <p>
       <strong className="text-[#2A1F1B]">Average wedding budgets.</strong> Across Patna, banquet halls
       typically charge ₹999–₹1,600 per plate all-inclusive, and total wedding budgets commonly range from ₹5
-      lakh to ₹50 lakh depending on guest count and the scale of décor and entertainment. Ashiyana Resort, the
-      closest verified venue to this area, starts from ₹900/plate.
+      lakh to ₹50 lakh depending on guest count and the scale of décor and entertainment.
     </p>
     <p>
       <strong className="text-[#2A1F1B]">Best guest capacities.</strong> As a general rule across Patna,
@@ -130,27 +130,23 @@ const CONTENT = (
 );
 
 const EMPTY_NOTE =
-  "We don't have a venue located directly on Boring Road. The closest verified option is Ashiyana Resort in nearby Digha/Rukanpura, which serves Boring Road families among others — or our Wedding Expert can recommend other verified venues that match your budget.";
+  'We are adding venues around Boring Road. Meanwhile our Wedding Expert can suggest halls nearby that fit your date, guests and budget — fill in the form above.';
 
 export default async function BoringRoadVenuesPage() {
-  const { data: vendors } = await vendorRepository.findMany({
-    where: { city: 'Patna', area: AREA_LABEL, status: 'PUBLISHED', categories: { some: { category: { slug: 'venue' } } } },
-  });
-  const venues = toLocalityVenues(
-    areaVenueRows(vendors),
-    AREA_LABEL
-  );
+  // 14 Dec 2026: venues of Boring Road, Rajeev Nagar and Patliputra Colony (lib/venues/northPatna.ts), Boring Road first.
+  const { venues, first } = await northPatnaVenues(AREA_LABEL);
 
   return (
     <>
       <JsonLd data={breadcrumbSchema} />
       <JsonLd data={faqSchema} />
-      {venues[0] && <JsonLd data={buildLocalBusinessSchema({ ...venues[0], reviewCount: vendors.find((v) => `/venues/${v.slug}` === venues[0].href)?.reviewCount ?? 0 })} />}
+      {venues[0] && <JsonLd data={buildLocalBusinessSchema({ ...venues[0], reviewCount: first?.reviewCount ?? 0 })} />}
 
       <LocalityVenuesPage
         breadcrumbLabel={AREA_LABEL}
-        heroTitle={`Wedding Venues ${venues.length > 0 ? 'in' : 'Near'} Boring Road, Patna`}
-        heroTagline="One of Patna's busiest commercial roads — an honest guide to planning a wedding near Boring Road."
+        heroTitle="Banquet Halls near Boring Road, Patna"
+        heroTagline="Weddings, receptions and family functions on and around Boring Road, Rajeev Nagar and Patliputra Colony — real venues, honest guidance, one free call."
+        venuesHeading="Venues near Boring Road, Rajeev Nagar & Patliputra"
         content={CONTENT}
         venues={venues}
         emptyNote={EMPTY_NOTE}
