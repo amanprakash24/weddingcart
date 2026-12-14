@@ -3,10 +3,11 @@ import { JsonLd } from '@/components/JsonLd';
 import { vendorRepository } from '@/repositories/vendor.repository';
 import { areaVenueRows, toLocalityVenues } from '@/lib/venues/localityVendors';
 import { LocalityVenuesPage } from '@/components/venues/LocalityVenuesPage';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
 const AREA_LABEL = 'Saguna Mor';
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com';
+const BASE_URL = SITE_URL;
 const PAGE_URL = `${BASE_URL}/venues/patna/saguna-mor`;
 const WHATSAPP_MESSAGE = 'Hi, I am looking for a wedding venue in Saguna Mor, Patna. Please help.';
 

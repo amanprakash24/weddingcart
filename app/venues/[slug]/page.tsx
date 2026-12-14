@@ -12,13 +12,14 @@ import { toPublicVendor } from '@/lib/vendor/publicVendor';
 import { toVenueView } from '@/lib/listing/venueView';
 import { toListing } from '@/lib/listing/venueListing';
 import type { Vendor } from '@/types';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
 // The master venue page (founder-approved design, 19 Nov 2026): every published venue, at /venues/<slug>, rendered by
 // the one template in components/listing/VenuePage.tsx from its own listing. A new venue needs no new page.
 // Old /vendors/<venue-slug> links forward here permanently (app/vendors/[id]/page.tsx, next.config.ts).
 export const revalidate = 3600;
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com';
+const BASE_URL = SITE_URL;
 
 export async function generateStaticParams() {
   try {

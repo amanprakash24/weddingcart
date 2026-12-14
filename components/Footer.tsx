@@ -21,6 +21,11 @@ const services = [
 ];
 
 const patnaLinks = [
+  { label: 'Banquet Halls in Patna', href: '/venues/patna' },
+  { label: 'Wedding Planner in Patna', href: '/wedding-planner-patna' },
+  { label: 'Lawn Wedding Venues Patna', href: '/venues/patna/lawn-wedding-venues' },
+  { label: 'Party & Event Halls Patna', href: '/event-venues-patna' },
+  { label: 'Destination Weddings Bihar', href: '/destination-wedding-bihar' },
   { label: 'Wedding Venues in Patna', href: '/cities/patna/venue' },
   { label: 'Makeup Artists in Patna', href: '/cities/patna/makeup' },
   { label: 'Caterers in Patna', href: '/cities/patna/catering' },

@@ -5,10 +5,11 @@ import { blogRepository } from '@/repositories/blog.repository';
 import { BIHAR_CITY_SLUGS } from '@/data/biharCities';
 import { resolveCategorySlugs } from '@/lib/serializers/vendor';
 import { listingPath } from '@/lib/listing/href';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
 export const dynamic = 'force-dynamic';
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com';
+const BASE_URL = SITE_URL;
 
 const CATEGORY_SLUGS = ['venue', 'makeup', 'mehndi', 'decorator', 'band', 'dj', 'catering', 'photo-video', 'planning'];
 
@@ -55,6 +56,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Patna city landing page (other Bihar cities added via biharCityRoutes above)
     { url: `${BASE_URL}/cities/patna`,            lastModified: STATIC_LAST_MODIFIED, changeFrequency: 'weekly',  priority: 0.95 },
     // Venue landing pages — indexed per robots.ts and each page's own metadata
+    // 14 Dec 2026: the main Patna venues page was missing; the four service pages bring in families who search for the service.
+    { url: `${BASE_URL}/venues/patna`,                    lastModified: new Date('2026-12-14'), changeFrequency: 'weekly',  priority: 0.95 },
+    { url: `${BASE_URL}/wedding-planner-patna`,           lastModified: new Date('2026-12-14'), changeFrequency: 'monthly', priority: 0.9 },
+    { url: `${BASE_URL}/destination-wedding-bihar`,       lastModified: new Date('2026-12-14'), changeFrequency: 'monthly', priority: 0.85 },
+    { url: `${BASE_URL}/venues/patna/lawn-wedding-venues`, lastModified: new Date('2026-12-14'), changeFrequency: 'weekly',  priority: 0.85 },
+    { url: `${BASE_URL}/event-venues-patna`,              lastModified: new Date('2026-12-14'), changeFrequency: 'weekly',  priority: 0.85 },
     { url: `${BASE_URL}/venues/patna/danapur`,       lastModified: STATIC_LAST_MODIFIED, changeFrequency: 'weekly',  priority: 0.9 },
     { url: `${BASE_URL}/venues/patna/saguna-mor`,    lastModified: STATIC_LAST_MODIFIED, changeFrequency: 'weekly',  priority: 0.9 },
     { url: `${BASE_URL}/venues/patna/boring-road`,   lastModified: STATIC_LAST_MODIFIED, changeFrequency: 'weekly',  priority: 0.85 },

@@ -4,8 +4,9 @@ import Image from 'next/image';
 import { JsonLd } from '@/components/JsonLd';
 import { Star, MapPin, Users, CheckCircle, ChevronRight, Phone } from 'lucide-react';
 import { SHAADI_PHONE, SHAADI_PHONE_DISPLAY, shaadiWhatsAppLink } from '@/lib/shaadiContact';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com';
+const BASE_URL = SITE_URL;
 const PAGE_URL = `${BASE_URL}/venues/patna`;
 const SHAADI_WA = shaadiWhatsAppLink('Hi, I am looking for a wedding venue in Patna. Please help.');
 

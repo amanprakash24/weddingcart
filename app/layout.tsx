@@ -13,6 +13,7 @@ import ScrollToTop from '@/components/ScrollToTop';
 import LeadCapturePopup from '@/components/LeadCapturePopup';
 import GoogleAnalytics from '@/components/GoogleAnalytics';
 import SiteErrorReporter from '@/components/SiteErrorReporter';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
 // Self-hosted (app/fonts/, SIL Open Font License — see the OFL-*.txt files there): the same Latin variable-font files
 // Google Fonts served, so a build never downloads fonts. next/font/google did, and a failed download failed the whole
@@ -45,7 +46,7 @@ const DEFAULT_SITE_URL = 'https://www.shaadishopping.com';
 
 function resolveSiteUrl(): URL {
   try {
-    return new URL(process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_SITE_URL);
+    return new URL(SITE_URL);
   } catch {
     return new URL(DEFAULT_SITE_URL);
   }

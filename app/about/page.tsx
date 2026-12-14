@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import AboutClient from '@/components/AboutClient';
 import { JsonLd } from '@/components/JsonLd';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com';
+const BASE_URL = SITE_URL;
 
 export const metadata: Metadata = {
   title: 'About ShaadiShopping — The Wedding Ecosystem, Powered by Vivah OS',

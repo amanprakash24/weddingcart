@@ -24,8 +24,9 @@ import FinalCta from '@/components/home/FinalCta';
 import HomeStickyBar from '@/components/home/HomeStickyBar';
 import Gallery3D from '@/components/home/Gallery3D';
 import Home3D from '@/components/home/Home3D';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com';
+const BASE_URL = SITE_URL;
 
 // Rebuilt at most once an hour. Before, the page was built once per deploy: if the database could not be reached
 // at build time, the guides section stayed empty until the next deploy.
