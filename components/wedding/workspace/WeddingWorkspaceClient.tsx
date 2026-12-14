@@ -24,7 +24,7 @@ import TimelineMilestones from './TimelineMilestones';
 import Documents from './Documents';
 import Finance from './Finance';
 import type { PaymentResult, RecordPaymentInput } from '@/components/money/AgreementCard';
-import type { WeddingWorkspace, WeddingStatus, MilestoneStatus, CreateInvoiceInput } from './types';
+import type { WeddingWorkspace, WeddingStatus, MilestoneStatus } from './types';
 import ServiceRequirements from './ServiceRequirements';
 import Approvals from './Approvals';
 import GuestRsvp from './GuestRsvp';
@@ -187,10 +187,6 @@ export default function WeddingWorkspaceClient({ id }: { id: string }) {
     await load();
     return result;
   };
-  const createInvoice = async (input: CreateInvoiceInput) => {
-    await postJson(`${basePath}/invoices`, input);
-    load();
-  };
   const generatePaymentLink = async (invoiceId: string) => {
     await postJson(`${basePath}/invoices/${invoiceId}/payment-link`, {});
     load();
@@ -307,7 +303,7 @@ export default function WeddingWorkspaceClient({ id }: { id: string }) {
         </p>
       )}
       {/* A disabled fieldset greys out every button and field inside while keeping the figures readable. */}
-      {tab === 'money' && money.access !== 'none' && <fieldset disabled={money.access === 'read'} className="contents"><Finance weddingId={id} finance={workspace.finance} onCreateInvoice={createInvoice} onGeneratePaymentLink={generatePaymentLink} onIssueInvoice={issueInvoice} onCreateBalanceInvoice={createBalanceInvoice} onRecordPayment={recordPayment} onRecordAgreementPayment={recordAgreementPayment} onMoneyChanged={load} /></fieldset>}
+      {tab === 'money' && money.access !== 'none' && <fieldset disabled={money.access === 'read'} className="contents"><Finance weddingId={id} finance={workspace.finance} functions={workspace.events.map((e) => ({ id: e.id, label: e.label || e.type }))} onGeneratePaymentLink={generatePaymentLink} onIssueInvoice={issueInvoice} onCreateBalanceInvoice={createBalanceInvoice} onRecordPayment={recordPayment} onRecordAgreementPayment={recordAgreementPayment} onMoneyChanged={load} /></fieldset>}
 
       {tab === 'people' && (
         <div className="space-y-4">

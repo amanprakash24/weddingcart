@@ -71,8 +71,11 @@ describe('proposalState', () => {
     expect(proposalState({ status: 'EXPIRED', validUntil: PAST }, NOW)).toBe('EXPIRED');
     expect(proposalState({ status: 'ACCEPTED', validUntil: PAST }, NOW)).toBe('ACCEPTED');
   });
-  test.each(['DRAFT', 'SUPERSEDED', 'REJECTED'] as const)('%s → INVALID (generic page)', (status) => {
+  test.each(['DRAFT', 'SUPERSEDED'] as const)('%s → INVALID (nothing of its own to show)', (status) => {
     expect(proposalState({ status, validUntil: FUTURE }, NOW)).toBe('INVALID');
+  });
+  test('REJECTED → CLOSED: the link still opens and says it is closed (a shared link never stops working)', () => {
+    expect(proposalState({ status: 'REJECTED', validUntil: FUTURE }, NOW)).toBe('CLOSED');
   });
 });
 
@@ -238,7 +241,7 @@ describe('toCustomerProposal — allow-list only', () => {
       expect(json).not.toContain(secret);
     }
     expect(Object.keys(toCustomerProposal(quotation, source, vendors, NOW)).sort()).toEqual(
-      ['acceptedAt', 'addable', 'advanceAmount', 'booked', 'changesRequested', 'confirmedVendors', 'couple', 'discount', 'exclusions', 'gstAmount', 'brand', 'halls', 'inclusions', 'issuedOn', 'items', 'myWedding', 'number', 'payments', 'reviews', 'state', 'subtotal', 'terms', 'total', 'validUntil', 'venueName', 'version', 'wedding', 'yourBooking'].sort()
+      ['acceptedAt', 'addable', 'advanceAmount', 'booked', 'changesRequested', 'confirmedVendors', 'couple', 'discount', 'exclusions', 'gstAmount', 'brand', 'halls', 'history', 'inclusions', 'issuedOn', 'items', 'myWedding', 'number', 'payments', 'reviews', 'state', 'subtotal', 'terms', 'total', 'validUntil', 'venueName', 'version', 'wedding', 'yourBooking'].sort()
     );
     expect(Object.keys(toCustomerProposal(quotation, source, vendors, NOW).items[0]).sort()).toEqual(['description', 'details', 'functionLabel', 'gst', 'gstPercent', 'lineTotal', 'quantity', 'service', 'taxable', 'unitPrice', 'vendor']);
   });
@@ -255,6 +258,7 @@ describe('canIssueCustomerLink (Roadmap 1.4)', () => {
     expect(canIssueCustomerLink('ACCEPTED')).toBe(true);
     expect(canIssueCustomerLink('EXPIRED')).toBe(false);
     expect(canIssueCustomerLink('INVALID')).toBe(false);
+    expect(canIssueCustomerLink('CLOSED')).toBe(false);
   });
 });
 

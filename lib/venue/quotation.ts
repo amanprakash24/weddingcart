@@ -2,18 +2,21 @@
 // plain lines (what, how many, price), a discount, a valid-until date and what is / is not included, and no other vendors on the
 // lines. Each line may carry its own GST rate, typed by the venue — never a default (lib/quotation/lineGst.ts); a quotation that
 // charges GST needs the venue's GST number, which the service checks. The amount that confirms the booking is never typed: it is the venue's own rule (Settings) applied to the
-// total. A line may say which wedding function it is for (Haldi, Reception …) — the couple's page groups by it when every line does.
+// total. A line may say which wedding function it is for (Haldi, Reception …, or "Other" with the function's own name — D6) and
+// on which day — the couple's page groups by function when every line has one; booked, the wedding gets those functions on those days.
 // Pure and client-safe: the form and the server share these rules.
 import { isFunctionType, type FunctionType } from './offering';
 import { gstTotals, parseGstPercent } from '@/lib/quotation/lineGst';
 
-export const VENUE_QUOTE_LIMITS = { maxLines: 30, descriptionMax: 200, detailsMax: 2000, textMax: 4000, maxUnitPrice: 100_000_000, maxQuantity: 100_000 } as const;
+export const VENUE_QUOTE_LIMITS = { maxLines: 30, functionNameMax: 60, descriptionMax: 200, detailsMax: 2000, textMax: 4000, maxUnitPrice: 100_000_000, maxQuantity: 100_000 } as const;
 
 export interface VenueQuoteLine {
   description: string;
   quantity: number;
   unitPrice: number;
   function: FunctionType | null; // the wedding function this line is for (Haldi, Reception …) — optional
+  functionName: string | null; // the name of an "Other" function ("Mayra") — required with OTHER, null otherwise (D6)
+  date: string | null; // YYYY-MM-DD — the day of this line; optional (none = the wedding date) (D6)
   gstRateBp: number | null; // GST on this line in hundredths of a percent (18% = 1800); null = none
   details: string | null; // what the line includes (a catering menu's dishes), shown to the couple under the line
 }
@@ -33,6 +36,13 @@ export type VenueQuoteErrors = Record<string, string>;
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
 const whole = (raw: string) => (/^\d{1,10}$/.test(raw) ? Number(raw) : null);
 const rupeeText = (raw: string) => raw.replace(/[₹,\s]/g, '');
+
+// A real calendar day written YYYY-MM-DD (not 2027-02-30).
+function isDay(v: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00.000Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
 
 export const lineTotal = (l: Pick<VenueQuoteLine, 'quantity' | 'unitPrice'>) => l.quantity * l.unitPrice;
 
@@ -58,6 +68,14 @@ export function validateVenueQuote(input: Record<string, unknown>, today: string
 
       const fn = str(raw?.function);
       if (fn && !isFunctionType(fn)) errors[`items.${i}.function`] = 'Choose the function from the list';
+      // "Other": the function's own name, typed by the venue (D6) — never one of a fixed list.
+      const functionName = fn === 'OTHER' ? str(raw?.functionName).replace(/\s+/g, ' ') : '';
+      if (fn === 'OTHER' && !functionName) errors[`items.${i}.functionName`] = 'Type the name of the function';
+      else if (functionName.length > L.functionNameMax) errors[`items.${i}.functionName`] = `Please keep it under ${L.functionNameMax} characters`;
+
+      // The day of this line (D6): blank = the wedding date.
+      const date = str(raw?.date);
+      if (date && !isDay(date)) errors[`items.${i}.date`] = 'Pick a valid date for this line';
 
       // The GST box: blank = no GST on this line. Whatever is typed must be a rate — it is never guessed or defaulted.
       const gstRateBp = parseGstPercent(raw?.gstPercent);
@@ -67,7 +85,7 @@ export function validateVenueQuote(input: Record<string, unknown>, today: string
       const details = str(raw?.details).replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n');
       if (details.length > L.detailsMax) errors[`items.${i}.details`] = `Please keep this under ${L.detailsMax} characters`;
 
-      items.push({ description, quantity: quantity ?? 1, unitPrice: unitPrice ?? 0, function: isFunctionType(fn) ? fn : null, gstRateBp: gstRateBp ?? null, details: details || null });
+      items.push({ description, quantity: quantity ?? 1, unitPrice: unitPrice ?? 0, function: isFunctionType(fn) ? fn : null, functionName: functionName || null, date: date && isDay(date) ? date : null, gstRateBp: gstRateBp ?? null, details: details || null });
     });
   }
 

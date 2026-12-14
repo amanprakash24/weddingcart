@@ -10,6 +10,7 @@ export type StatusTone = 'open' | 'changes' | 'accepted' | 'booked' | 'expired';
 export function proposalStatus(p: Pick<CustomerProposal, 'state' | 'changesRequested' | 'booked'>): { label: string; tone: StatusTone } {
   if (p.state === 'ACCEPTED') return p.booked ? { label: 'Booked', tone: 'booked' } : { label: 'Accepted', tone: 'accepted' };
   if (p.state === 'EXPIRED') return { label: 'Expired', tone: 'expired' };
+  if (p.state === 'CLOSED') return { label: 'Closed', tone: 'expired' };
   return p.changesRequested ? { label: 'Changes requested', tone: 'changes' } : { label: 'Awaiting your response', tone: 'open' };
 }
 
@@ -39,6 +40,7 @@ export function nextStep(p: Pick<CustomerProposal, 'state' | 'changesRequested' 
       : 'Thank you for accepting. Our team will contact you to confirm your booking.';
   }
   if (p.state === 'EXPIRED') return 'This proposal has expired. Please contact us and we will send you an updated proposal.';
+  if (p.state === 'CLOSED') return 'This proposal is closed and can no longer be accepted. It stays here for your records — please contact us if you would like a new one.';
   if (p.changesRequested) return 'We have received your request for changes and will send you an updated proposal. You can still accept this version if you prefer.';
   return 'Take a look at your curated wedding below. When you are ready, review the detailed quotation and accept it there — or tell us what you would like to change.';
 }

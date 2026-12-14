@@ -1,6 +1,7 @@
 /// <reference types="bun-types" />
 import { beforeAll, expect, test } from 'bun:test';
 import { dbDescribe, loadApp, type App } from './helpers/app';
+import { deleteTestInvoices } from './helpers/invoices';
 
 // Regression for the live Revise failure: a transaction whose steps together take longer than Prisma's 5 s DEFAULT must still
 // complete, because the app's client raises the default (lib/prismaPoolConfig.ts). Each step here is slow on purpose, the way
@@ -30,6 +31,6 @@ dbDescribe('slow transactions are not cut off at 5 s (real database)', () => {
     const kept = await app.prisma.invoice.findMany({ where: { clientName: marker } });
     expect(kept).toHaveLength(1);
     expect(kept[0].total).toBe(2);
-    await app.prisma.invoice.deleteMany({ where: { clientName: marker } });
+    await deleteTestInvoices(app.prisma, { clientName: marker });
   });
 });

@@ -28,10 +28,20 @@ import { weddingCustomerFields } from '@/lib/customer/weddingLink';
 import { PLATFORM_BUSINESS_ID } from '@/lib/ownership/owned';
 // Namespace import, looked up when called: unit tests that replace modules with partial stubs can still load this one.
 import * as vendorQuotationModule from '@/services/vendorQuotation.service';
-import { FUNCTION_TYPES, functionsNamedBy, mainFunctionFor } from '@/lib/wedding/functions';
+import { FUNCTION_TYPES, mainFunctionFor, type FunctionType } from '@/lib/wedding/functions';
 
 type Tx = Prisma.TransactionClient;
 type ConvertibleSubject = Lead | Enquiry | Consultation;
+
+
+// The order a wedding runs: by day, then by occasion (custom-named ones, "Other", last that day).
+function runningOrder(fns: { type: FunctionType; date: Date }[]): number[] {
+  return fns.map((_, i) => i).sort((a, b) => fns[a].date.getTime() - fns[b].date.getTime() || FUNCTION_TYPES.indexOf(fns[a].type) - FUNCTION_TYPES.indexOf(fns[b].type));
+}
+const inRunningOrder = <T extends { type: FunctionType; date: Date }>(fns: T[]): T[] => runningOrder(fns).map((i) => fns[i]);
+// A business's own booking: the functions its lines name. A booking from before lines carried functions: one "Wedding".
+const ownBusinessOrPlain = (own: boolean, fns: { type: FunctionType; label: string | null; date: Date }[], weddingDate: Date, eventKind?: string | null) =>
+  own ? fns : [{ ...mainFunctionFor(eventKind), date: weddingDate }];
 
 export class InvalidBookingStateError extends Error {
   constructor(message: string) {
@@ -197,14 +207,16 @@ export async function convertBookingToWedding(bookingId: string): Promise<Weddin
     );
 
     // A business's OWN booking (a venue's, a vendor's — not Shaadi Shopping's): its lines are what the business itself provides.
-    // The wedding gets the functions its quotation names (all on the wedding date until the business sets each one's day), and
-    // no vendor booking or "assign a vendor" task is made — there is no vendor to find.
+    // The wedding gets the functions its quotation names — standard or custom-named (D6), each on its line's day, or the wedding
+    // date when the line has none — and no vendor booking or "assign a vendor" task is made: there is no vendor to find.
     const ownBooking = !!booking.businessId && booking.businessId !== PLATFORM_BUSINESS_ID;
-    // Nothing named → the one function the event itself is (a birthday starts with "Birthday", a wedding with "Wedding").
-    const named = ownBooking && booking.quotationId
-      ? functionsNamedBy((await tx.quotationItem.findMany({ where: { quotationId: booking.quotationId }, select: { functionLabel: true } })).map((i) => i.functionLabel))
-      : [];
-    const firstFunctions: { type: (typeof FUNCTION_TYPES)[number]; label: string | null }[] = named.length ? named.map((type) => ({ type, label: null })) : [mainFunctionFor(booking.weddingType)];
+    const ownFunctions: { type: FunctionType; label: string | null; date: Date }[] = [];
+    if (ownBooking && booking.quotationId) {
+      const lines = await tx.quotationItem.findMany({ where: { quotationId: booking.quotationId }, select: { id: true, functionLabel: true, eventDate: true, customFunction: true } });
+      ownFunctions.push(...inRunningOrder(planLineFunctions(lines.map((l) => ({ key: l.id, functionLabel: l.functionLabel, eventDate: l.eventDate, customFunction: l.customFunction })), booking.weddingDate!).created));
+    }
+    // Nothing named → the one function the event itself is (13 Dec 2026: a birthday starts with "Birthday", a wedding with "Wedding").
+    if (ownFunctions.length === 0) ownFunctions.push({ ...mainFunctionFor(booking.weddingType), date: booking.weddingDate! });
     // Shaadi Shopping's booking (PR A, corrected 26 Nov 2026). Each quotation line carries its day and, when it is part of one, its
     // function — an occasion (Haldi, Wedding …). A service (Accommodation, Catering, a hall …) need not be part of any function: it
     // is a service of the wedding on its own day. Functions are made only for the occasions the lines name (lib/wedding/lineFunctions.ts)
@@ -214,7 +226,7 @@ export async function convertBookingToWedding(bookingId: string): Promise<Weddin
       !ownBooking && booking.quotationId
         ? await tx.quotationItem.findMany({
             where: { quotationId: booking.quotationId },
-            select: { id: true, functionLabel: true, eventDate: true, category: true, description: true, arrangedBySs: true },
+            select: { id: true, functionLabel: true, customFunction: true, eventDate: true, category: true, description: true, arrangedBySs: true },
           })
         : [];
     const factOf = new Map(lineFacts.map((l) => [l.id, l]));
@@ -224,22 +236,20 @@ export async function convertBookingToWedding(bookingId: string): Promise<Weddin
     const weddingEvents: { id: string }[] = [];
     const eventOfItem = new Map<string, { id: string } | null>();
     if (ownBooking || !linesKnowFunctions) {
-      for (const { type, label } of firstFunctions) {
-        weddingEvents.push(await weddingEventRepository.create({ wedding: { connect: { id: wedding.id } }, type, ...(label ? { label } : {}), date: booking.weddingDate!, city: booking.city }, tx));
+      for (const fn of ownBusinessOrPlain(ownBooking, ownFunctions, booking.weddingDate!, booking.weddingType)) {
+        weddingEvents.push(await weddingEventRepository.create({ wedding: { connect: { id: wedding.id } }, type: fn.type, label: fn.label, date: fn.date, city: booking.city }, tx));
       }
     } else {
       const plan = planLineFunctions(
-        booking.items.map((item) => ({ key: item.id, functionLabel: facts(item)?.functionLabel ?? null, eventDate: facts(item)?.eventDate ?? null })),
+        booking.items.map((item) => ({ key: item.id, functionLabel: facts(item)?.functionLabel ?? null, eventDate: facts(item)?.eventDate ?? null, customFunction: facts(item)?.customFunction ?? false })),
         booking.weddingDate!
       );
       // In the order the wedding runs: by day, then by occasion.
-      const order = plan.created
-        .map((_, i) => i)
-        .sort((a, b) => plan.created[a].date.getTime() - plan.created[b].date.getTime() || FUNCTION_TYPES.indexOf(plan.created[a].type) - FUNCTION_TYPES.indexOf(plan.created[b].type));
+      const order = runningOrder(plan.created);
       const made = new Map<number, { id: string }>();
       for (const i of order) {
         const fn = plan.created[i];
-        const ev = await weddingEventRepository.create({ wedding: { connect: { id: wedding.id } }, type: fn.type, date: fn.date, city: booking.city }, tx);
+        const ev = await weddingEventRepository.create({ wedding: { connect: { id: wedding.id } }, type: fn.type, label: fn.label, date: fn.date, city: booking.city }, tx);
         made.set(i, ev);
         weddingEvents.push(ev);
       }
