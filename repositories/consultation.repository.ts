@@ -36,9 +36,7 @@ export const consultationRepository = {
     return withPrismaErrors('Consultation', () => tx.consultation.update({ where: { id }, data }));
   },
 
-  async delete(id: string, tx: Tx | typeof prisma = prisma): Promise<Consultation> {
-    return withPrismaErrors('Consultation', () => tx.consultation.delete({ where: { id } }));
-  },
+  // No delete: a lead is archived, never deleted (services/leadDeletion.service.ts).
 
   async count(where?: Prisma.ConsultationWhereInput, tx: Tx | typeof prisma = prisma): Promise<number> {
     return tx.consultation.count({ where });

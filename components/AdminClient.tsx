@@ -11,8 +11,8 @@ import ApplicationCategories from '@/components/admin/ApplicationCategories';
 import { STATUS_LABEL, statusFromWire } from '@/lib/vendorApplication/status';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { SS_PLANNING } from '@/lib/planning/ssPlanning';
-import { adminSend } from '@/lib/adminSend';
-import { Briefcase, MessageSquare, Phone, Plus, Trash2, Edit, RefreshCw, CheckCircle, Star, ChevronRight, Database, Tag, BookOpen, Upload, X, Eye, Search, Sparkles, Users, AtSign, Globe, Link2, Receipt, Printer, Mail, TrendingUp, AlertTriangle, Send, Lock } from 'lucide-react';
+import { adminSend, failureMessage } from '@/lib/adminSend';
+import { Archive, Briefcase, MessageSquare, Phone, Plus, Trash2, Edit, RefreshCw, CheckCircle, Star, ChevronRight, Database, Tag, BookOpen, Upload, X, Eye, Search, Sparkles, Users, AtSign, Globe, Link2, Receipt, Printer, Mail, TrendingUp, AlertTriangle, Send, Lock } from 'lucide-react';
 
 // ── Cloudinary image uploader ─────────────────────────────────────────────────
 function ImageUploadField({
@@ -781,7 +781,7 @@ export default function AdminClient() {
   };
 
   const handleDeleteLead = async (id: string) => {
-    if (!confirm('Delete this lead?')) return;
+    if (!confirm('Archive this lead? It leaves this list; nothing is deleted, and the founder can restore it in Leads & Quotes.')) return;
     if (!(await send(`/api/leads/${id}`, 'DELETE'))) return;
     setSelectedLeads((prev) => { const next = new Set(prev); next.delete(id); return next; });
     fetchAll();
@@ -789,16 +789,16 @@ export default function AdminClient() {
 
   const handleDeleteSelectedLeads = async () => {
     if (selectedLeads.size === 0) return;
-    if (!confirm(`Delete ${selectedLeads.size} selected lead${selectedLeads.size > 1 ? 's' : ''}?`)) return;
+    if (!confirm(`Archive ${selectedLeads.size} selected lead${selectedLeads.size > 1 ? 's' : ''}? Nothing is deleted; they can be restored in Leads & Quotes.`)) return;
     setActionError('');
     const ids = [...selectedLeads];
     const results = await Promise.all(ids.map((id) => adminSend(`/api/leads/${id}`, 'DELETE')));
     const failed = ids.filter((_, i) => !results[i].ok);
     const firstFailure = results.find((r) => !r.ok);
     if (firstFailure && !firstFailure.ok) {
-      setActionError(`${failed.length} of ${ids.length} leads were not deleted — ${firstFailure.message}`);
+      setActionError(`${failed.length} of ${ids.length} leads were not archived — ${firstFailure.message}`);
     }
-    // Only the ones that failed stay ticked, so pressing Delete again retries just those.
+    // Only the ones that failed stay ticked, so pressing Archive again retries just those.
     setSelectedLeads(new Set(failed));
     fetchAll();
   };
@@ -2700,7 +2700,7 @@ export default function AdminClient() {
                     onClick={handleDeleteSelectedLeads}
                     className="flex items-center gap-1.5 text-xs font-semibold bg-rose-500 text-white px-3 py-1.5 rounded-lg hover:bg-rose-600 transition-all"
                   >
-                    <Trash2 className="w-3.5 h-3.5" /> Delete {selectedLeads.size} selected
+                    <Archive className="w-3.5 h-3.5" /> Archive {selectedLeads.size} selected
                   </button>
                 )}
               </div>
@@ -2758,9 +2758,10 @@ export default function AdminClient() {
                     <button
                       onClick={() => handleDeleteLead(lead._id)}
                       className="p-1.5 text-rose-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                      title="Delete lead"
+                      title="Archive lead"
+                      aria-label="Archive lead"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Archive className="w-4 h-4" />
                     </button>
                   </div>
                 </div>

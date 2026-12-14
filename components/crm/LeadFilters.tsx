@@ -56,6 +56,16 @@ export default function LeadFilters({
           <option key={value} value={value}>{label}</option>
         ))}
       </select>
+
+      <select
+        className={selectClass}
+        aria-label="Current or archived leads"
+        value={filters.archived ? 'archived' : ''}
+        onChange={(e) => onChange({ ...filters, archived: e.target.value === 'archived' })}
+      >
+        <option value="">Current leads</option>
+        <option value="archived">Archived</option>
+      </select>
     </div>
   );
 }

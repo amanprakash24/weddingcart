@@ -6,8 +6,8 @@ import { isSourceType } from '@/lib/crm/subject';
 import { platformScoped } from '@/lib/ownership/entry';
 import { leadDeletionService } from '@/services/leadDeletion.service';
 
-// GET    /api/crm/leads/[sourceType]/[id]/delete — what deleting this lead would remove, and whether it is allowed.
-// DELETE /api/crm/leads/[sourceType]/[id]/delete — delete it for good.
+// GET    /api/crm/leads/[sourceType]/[id]/delete — whether this lead may be archived, and what stays with it.
+// DELETE /api/crm/leads/[sourceType]/[id]/delete — archive it (6 Dec 2026: nothing is deleted; quotations and shared links stay).
 //
 // The founder (SUPER_ADMIN) only; the service checks that again against the database, and refuses a lead that already has a
 // booking, a wedding, an invoice or a reported payment (services/leadDeletion.service.ts).
