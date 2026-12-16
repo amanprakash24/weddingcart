@@ -104,6 +104,17 @@ button{font:inherit}
 .title .names{margin-top:6px;font:italic 600 clamp(30px,9vw,40px)/1.1 'Cormorant Garamond',serif;color:var(--plum)}
 .title .names .amp{color:var(--gold);padding:0 .15em}
 .title .dt{margin-top:16px;font:500 12.5px Cinzel,serif;letter-spacing:.2em;color:var(--plum)}
+.scratch{position:relative;width:min(78vw,280px);height:104px;margin:20px auto 0;border-radius:14px;overflow:hidden;background:linear-gradient(180deg,#FFFDF9,#F8F1F8);border:1px solid var(--gold-l);box-shadow:0 12px 26px rgba(75,36,72,.16)}
+.sc-under{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.sc-under small{font:600 10px Cinzel,serif;letter-spacing:.3em;text-transform:uppercase;color:var(--gold-d)}
+.sc-under b{font:600 27px/1.15 Cinzel,serif;letter-spacing:.06em;color:var(--plum)}
+.sc-under span{font:italic 500 16px 'Cormorant Garamond',serif;color:var(--berry)}
+#sccv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;transition:opacity .7s ease}
+.scratch.done #sccv{opacity:0;pointer-events:none}
+.scratch.done{animation:pop .6s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{40%{transform:scale(1.06)}}
+.sc-hint{margin-top:10px;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);transition:opacity .5s}
+.scratch.done+.sc-hint{opacity:0}
 .cue{position:absolute;bottom:max(26px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:7px 14px 8px;border-radius:20px;white-space:nowrap;background:rgba(255,253,249,.88);box-shadow:0 4px 14px rgba(75,36,72,.12);display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--gold-d);font-size:10.5px}
 .cue::after{content:"";width:1px;height:16px;background:linear-gradient(var(--gold),transparent);animation:drop 1.8s ease-in-out infinite}
 @keyframes drop{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
@@ -311,7 +322,15 @@ footer .by img{width:104px;height:auto}
     <h1>The Merger of<br>Two Hearts</h1>
     <div class="by cz">Presented by the directors</div>
     <div class="names"><span data-k="groom">Groom</span><span class="amp">&amp;</span><span data-k="bride">Bride</span></div>
-    <div class="dt">18 · 01 · 2027 · Patna</div>
+    <div class="scratch" id="scratch">
+      <div class="sc-under" aria-label="Save the date: Monday, 18 January 2027, 5:00 PM onwards">
+        <small>Save the date</small>
+        <b>18 · 01 · 2027</b>
+        <span>Monday · 5:00 PM onwards</span>
+      </div>
+      <canvas id="sccv" aria-hidden="true"></canvas>
+    </div>
+    <div class="sc-hint" id="schint">Rub the gold card with your finger</div>
   </div>
   <div class="cue cz">Read the report</div>
 </section>
@@ -645,12 +664,43 @@ document.querySelectorAll('[data-draw]').forEach(el=>io2.observe(el));
 const io3=new IntersectionObserver(es=>{if(es[0].isIntersecting){document.getElementById('audit').classList.add('stamped');io3.disconnect()}},{threshold:.9});
 io3.observe(document.getElementById('stampbox'));
 
+/* ---------- Scratch card: rub the gold foil to reveal the date ---------- */
+(()=>{
+  const box=document.getElementById('scratch'),cv=document.getElementById('sccv'),c=cv.getContext('2d');
+  let w=0,h=0,dpr=1,last=null,moves=0,done=false;
+  function paint(){
+    const r=box.getBoundingClientRect();w=r.width;h=r.height;dpr=Math.min(2,devicePixelRatio||1);
+    cv.width=w*dpr;cv.height=h*dpr;c.setTransform(dpr,0,0,dpr,0,0);c.globalCompositeOperation='source-over';
+    const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#C9A45F');g.addColorStop(.3,'#F3E2B3');g.addColorStop(.55,'#B8955A');g.addColorStop(.8,'#EED9A4');g.addColorStop(1,'#A88544');
+    c.fillStyle=g;c.fillRect(0,0,w,h);
+    for(let i=0;i<260;i++){c.fillStyle='rgba(255,255,255,'+(Math.random()*.35)+')';c.fillRect(Math.random()*w,Math.random()*h,1.2,1.2)}
+    c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=1;c.strokeRect(7.5,7.5,w-15,h-15);
+    c.fillStyle='#5A3F14';c.textAlign='center';c.textBaseline='middle';
+    c.font='600 13px Cinzel, serif';c.fillText('S C R A T C H   H E R E',w/2,h/2-9);
+    c.font='italic 500 15px "Cormorant Garamond", serif';c.fillText('to reveal the big day',w/2,h/2+13);
+  }
+  function pt(e){const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+  function rub(p){c.globalCompositeOperation='destination-out';c.lineCap='round';c.lineJoin='round';c.lineWidth=40;c.beginPath();c.moveTo((last||p).x,(last||p).y);c.lineTo(p.x,p.y);c.stroke();c.beginPath();c.arc(p.x,p.y,20,0,7);c.fill();last=p;if(++moves%6===0)check()}
+  function check(){
+    const d=c.getImageData(0,0,cv.width,cv.height).data;let clear=0,n=0;
+    for(let i=3;i<d.length;i+=4*24){n++;if(d[i]<40)clear++}
+    if(clear/n>.5)reveal();
+  }
+  function reveal(){if(done)return;done=true;box.classList.add('done');if(window.__petals)window.__petals(40)}
+  cv.addEventListener('pointerdown',e=>{if(done)return;cv.setPointerCapture(e.pointerId);last=null;rub(pt(e));e.preventDefault()});
+  cv.addEventListener('pointermove',e=>{if(done||!cv.hasPointerCapture(e.pointerId))return;rub(pt(e))});
+  cv.addEventListener('pointerup',()=>{last=null;if(!done)check()});
+  document.fonts.ready.then(paint);paint();
+  addEventListener('resize',()=>{if(!done)paint()});
+})();
+
 /* ---------- Petals ---------- */
 const cv=document.getElementById('petals'),g=cv.getContext('2d');let P=[],W=0,H=0,running=false;
 function rs(){const dpr=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0)}
 addEventListener('resize',rs);rs();
 const cols=['#F2C4CF','#F7DCE3','#D9CCEA','#C9B6E0','#FFFFFF','#E6CF96'];
 const petal=()=>({x:Math.random()*W,y:-20-Math.random()*H*.6,s:5+Math.random()*7,vy:.5+Math.random(),vx:-.3+Math.random()*.6,r:Math.random()*6.28,vr:-.03+Math.random()*.06,f:Math.random()*6.28,vf:.03+Math.random()*.05,c:cols[Math.random()*cols.length|0]});
+window.__petals=k=>startPetals(k);
 function startPetals(k){if(still)return;for(let i=0;i<k;i++)P.push(petal());if(!running){running=true;requestAnimationFrame(draw)}}
 function draw(){g.clearRect(0,0,W,H);P.forEach(p=>{p.y+=p.vy;p.x+=p.vx+Math.sin(p.f)*.4;p.r+=p.vr;p.f+=p.vf;g.save();g.translate(p.x,p.y);g.rotate(p.r);g.scale(Math.cos(p.f),1);g.fillStyle=p.c;g.globalAlpha=.9;g.beginPath();g.moveTo(0,-p.s);g.bezierCurveTo(p.s*.9,-p.s*.6,p.s*.6,p.s*.7,0,p.s);g.bezierCurveTo(-p.s*.6,p.s*.7,-p.s*.9,-p.s*.6,0,-p.s);g.fill();g.restore()});P=P.filter(p=>p.y<H+30);if(P.length<10&&scrollY<innerHeight*.8)P.push(petal());if(P.length)requestAnimationFrame(draw);else{running=false;g.clearRect(0,0,W,H)}}
 addEventListener('scroll',()=>{if(opened&&!running&&scrollY<innerHeight*.5)startPetals(6)},{passive:true});
