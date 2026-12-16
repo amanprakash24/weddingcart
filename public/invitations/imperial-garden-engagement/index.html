@@ -582,7 +582,7 @@ document.getElementById('share').addEventListener('click',async()=>{
   else window.open('https://wa.me/?text='+encodeURIComponent(text+'\n'+PAGE),'_blank','noopener');
 });
 
-/* ---------- Music: sitar track, starts when the report is opened ---------- */
+/* ---------- Music: background song loop, starts when the report is opened ---------- */
 const audio=new Audio(A+'music.mp3');audio.loop=true;audio.preload='auto';
 let playing=false,fadeT=0;
 const mbtn=document.getElementById('music');
