@@ -51,7 +51,17 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Jost,system-u
 body{display:block;background:#FAF6EE;color:#2B2620}
 .m{display:block;background:#FAF6EE;color:#2B2620;font-family:Jost,system-ui,sans-serif}
 .m i{font-style:italic;color:#7A1F3D}
-.pg{padding:36px 20px 40px;border-bottom:1px solid #E0D2B5}
+html,body{overflow:hidden;overscroll-behavior:none}
+.m{position:fixed;inset:0;perspective:1600px;perspective-origin:50% 50%;overflow:hidden;background:#E8E0D0}
+.pg{position:absolute;inset:0;padding:36px 20px 104px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#FAF6EE;transform-origin:left center;transform-style:preserve-3d;backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:transform .9s cubic-bezier(.645,.045,.355,1),filter .9s;box-shadow:inset 14px 0 18px -14px rgba(60,45,25,.35)}
+.pg.flipped{transform:rotateY(-180deg)}
+.pg.turning{filter:brightness(.82);box-shadow:inset 14px 0 18px -14px rgba(60,45,25,.35),0 0 40px rgba(30,24,16,.35)}
+.mbar{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:100;display:flex;align-items:center;gap:12px;padding:6px;background:rgba(250,246,238,.94);border:1px solid #C5A46D;border-radius:30px;box-shadow:0 6px 20px rgba(30,24,16,.18)}
+.mbar button{width:44px;height:44px;border-radius:50%;border:1px solid #C5A46D;background:#FFFDF8;color:#2B2620;display:grid;place-items:center;cursor:pointer}
+.mbar button:disabled{opacity:.35}
+.mbar svg{width:20px;height:20px}
+.mbar span{min-width:64px;text-align:center;font:500 18px 'Cormorant Garamond',serif;color:#2B2620}
+.mhint{position:fixed;left:50%;transform:translateX(-50%);white-space:nowrap;padding:5px 14px;border-radius:16px;background:rgba(43,38,32,.78);color:#FAF6EE !important;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 66px);z-index:100;text-align:center;margin:0;font-size:13px;color:#6B5D4A;pointer-events:none;transition:opacity .6s}
 .ey{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#7A5C28}
 .ey.c{text-align:center;margin-top:22px}
 .h{margin:8px 0 0;font:500 34px/1.1 'Cormorant Garamond',serif;color:#2B2620;text-wrap:balance}
@@ -59,7 +69,7 @@ body{display:block;background:#FAF6EE;color:#2B2620}
 .ph{display:block;width:100%;object-fit:cover;margin-top:18px}
 .cover{text-align:center;padding-top:22px}
 .logo{height:44px;width:auto;display:block;margin:0 auto}
-.hero{aspect-ratio:4/5;object-position:center 55%}
+.hero{aspect-ratio:4/3;object-position:center 45%}
 .title{margin:10px 0 0;font:500 42px/1.05 'Cormorant Garamond',serif;text-wrap:balance}
 .title i{color:#7A5C28}
 .sub{margin-top:8px;font:italic 500 20px 'Cormorant Garamond',serif;color:#7A1F3D}
@@ -104,7 +114,9 @@ body{display:block;background:#FAF6EE;color:#2B2620}
 .contact a{display:block;padding:12px 16px;min-height:44px;background:#FFFDF8;border:1px solid #E0D2B5;color:#2B2620;text-decoration:none;font-size:16px;font-weight:500;overflow-wrap:anywhere}
 .contact a span{display:block;font-size:11px;font-weight:400;letter-spacing:.15em;text-transform:uppercase;color:#6B5D4A}
 }
-@media (prefers-reduced-motion:reduce){.leaf,.book{transition:none}}
+.mbar,.mhint{display:none}
+@media (max-width:759px){.mbar{display:flex}.mhint{display:block}}
+@media (prefers-reduced-motion:reduce){.leaf,.book,.pg{transition:none}}
 </style>
 </head>
 <body>
@@ -278,6 +290,12 @@ body{display:block;background:#FAF6EE;color:#2B2620}
 <p class="note" style="text-align:center">Patna, Bihar</p>
 </section>
 </div>
+<nav class="mbar" aria-label="Turn pages">
+<button id="mprev" type="button" aria-label="Previous page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+<span id="mwhere" aria-live="polite">1 / 9</span>
+<button id="mnext" type="button" aria-label="Next page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+</nav>
+<p class="mhint" id="mhint">Swipe to turn the page</p>
 <header class="top">
 <h1>An Evening of Love &amp; Celebration</h1>
 <p>Engagement proposal by Shaadi Shopping · 18 January 2027 · Imperial Garden</p>
@@ -598,6 +616,27 @@ view.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].c
 view.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)){dx<0?next():prev();e.preventDefault()}sx=null},{passive:false});
 const ro=new ResizeObserver(layout);ro.observe(document.body);
 stack();layout();
+}
+</script>
+<script>
+{
+const pages=[...document.querySelectorAll('.m .pg')],N=pages.length;
+const prevB=document.getElementById('mprev'),nextB=document.getElementById('mnext'),where=document.getElementById('mwhere'),hint=document.getElementById('mhint');
+let i=0;
+function show(moving){
+  pages.forEach((p,k)=>{p.classList.toggle('flipped',k<i);p.style.zIndex=k<i?k+1:N-k;p.inert=k!==i;p.setAttribute('aria-hidden',k!==i)});
+  if(moving!=null){const p=pages[moving];p.style.zIndex=N+5;p.classList.add('turning');clearTimeout(p._t);p._t=setTimeout(()=>{p.classList.remove('turning');show()},900)}
+  where.textContent=(i+1)+' / '+N;prevB.disabled=i===0;nextB.disabled=i===N-1;
+}
+function next(){if(i<N-1){i++;show(i-1);hint.style.opacity=0}}
+function prev(){if(i>0){i--;pages[i].scrollTop=0;show(i)}}
+prevB.addEventListener('click',prev);nextB.addEventListener('click',next);
+let sx=null,sy=null;
+const m=document.querySelector('.m');
+m.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+m.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>50&&Math.abs(dx)>1.5*Math.abs(dy)){dx<0?next():prev()}sx=null},{passive:true});
+document.addEventListener('keydown',e=>{if(window.innerWidth>=760)return;if(e.key==='ArrowRight')next();else if(e.key==='ArrowLeft')prev()});
+show();
 }
 </script>
 </body>
