@@ -104,17 +104,20 @@ button{font:inherit}
 .title .names{margin-top:6px;font:italic 600 clamp(30px,9vw,40px)/1.1 'Cormorant Garamond',serif;color:var(--plum)}
 .title .names .amp{color:var(--gold);padding:0 .15em}
 .title .dt{margin-top:16px;font:500 12.5px Cinzel,serif;letter-spacing:.2em;color:var(--plum)}
-.scratch{position:relative;width:min(78vw,280px);height:104px;margin:20px auto 0;border-radius:14px;overflow:hidden;background:linear-gradient(180deg,#FFFDF9,#F8F1F8);border:1px solid var(--gold-l);box-shadow:0 12px 26px rgba(75,36,72,.16)}
-.sc-under{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
-.sc-under small{font:600 10px Cinzel,serif;letter-spacing:.3em;text-transform:uppercase;color:var(--gold-d)}
-.sc-under b{font:600 27px/1.15 Cinzel,serif;letter-spacing:.06em;color:var(--plum)}
-.sc-under span{font:italic 500 16px 'Cormorant Garamond',serif;color:var(--berry)}
-#sccv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;transition:opacity .7s ease}
-.scratch.done #sccv{opacity:0;pointer-events:none}
-.scratch.done{animation:pop .6s cubic-bezier(.3,1.6,.5,1)}
-@keyframes pop{40%{transform:scale(1.06)}}
-.sc-hint{margin-top:10px;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);transition:opacity .5s}
-.scratch.done+.sc-hint{opacity:0}
+.scr-t{margin-top:20px;font-size:10.5px;color:var(--gold-d)}
+.scr3{display:flex;justify-content:center;gap:12px;margin-top:10px}
+.coin{position:relative;width:86px;height:86px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 40% 35%,#FFFFFF,#F6EEF6);box-shadow:0 0 0 2px #fff,0 0 0 3px var(--gold-l),0 10px 22px rgba(75,36,72,.18)}
+.coin .u{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.coin .u small{font:600 8.5px Cinzel,serif;letter-spacing:.2em;text-transform:uppercase;color:var(--gold-d)}
+.coin .u b{font:600 25px/1.1 Cinzel,serif;color:var(--plum)}
+.coin canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;transition:opacity .6s ease}
+.coin.done canvas{opacity:0;pointer-events:none}
+.coin.done{animation:pop .6s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{40%{transform:scale(1.1)}}
+.sc-hint{margin-top:12px;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);transition:opacity .4s}
+.sc-after{height:0;overflow:hidden;opacity:0;font:italic 500 18px 'Cormorant Garamond',serif;color:var(--berry);transition:opacity .8s ease .2s}
+.scr-all .sc-hint{display:none}
+.scr-all .sc-after{height:auto;margin-top:12px;opacity:1}
 .cue{position:absolute;bottom:max(26px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:7px 14px 8px;border-radius:20px;white-space:nowrap;background:rgba(255,253,249,.88);box-shadow:0 4px 14px rgba(75,36,72,.12);display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--gold-d);font-size:10.5px}
 .cue::after{content:"";width:1px;height:16px;background:linear-gradient(var(--gold),transparent);animation:drop 1.8s ease-in-out infinite}
 @keyframes drop{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
@@ -322,15 +325,14 @@ footer .by img{width:104px;height:auto}
     <h1>The Merger of<br>Two Hearts</h1>
     <div class="by cz">Presented by the directors</div>
     <div class="names"><span data-k="groom">Groom</span><span class="amp">&amp;</span><span data-k="bride">Bride</span></div>
-    <div class="scratch" id="scratch">
-      <div class="sc-under" aria-label="Save the date: Monday, 18 January 2027, 5:00 PM onwards">
-        <small>Save the date</small>
-        <b>18 · 01 · 2027</b>
-        <span>Monday · 5:00 PM onwards</span>
-      </div>
-      <canvas id="sccv" aria-hidden="true"></canvas>
+    <div class="scr-t cz">Save the date</div>
+    <div class="scr3" id="scr3">
+      <div class="coin"><div class="u"><small>Date</small><b>18</b></div><canvas data-l="DATE"></canvas></div>
+      <div class="coin"><div class="u"><small>Month</small><b>Jan</b></div><canvas data-l="MONTH"></canvas></div>
+      <div class="coin"><div class="u"><small>Year</small><b>2027</b></div><canvas data-l="YEAR"></canvas></div>
     </div>
-    <div class="sc-hint" id="schint">Rub the gold card with your finger</div>
+    <div class="sc-hint" id="schint">Scratch the gold coins</div>
+    <div class="sc-after" id="scafter">Monday · 5:00 PM onwards</div>
   </div>
   <div class="cue cz">Read the report</div>
 </section>
@@ -664,34 +666,35 @@ document.querySelectorAll('[data-draw]').forEach(el=>io2.observe(el));
 const io3=new IntersectionObserver(es=>{if(es[0].isIntersecting){document.getElementById('audit').classList.add('stamped');io3.disconnect()}},{threshold:.9});
 io3.observe(document.getElementById('stampbox'));
 
-/* ---------- Scratch card: rub the gold foil to reveal the date ---------- */
+/* ---------- Scratch coins: rub the gold foil to reveal date, month and year ---------- */
 (()=>{
-  const box=document.getElementById('scratch'),cv=document.getElementById('sccv'),c=cv.getContext('2d');
-  let w=0,h=0,dpr=1,last=null,moves=0,done=false;
-  function paint(){
-    const r=box.getBoundingClientRect();w=r.width;h=r.height;dpr=Math.min(2,devicePixelRatio||1);
-    cv.width=w*dpr;cv.height=h*dpr;c.setTransform(dpr,0,0,dpr,0,0);c.globalCompositeOperation='source-over';
-    const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#C9A45F');g.addColorStop(.3,'#F3E2B3');g.addColorStop(.55,'#B8955A');g.addColorStop(.8,'#EED9A4');g.addColorStop(1,'#A88544');
-    c.fillStyle=g;c.fillRect(0,0,w,h);
-    for(let i=0;i<260;i++){c.fillStyle='rgba(255,255,255,'+(Math.random()*.35)+')';c.fillRect(Math.random()*w,Math.random()*h,1.2,1.2)}
-    c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=1;c.strokeRect(7.5,7.5,w-15,h-15);
-    c.fillStyle='#5A3F14';c.textAlign='center';c.textBaseline='middle';
-    c.font='600 13px Cinzel, serif';c.fillText('S C R A T C H   H E R E',w/2,h/2-9);
-    c.font='italic 500 15px "Cormorant Garamond", serif';c.fillText('to reveal the big day',w/2,h/2+13);
-  }
-  function pt(e){const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
-  function rub(p){c.globalCompositeOperation='destination-out';c.lineCap='round';c.lineJoin='round';c.lineWidth=40;c.beginPath();c.moveTo((last||p).x,(last||p).y);c.lineTo(p.x,p.y);c.stroke();c.beginPath();c.arc(p.x,p.y,20,0,7);c.fill();last=p;if(++moves%6===0)check()}
-  function check(){
-    const d=c.getImageData(0,0,cv.width,cv.height).data;let clear=0,n=0;
-    for(let i=3;i<d.length;i+=4*24){n++;if(d[i]<40)clear++}
-    if(clear/n>.5)reveal();
-  }
-  function reveal(){if(done)return;done=true;box.classList.add('done');if(window.__petals)window.__petals(40)}
-  cv.addEventListener('pointerdown',e=>{if(done)return;cv.setPointerCapture(e.pointerId);last=null;rub(pt(e));e.preventDefault()});
-  cv.addEventListener('pointermove',e=>{if(done||!cv.hasPointerCapture(e.pointerId))return;rub(pt(e))});
-  cv.addEventListener('pointerup',()=>{last=null;if(!done)check()});
-  document.fonts.ready.then(paint);paint();
-  addEventListener('resize',()=>{if(!done)paint()});
+  const coins=[...document.querySelectorAll('.coin')];let left=coins.length;
+  const wrap=document.querySelector('.title .in');
+  coins.forEach(coin=>{
+    const cv=coin.querySelector('canvas'),c=cv.getContext('2d');let w=0,last=null,moves=0,done=false;
+    function paint(){
+      w=coin.clientWidth;const dpr=Math.min(2,devicePixelRatio||1);cv.width=cv.height=w*dpr;c.setTransform(dpr,0,0,dpr,0,0);c.globalCompositeOperation='source-over';
+      const g=c.createLinearGradient(0,0,w,w);g.addColorStop(0,'#C9A45F');g.addColorStop(.35,'#F3E2B3');g.addColorStop(.6,'#B8955A');g.addColorStop(1,'#E9D29B');
+      c.fillStyle=g;c.fillRect(0,0,w,w);
+      for(let i=0;i<90;i++){c.fillStyle='rgba(255,255,255,'+(Math.random()*.4)+')';c.fillRect(Math.random()*w,Math.random()*w,1.2,1.2)}
+      c.strokeStyle='rgba(255,255,255,.6)';c.lineWidth=1;c.beginPath();c.arc(w/2,w/2,w/2-6,0,7);c.stroke();
+      c.fillStyle='#5A3F14';c.textAlign='center';c.textBaseline='middle';
+      c.font='600 10.5px Cinzel, serif';c.fillText(cv.dataset.l.split('').join(' '),w/2,w/2-6);
+      c.font='italic 500 12px "Cormorant Garamond", serif';c.fillText('scratch',w/2,w/2+10);
+    }
+    function pt(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*w/r.width,y:(e.clientY-r.top)*w/r.height}}
+    function rub(p){c.globalCompositeOperation='destination-out';c.lineCap='round';c.lineWidth=26;c.beginPath();c.moveTo((last||p).x,(last||p).y);c.lineTo(p.x,p.y);c.stroke();last=p;if(++moves%5===0)check()}
+    function check(){
+      const d=c.getImageData(0,0,cv.width,cv.height).data,W=cv.width,R=W/2;let clear=0,n=0;
+      for(let y=0;y<W;y+=4)for(let x=0;x<W;x+=4){if((x-R)**2+(y-R)**2>R*R*.8)continue;n++;if(d[(y*W+x)*4+3]<40)clear++}
+      if(clear/n>.45)reveal();
+    }
+    function reveal(){if(done)return;done=true;coin.classList.add('done');if(--left===0){wrap.classList.add('scr-all');if(window.__petals)window.__petals(50)}}
+    cv.addEventListener('pointerdown',e=>{if(done)return;try{cv.setPointerCapture(e.pointerId)}catch(_){}last=null;rub(pt(e));e.preventDefault()});
+    cv.addEventListener('pointermove',e=>{if(done||!(e.buttons||e.pointerType!=='mouse'))return;if(e.pointerType!=='mouse'&&!cv.hasPointerCapture(e.pointerId))return;rub(pt(e))});
+    cv.addEventListener('pointerup',()=>{last=null;if(!done)check()});
+    document.fonts.ready.then(()=>{if(!done)paint()});paint();
+  });
 })();
 
 /* ---------- Petals ---------- */
