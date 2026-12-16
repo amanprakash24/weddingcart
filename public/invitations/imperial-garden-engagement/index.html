@@ -249,6 +249,15 @@ button{font:inherit}
 .acts{display:grid;gap:10px;margin-top:18px}
 .acts .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 
+/* Our song */
+.yt{position:relative;display:block;width:100%;aspect-ratio:16/9;margin:16px 0 0;padding:0;border:3px solid #fff;border-radius:12px;overflow:hidden;background:#2B1428;cursor:pointer;box-shadow:0 0 0 1px var(--gold-l),0 16px 30px rgba(75,36,72,.18)}
+.yt img{width:100%;height:100%;object-fit:cover;opacity:.88}
+.yt-play{position:absolute;left:50%;top:50%;width:66px;height:66px;margin:-33px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#FFF8E6,#E6CB8F 60%,#B08A4A);color:var(--plum);box-shadow:0 8px 22px rgba(0,0,0,.3);animation:breathe 2.6s ease-in-out infinite}
+.yt-play svg{width:28px;height:28px;margin-left:4px}
+.yt-lab{position:absolute;left:0;right:0;bottom:0;padding:26px 12px 10px;background:linear-gradient(transparent,rgba(43,20,40,.7));color:#fff;font-size:11px;letter-spacing:.16em;text-transform:uppercase}
+.yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.yt-note{margin:10px 0 0;font-size:11.5px;color:var(--muted)}
+
 /* Publisher */
 .about .no{margin-top:20px}
 .ab-logo{width:150px;height:auto;margin:14px auto 6px}
@@ -350,6 +359,7 @@ footer .by img{width:104px;height:auto}
     <li><a href="#highlights"><span>05</span><span>Key highlights</span><i></i><span>Date &amp; time</span></a></li>
     <li><a href="#affairs"><span>06</span><span>Statement of affairs</span><i></i><span>Balanced</span></a></li>
     <li><a href="#office"><span>07</span><span>Registered office</span><i></i><span>The venue</span></a></li>
+    <li><a href="#song"><span>♪</span><span>The couple's song</span><i></i><span>Arziyaan</span></a></li>
     <li><a href="#audit"><span>08</span><span>Auditor's report</span><i></i><span>RSVP</span></a></li>
     <li><a href="#about"><span>09</span><span>About the publisher</span><i></i><span>Shaadi Shopping</span></a></li>
   </ul>
@@ -477,6 +487,20 @@ footer .by img{width:104px;height:auto}
   <div class="pg">07</div>
 </article>
 
+<!-- Special feature: the couple's song -->
+<article class="sheet rv c" id="song">
+  <div class="ph"><span>Annual Report 2027</span><span>Special feature</span></div>
+  <div class="no">The couple's song</div>
+  <h2>Arziyaan</h2>
+  <p style="margin-top:6px;font-size:13px;color:var(--muted)">From <i>Jigariyaa</i> · Vikrant Bhartiya &amp; Aishwarya Majmudar</p>
+  <button class="yt" id="yt" type="button" aria-label="Play the song Arziyaan on YouTube">
+    <img src="https://i.ytimg.com/vi/cRbd4eB4g04/hqdefault.jpg" alt="" loading="lazy">
+    <span class="yt-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span>
+    <span class="yt-lab">Tap to play our song</span>
+  </button>
+  <p class="yt-note">Official video, plays from YouTube</p>
+</article>
+
 <!-- 08 Auditor's report -->
 <article class="sheet rv" id="audit">
   <div class="shake">
@@ -593,6 +617,14 @@ function pause(){playing=false;ui(false);fade(0,450,()=>{if(!playing)audio.pause
 mbtn.addEventListener('click',()=>playing?pause():play());
 let wasPlaying=false;
 document.addEventListener('visibilitychange',()=>{if(document.hidden){wasPlaying=playing;if(playing)pause()}else if(wasPlaying)play()});
+
+/* ---------- The couple's song: official YouTube video, loads only when tapped ---------- */
+const yt=document.getElementById('yt');
+yt.addEventListener('click',()=>{
+  if(yt.dataset.on)return;yt.dataset.on=1;
+  if(playing)pause();
+  yt.innerHTML='<iframe src="https://www.youtube-nocookie.com/embed/cRbd4eB4g04?autoplay=1&rel=0&playsinline=1&modestbranding=1" title="Arziyaan, official video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+});
 
 /* ---------- Gate: the report cover swings open ---------- */
 const gate=document.getElementById('gate');let opened=false;
