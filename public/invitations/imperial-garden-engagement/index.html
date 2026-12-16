@@ -68,6 +68,11 @@ button{font:inherit}
 .seal{position:relative;width:27cqw;height:27cqw;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#FFF8E6,#EAD39C 45%,#B08A4A 100%);box-shadow:0 3px 8px rgba(75,36,72,.25),inset 0 0 0 2cqw rgba(255,255,255,.18)}
 .seal::before{content:"";position:absolute;inset:2.2cqw;border-radius:50%;border:1px solid rgba(138,106,47,.7)}
 .seal b{font:600 8cqw/1 'Cormorant Garamond',serif;color:#5A3F14;letter-spacing:.02em}
+.kb{display:block;height:auto;filter:drop-shadow(0 2px 3px rgba(75,36,72,.18))}
+.kb-cover{width:58cqw}
+.kb-title{width:150px;margin:16px auto 0}
+.kb-dir{width:78px;flex:none}
+.kb-foot{width:140px;margin:0 auto 14px}
 .cover .tt{font:italic 600 8.4cqw/1.05 'Cormorant Garamond',serif;color:var(--plum)}
 .cover .nm{margin-top:3cqw;font:500 3.6cqw Cinzel,serif;letter-spacing:.22em;color:var(--plum)}
 .cover .b{transform:rotateY(180deg);background:radial-gradient(circle,#E9DDF1 1.2px,transparent 1.6px) 0 0/14px 14px,#F6F0F8;box-shadow:inset -6px 0 12px -4px rgba(75,36,72,.2)}
@@ -93,7 +98,7 @@ button{font:inherit}
 .music.off .bars i{animation:none;height:4px}
 
 /* ===================== Title page ===================== */
-.title{position:relative;min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:90px 15% 110px;background:var(--desk) url(/invitations/imperial-garden-engagement/assets/arch.jpg) center/cover no-repeat;perspective:900px}
+.title{position:relative;min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:84px 12% 170px;background:var(--desk) url(/invitations/imperial-garden-engagement/assets/arch.jpg) center/cover no-repeat;perspective:900px}
 .title .in{transform:rotateX(calc(var(--ty)*.6deg)) rotateY(calc(var(--tx)*.8deg));transition:transform .3s ease-out}
 .title .gan{width:54px;margin:0 auto 6px}
 .title .m{font-size:14px;color:var(--gold-d)}
@@ -300,7 +305,7 @@ footer .by img{width:104px;height:auto}
         <div class="f">
           <div class="shine" aria-hidden="true"></div>
           <div><div class="ar foil">Annual Report</div><div class="yr foil">2027</div></div>
-          <div class="seal" aria-hidden="true"><b data-k="mono">G&amp;B</b></div>
+          <img class="kb kb-cover" src="/invitations/imperial-garden-engagement/assets/monogram.png" alt="K and B monogram">
           <div><div class="tt">The Merger of<br>Two Hearts</div><div class="nm" data-k="pair">Groom &amp; Bride</div></div>
         </div>
         <div class="b" aria-hidden="true"></div>
@@ -323,6 +328,7 @@ footer .by img{width:104px;height:auto}
     <div class="ar">Annual Report</div>
     <div class="yr foil">2027</div>
     <h1>The Merger of<br>Two Hearts</h1>
+    <img class="kb kb-title" src="/invitations/imperial-garden-engagement/assets/monogram.png" alt="K and B monogram">
     <div class="by cz">Presented by the directors</div>
     <div class="names"><span data-k="groom">Groom</span><span class="amp">&amp;</span><span data-k="bride">Bride</span></div>
     <div class="scr-t cz">Save the date</div>
@@ -407,7 +413,7 @@ footer .by img{width:104px;height:auto}
       <small>Director</small><b data-k="bride">Bride</b><span data-k="brideTitle">Chartered Accountant</span>
     </div>
   </div>
-  <div class="mono"><div class="seal"><b data-k="mono">G&amp;B</b></div><span>Partners for life · equal shares · no exit clause</span></div>
+  <div class="mono"><img class="kb kb-dir" src="/invitations/imperial-garden-engagement/assets/monogram.png" alt="" loading="lazy"><span>Partners for life · equal shares · no exit clause</span></div>
   <div class="pg">03</div>
 </article>
 
@@ -548,6 +554,7 @@ footer .by img{width:104px;height:auto}
 </div>
 
 <footer>
+  <img class="kb kb-foot" src="/invitations/imperial-garden-engagement/assets/monogram.png" alt="" loading="lazy">
   <div class="fb">Forever begins with a promise</div>
   <div class="fd cz"><span data-k="pair">Groom &amp; Bride</span> · 18 · 01 · 2027</div>
 </footer>
