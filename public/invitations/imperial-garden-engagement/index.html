@@ -249,6 +249,14 @@ button{font:inherit}
 .acts{display:grid;gap:10px;margin-top:18px}
 .acts .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 
+/* Publisher */
+.about .no{margin-top:20px}
+.ab-logo{width:150px;height:auto;margin:14px auto 6px}
+.ab-t{font:500 17.5px/1.5 'Cormorant Garamond',serif;color:var(--ink)}
+.ab-tags{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:4px}
+.ab-tags span{padding:4px 11px;border-radius:20px;border:1px solid var(--gold-l);background:#FFFCF6;font-size:11.5px;color:var(--gold-d)}
+.ab-c{margin-top:14px;font-size:12.5px;color:var(--muted)}
+
 footer{text-align:center;padding:36px 20px calc(110px + env(safe-area-inset-bottom))}
 footer .fb{font:400 34px/1.2 'Pinyon Script',cursive;color:var(--plum)}
 footer .fd{margin-top:6px;font-size:11px;color:var(--gold-d)}
@@ -343,6 +351,7 @@ footer .by img{width:104px;height:auto}
     <li><a href="#affairs"><span>06</span><span>Statement of affairs</span><i></i><span>Balanced</span></a></li>
     <li><a href="#office"><span>07</span><span>Registered office</span><i></i><span>The venue</span></a></li>
     <li><a href="#audit"><span>08</span><span>Auditor's report</span><i></i><span>RSVP</span></a></li>
+    <li><a href="#about"><span>09</span><span>About the publisher</span><i></i><span>Shaadi Shopping</span></a></li>
   </ul>
   <div class="pg">01</div>
 </article>
@@ -499,12 +508,27 @@ footer .by img{width:104px;height:auto}
   </div>
   <div class="pg">08</div>
 </article>
+<!-- Publisher: Shaadi Shopping -->
+<article class="sheet rv c about" id="about">
+  <div class="ph"><span>Annual Report 2027</span><span>Publisher</span></div>
+  <div class="no">This invitation is published by</div>
+  <img class="ab-logo" src="/invitations/imperial-garden-engagement/assets/logo.png" alt="Shaadi Shopping">
+  <p class="ab-t">Patna’s trusted wedding planning platform, now expanding across Bihar. We bring discovery, planning, booking and execution together in one place, so families can celebrate every function with confidence, from the first conversation to the final vidaai.</p>
+  <div class="ab-tags"><span>Venues</span><span>Décor</span><span>Catering</span><span>Digital invitations</span><span>Complete planning</span></div>
+  <div class="acts">
+    <a class="btn plum" href="https://wa.me/917646028228?text=Namaste%20Shaadi%20Shopping!%20I%20saw%20an%20invitation%20you%20made%20and%20would%20like%20to%20plan%20my%20event." target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.8-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.1z"/></svg>Plan your celebration with us</a>
+    <div class="row">
+      <a class="btn line" href="https://www.shaadishopping.com" target="_blank" rel="noopener">Website</a>
+      <a class="btn line" href="https://www.instagram.com/shaadi.shopping/" target="_blank" rel="noopener">Instagram</a>
+    </div>
+  </div>
+  <div class="ab-c">+91 76460 28228 · care@shaadishopping.com</div>
+</article>
 </div>
 
 <footer>
   <div class="fb">Forever begins with a promise</div>
   <div class="fd cz"><span data-k="pair">Groom &amp; Bride</span> · 18 · 01 · 2027</div>
-  <a class="by" href="https://www.shaadishopping.com" target="_blank" rel="noopener"><span>Invitation by</span><img src="/invitations/imperial-garden-engagement/assets/logo.png" alt="Shaadi Shopping"></a>
 </footer>
 </main>
 
@@ -558,20 +582,14 @@ document.getElementById('share').addEventListener('click',async()=>{
   else window.open('https://wa.me/?text='+encodeURIComponent(text+'\n'+PAGE),'_blank','noopener');
 });
 
-/* ---------- Music: gentle santoor and tanpura in Raag Bhupali, made live in the browser ---------- */
-let ctx=null,master=null,timer=null,playing=false;
-const SA=146.83,scale=[1,9/8,5/4,3/2,5/3];
-function impulse(c,sec,decay){const n=c.sampleRate*sec,b=c.createBuffer(2,n,c.sampleRate);for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,decay)}return b}
-function setup(){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=0;const verb=ctx.createConvolver();verb.buffer=impulse(ctx,3.2,2.6);const wet=ctx.createGain();wet.gain.value=.55;const dry=ctx.createGain();dry.gain.value=.7;const bus=ctx.createGain();bus.connect(dry);bus.connect(verb);verb.connect(wet);dry.connect(master);wet.connect(master);master.connect(ctx.destination);ctx._bus=bus}
-function pluck(t,f,vol,dec){const o=ctx.createOscillator(),o2=ctx.createOscillator(),g=ctx.createGain(),lp=ctx.createBiquadFilter(),g2=ctx.createGain();o.type='triangle';o.frequency.value=f;o2.type='sine';o2.frequency.value=f*2.003;g2.gain.value=.35;lp.type='lowpass';lp.frequency.setValueAtTime(f*9,t);lp.frequency.exponentialRampToValueAtTime(f*2.2,t+dec);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.006);g.gain.exponentialRampToValueAtTime(.0005,t+dec);o2.connect(g2);g2.connect(lp);o.connect(lp);lp.connect(g);g.connect(ctx._bus);o.start(t);o2.start(t);o.stop(t+dec+.05);o2.stop(t+dec+.05)}
-function drone(t,f){const o=ctx.createOscillator(),g=ctx.createGain(),lp=ctx.createBiquadFilter();o.type='sawtooth';o.frequency.value=f;lp.type='lowpass';lp.Q.value=6;lp.frequency.setValueAtTime(f*14,t);lp.frequency.exponentialRampToValueAtTime(f*3,t+2.6);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.05,t+.03);g.gain.exponentialRampToValueAtTime(.0008,t+3.4);o.connect(lp);lp.connect(g);g.connect(ctx._bus);o.start(t);o.stop(t+3.5)}
-const beat=60/72/2;let next=0,step=0;
-const phrase=[0,1,2,4,3,2,1,0, 2,3,4,5,4,3,2,-1, 0,2,4,3,2,1,0,-1, 4,5,6,5,4,3,2,1];
-const note=d=>{const o=Math.floor(d/5),i=((d%5)+5)%5;return SA*2*scale[i]*Math.pow(2,o)};
-function sched(){while(next<ctx.currentTime+.4){const t=next,s=step%32,k=step%8;if(k===0)drone(t,SA*.75);if(k===2||k===4)drone(t,SA);if(k===6)drone(t,SA/2);let d=phrase[s];if(Math.floor(step/32)%2===1&&d>=0&&Math.random()<.3)d+=Math.random()<.5?1:-1;if(d>=0){const f=note(d);pluck(t,f,.16,1.4);if(s%8===7||Math.random()<.18)pluck(t+beat/2,f,.09,1.1)}next+=beat;step++}}
+/* ---------- Music: sitar track, starts when the report is opened ---------- */
+const audio=new Audio(A+'music.mp3');audio.loop=true;audio.preload='auto';
+let playing=false,fadeT=0;
 const mbtn=document.getElementById('music');
-function play(){if(!ctx)setup();ctx.resume();playing=true;next=Math.max(next,ctx.currentTime+.05);master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setTargetAtTime(.5,ctx.currentTime,.8);clearInterval(timer);timer=setInterval(sched,100);sched();mbtn.classList.remove('off');mbtn.setAttribute('aria-pressed','true');mbtn.setAttribute('aria-label','Pause music')}
-function pause(){if(!ctx)return;playing=false;master.gain.setTargetAtTime(0,ctx.currentTime,.25);clearInterval(timer);setTimeout(()=>{if(!playing)ctx.suspend()},900);mbtn.classList.add('off');mbtn.setAttribute('aria-pressed','false');mbtn.setAttribute('aria-label','Play music')}
+function fade(to,ms,done){clearInterval(fadeT);const from=audio.volume,t0=performance.now();fadeT=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/ms);audio.volume=Math.max(0,Math.min(1,from+(to-from)*k));if(k>=1){clearInterval(fadeT);done&&done()}},40)}
+function ui(on){mbtn.classList.toggle('off',!on);mbtn.setAttribute('aria-pressed',on?'true':'false');mbtn.setAttribute('aria-label',on?'Pause music':'Play music')}
+function play(){playing=true;ui(true);audio.volume=0;const p=audio.play();if(p&&p.catch)p.catch(()=>{playing=false;ui(false)});fade(.9,1800)}
+function pause(){playing=false;ui(false);fade(0,450,()=>{if(!playing)audio.pause()})}
 mbtn.addEventListener('click',()=>playing?pause():play());
 let wasPlaying=false;
 document.addEventListener('visibilitychange',()=>{if(document.hidden){wasPlaying=playing;if(playing)pause()}else if(wasPlaying)play()});
