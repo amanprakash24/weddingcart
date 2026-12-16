@@ -502,7 +502,7 @@ footer .by img{width:104px;height:auto}
   <div class="no">Registered office</div>
   <h2>Where the celebration happens</h2>
   <div class="venue-ph"><img src="/invitations/imperial-garden-engagement/assets/theme-stage.jpg" alt="The ceremony stage with gold arches and white flowers" loading="lazy"></div>
-  <div class="addr"><b>Imperial Garden</b><span>Patna, Bihar · Monday, 18 January 2027 · 5:00 PM</span></div>
+  <div class="addr"><b>Imperial Garden</b><span>Kurji, Patna, Bihar · Monday, 18 January 2027 · 5:00 PM</span></div>
   <div class="ring3" id="ring" aria-label="Venue photos"><div class="spin" id="spin"></div></div>
   <div class="dots" id="dots" aria-hidden="true"></div>
   <div class="hint">Swipe to explore the venue</div>
@@ -583,7 +583,7 @@ const CONFIG={
     ['Coming soon','The final merger','The wedding, details to follow']
   ],
   rsvp:'917646028228',
-  maps:'https://www.google.com/maps/search/?api=1&query=Imperial+Garden+Patna'
+  maps:'https://share.google/1VhdoCBJGmCXOhlar'   // exact pin: Imperial Garden, Kurji, Patna
 };
 (()=>{
 const A='/invitations/imperial-garden-engagement/assets/';
@@ -606,9 +606,9 @@ const evTitle='Engagement · '+C.groom+' & '+C.bride;
 document.getElementById('cal').addEventListener('click',e=>{
   e.preventDefault();
   if(/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)){
-    const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Shaadi Shopping//Invitation//EN','BEGIN:VEVENT','UID:imperial-garden-engagement-20270118@shaadishopping.com','DTSTAMP:'+z(new Date()),'DTSTART:'+z(START),'DTEND:'+z(END),'SUMMARY:'+evTitle,'LOCATION:Imperial Garden\\, Patna\\, Bihar','DESCRIPTION:'+PAGE,'END:VEVENT','END:VCALENDAR'].join('\r\n');
+    const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Shaadi Shopping//Invitation//EN','BEGIN:VEVENT','UID:imperial-garden-engagement-20270118@shaadishopping.com','DTSTAMP:'+z(new Date()),'DTSTART:'+z(START),'DTEND:'+z(END),'SUMMARY:'+evTitle,'LOCATION:Imperial Garden\\, Kurji\\, Patna\\, Bihar','DESCRIPTION:'+PAGE,'END:VEVENT','END:VCALENDAR'].join('\r\n');
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='engagement-18-jan-2027.ics';document.body.appendChild(a);a.click();a.remove();
-  }else window.open('https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(evTitle)+'&dates='+z(START)+'/'+z(END)+'&location='+encodeURIComponent('Imperial Garden, Patna, Bihar')+'&details='+encodeURIComponent(PAGE),'_blank','noopener');
+  }else window.open('https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(evTitle)+'&dates='+z(START)+'/'+z(END)+'&location='+encodeURIComponent('Imperial Garden, Kurji, Patna, Bihar')+'&details='+encodeURIComponent(PAGE),'_blank','noopener');
 });
 document.getElementById('share').addEventListener('click',async()=>{
   const text='You are invited to the Engagement Ceremony of '+C.groom+' & '+C.bride+' · Monday, 18 January 2027 · 5:00 PM · Imperial Garden, Patna';
