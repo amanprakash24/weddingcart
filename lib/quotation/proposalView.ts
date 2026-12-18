@@ -2,6 +2,7 @@
 // (type-only import), so the page and the tests share one set of rules.
 import type { CustomerProposal } from '@/lib/quotation/proposal';
 import type { ProposalPayments } from '@/lib/payments/customerPayment';
+import { documentEventWords } from '@/lib/customer/eventWords';
 
 type Item = CustomerProposal['items'][number];
 
@@ -30,7 +31,7 @@ export function groupByFunction(items: Item[]): { title: string | null; items: I
 }
 
 // What happens next, in plain words — only facts the proposal carries (the advance amount), nothing promised beyond it.
-export function nextStep(p: Pick<CustomerProposal, 'state' | 'changesRequested' | 'booked' | 'advanceAmount'> & { brand?: CustomerProposal['brand']; payments?: ProposalPayments | null }): string {
+export function nextStep(p: Pick<CustomerProposal, 'state' | 'changesRequested' | 'booked' | 'advanceAmount'> & { brand?: CustomerProposal['brand']; payments?: ProposalPayments | null; wedding?: { eventType: string | null } }): string {
   const rupees = `₹${p.advanceAmount.toLocaleString('en-IN')}`;
   if (p.state === 'ACCEPTED' && p.payments) return paymentsHeadline(p.payments);
   if (p.state === 'ACCEPTED') {
@@ -42,7 +43,7 @@ export function nextStep(p: Pick<CustomerProposal, 'state' | 'changesRequested' 
   if (p.state === 'EXPIRED') return 'This proposal has expired. Please contact us and we will send you an updated proposal.';
   if (p.state === 'CLOSED') return 'This proposal is closed and can no longer be accepted. It stays here for your records — please contact us if you would like a new one.';
   if (p.changesRequested) return 'We have received your request for changes and will send you an updated proposal. You can still accept this version if you prefer.';
-  return 'Take a look at your curated wedding below. When you are ready, review the detailed quotation and accept it there — or tell us what you would like to change.';
+  return `Take a look at your curated ${documentEventWords(p.wedding?.eventType).noun} below. When you are ready, review the detailed quotation and accept it there — or tell us what you would like to change.`;
 }
 
 // Decision 10 / master doc §45: the proposal and the detailed quotation are separate experiences on the same link. Roadmap 1.3
@@ -77,8 +78,8 @@ export function paymentsHeadline(m: ProposalPayments, now: Date = new Date()): s
 }
 
 // The proposal view carries key commercial information only — never the accounting breakdown.
-export function proposalHighlights(p: Pick<CustomerProposal, 'total' | 'advanceAmount'>): { label: string; amount: number }[] {
-  const rows = [{ label: 'Total for your wedding', amount: p.total }];
+export function proposalHighlights(p: Pick<CustomerProposal, 'total' | 'advanceAmount'> & { wedding?: { eventType: string | null } }): { label: string; amount: number }[] {
+  const rows = [{ label: `Total for your ${documentEventWords(p.wedding?.eventType).noun}`, amount: p.total }];
   if (p.advanceAmount > 0) rows.push({ label: 'Advance to confirm', amount: p.advanceAmount });
   return rows;
 }
@@ -132,8 +133,8 @@ export interface ShaadiSection {
   whatsApp: string;
 }
 
-export function shaadiSection(brand: CustomerProposal['brand'], platform: { phone: string; display: string }): ShaadiSection | null {
+export function shaadiSection(brand: CustomerProposal['brand'], platform: { phone: string; display: string }, eventType?: string | null): ShaadiSection | null {
   if (brand.isPlatform) return null;
-  const message = `Namaste Shaadi Shopping, I am planning my wedding with ${brand.name} and would like help with the rest of it.`;
+  const message = `Namaste Shaadi Shopping, I am planning my ${documentEventWords(eventType).noun} with ${brand.name} and would like help with the rest of it.`;
   return { venueName: brand.name, tel: platform.phone, display: platform.display, whatsApp: `https://wa.me/${platform.phone}?text=${encodeURIComponent(message)}` };
 }

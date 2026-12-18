@@ -15,8 +15,8 @@ describe('Shaadi Shopping planning & coordination', () => {
     expect(Object.values(SS_PLANNING).join(' ')).not.toMatch(/₹|\d/);
   });
 
-  test('scope lists each function once, or the whole wedding', () => {
+  test('scope lists each function once, or the whole event', () => {
     expect(planningScope(['Haldi', 'Wedding', 'Haldi', ' '])).toBe('All functions: Haldi, Wedding');
-    expect(planningScope([])).toBe('Your whole wedding');
+    expect(planningScope([])).toBe('Your whole event');
   });
 });

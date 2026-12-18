@@ -7,8 +7,8 @@ const serif = { fontFamily: 'var(--font-playfair), Georgia, serif' } as const;
 const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 const dayWords = (day: string) => new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date(`${day}T12:00:00+05:30`));
 
-export default function YourBookingPanel({ booking: b, businessName }: { booking: CoupleBooking; businessName: string }) {
-  const words = coupleBookingWords(b, businessName);
+export default function YourBookingPanel({ booking: b, businessName, eventType }: { booking: CoupleBooking; businessName: string; eventType?: string | null }) {
+  const words = coupleBookingWords(b, businessName, eventType);
   const w = b.wedding;
   return (
     <section aria-label={words.heading} className="space-y-5 rounded-[24px] border border-emerald-200 bg-white p-6 sm:p-8">
@@ -68,7 +68,7 @@ export default function YourBookingPanel({ booking: b, businessName }: { booking
       )}
 
       <p className="text-xs leading-relaxed text-[#6B5B4D]">
-        {w ? `Wedding ${w.number} · ` : ''}Payments are made to {businessName} and appear here once they record them.
+        {w ? `Booking ref ${w.number} · ` : ''}Payments are made to {businessName} and appear here once they record them.
       </p>
     </section>
   );

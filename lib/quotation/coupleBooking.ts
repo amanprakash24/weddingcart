@@ -3,6 +3,7 @@
 //
 // Read-only for the couple. What is left out on purpose: staff names, internal notes, tasks, payment reference numbers, invoice
 // numbers, and anything about another customer. Shaadi Shopping's own links keep their Payments view (lib/payments) instead.
+import { documentEventWords } from '@/lib/customer/eventWords';
 import { computeWeddingStage, type WeddingStage } from '@/lib/wedding/stage';
 import { FUNCTION_TYPE_LABELS, type FunctionType } from '@/lib/wedding/functions';
 
@@ -81,15 +82,18 @@ export function toCoupleBooking(money: CoupleBookingMoney, wedding: CoupleBookin
 }
 
 // The heading of the section and the one line under it — plain words, only facts the booking carries.
-export function coupleBookingWords(b: CoupleBooking, businessName: string): { heading: string; line: string } {
+// eventType: what the customer enquired for — the heading says "Your engagement", "Your birthday" …; unknown = "Your event".
+export function coupleBookingWords(b: CoupleBooking, businessName: string, eventType?: string | null): { heading: string; line: string } {
   const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
   const w = b.wedding;
-  if (w?.state === 'CANCELLED') return { heading: 'Your wedding', line: `This wedding was cancelled. Please contact ${businessName} if this is not right.` };
-  if (w?.state === 'POSTPONED') return { heading: 'Your wedding', line: `This wedding is postponed. ${businessName} will confirm the new date with you.` };
-  if (w?.state === 'COMPLETED') return { heading: 'Your wedding', line: `Thank you for celebrating with ${businessName}.` };
+  const noun = documentEventWords(eventType).noun;
+  const heading = `Your ${noun}`;
+  if (w?.state === 'CANCELLED') return { heading, line: `This ${noun} was cancelled. Please contact ${businessName} if this is not right.` };
+  if (w?.state === 'POSTPONED') return { heading, line: `This ${noun} is postponed. ${businessName} will confirm the new date with you.` };
+  if (w?.state === 'COMPLETED') return { heading, line: `Thank you for celebrating with ${businessName}.` };
   if (w) {
     const days = w.daysToGo === null ? null : w.daysToGo === 0 ? 'Today is the day' : w.daysToGo === 1 ? 'Tomorrow' : `${w.daysToGo} days to go`;
-    return { heading: 'Your wedding', line: [days, `Your booking with ${businessName} is confirmed.`].filter(Boolean).join(' · ') };
+    return { heading, line: [days, `Your booking with ${businessName} is confirmed.`].filter(Boolean).join(' · ') };
   }
   if (b.confirmed) return { heading: 'Your booking', line: `Your booking with ${businessName} is confirmed.` };
   return {

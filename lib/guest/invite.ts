@@ -1,6 +1,7 @@
 // Inviting guests and following up (7 Dec 2026, "PR B"). Pure. The couple taps WhatsApp on a guest: WhatsApp opens with the
 // message and that guest's own RSVP link already written — they only press send. Nothing is sent automatically.
 import { partySize, type Party } from '@/lib/guest/party';
+import { documentEventWords } from '@/lib/customer/eventWords';
 
 /** A guest's number as WhatsApp wants it (country code, digits only), or null when it is not a usable mobile number. */
 export function waNumber(phone: string | null | undefined): string | null {
@@ -14,19 +15,20 @@ export function waNumber(phone: string | null | undefined): string | null {
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name.trim();
 
-export function inviteMessage(i: { guestName: string; from: string | null; link: string }): string {
+// eventType: what is being celebrated (18 Dec 2026) — "our engagement", "our birthday"; unknown = "our event".
+export function inviteMessage(i: { guestName: string; from: string | null; link: string; eventType?: string | null }): string {
   return [
     `Hello ${firstName(i.guestName)}!`,
-    `We would love you to be with us at our wedding.${i.from ? ` — ${i.from}` : ''}`,
+    `We would love you to be with us at our ${documentEventWords(i.eventType).noun}.${i.from ? ` — ${i.from}` : ''}`,
     `Please see the dates and places, and tell us if you can come (and how many are coming with you):`,
     i.link,
   ].join('\n\n');
 }
 
-export function reminderMessage(i: { guestName: string; from: string | null; link: string }): string {
+export function reminderMessage(i: { guestName: string; from: string | null; link: string; eventType?: string | null }): string {
   return [
     `Hello ${firstName(i.guestName)}, a gentle reminder${i.from ? ` from ${i.from}` : ''} 🙏`,
-    `Please let us know if you can come to our wedding — it takes a minute:`,
+    `Please let us know if you can come to our ${documentEventWords(i.eventType).noun} — it takes a minute:`,
     i.link,
   ].join('\n\n');
 }

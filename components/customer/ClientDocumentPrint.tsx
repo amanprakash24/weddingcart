@@ -3,6 +3,7 @@ import { rupeesInWords } from '@/lib/payments/amountInWords';
 import type { ClientDocumentLine } from '@/services/clientPortal.service';
 import { SS_PLANNING } from '@/lib/planning/ssPlanning';
 import type { InvoiceDocumentExtras } from '@/lib/invoice/document';
+import { documentEventWords } from '@/lib/customer/eventWords';
 
 // The couple's printable invoice or accepted quotation on My Wedding (22 Nov 2026). Same A4 letterhead as the payment receipt.
 // Only rendered while it is being printed (everything else on the page is print:hidden then). Since 16 Dec 2026 an invoice also prints
@@ -30,7 +31,7 @@ export interface PrintableDocument extends InvoiceDocumentExtras {
   against?: string | null; // credit notes: the invoice number it credits
 }
 
-export default function ClientDocumentPrint({ doc, issuer, coupleName, weddingNumber, weddingDate }: { doc: PrintableDocument; issuer: ReceiptIssuer; coupleName: string; weddingNumber: string; weddingDate: string }) {
+export default function ClientDocumentPrint({ doc, issuer, coupleName, weddingNumber, weddingDate, eventType }: { doc: PrintableDocument; issuer: ReceiptIssuer; coupleName: string; weddingNumber: string; weddingDate: string; eventType?: string | null }) {
   const showUnit = doc.lines.some((l) => l.unitPrice !== null);
   const isCredit = doc.title === 'CREDIT NOTE';
   const facts: [string, string][] = [[doc.title === 'QUOTATION' ? 'Quotation no.' : isCredit ? 'Credit note no.' : 'Invoice no.', doc.number]];
@@ -61,7 +62,7 @@ export default function ClientDocumentPrint({ doc, issuer, coupleName, weddingNu
           <Label>For</Label>
           <p className="mt-1.5 text-sm font-semibold">{doc.subject}</p>
           <p className="text-sm text-[#6B5B4D]">
-            Wedding {weddingNumber} · {formatDate(weddingDate)}
+            {documentEventWords(eventType).label} on {formatDate(weddingDate)} · ref {weddingNumber}
           </p>
         </div>
       </div>

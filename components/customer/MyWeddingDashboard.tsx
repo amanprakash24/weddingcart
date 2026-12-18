@@ -366,7 +366,7 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
             <div className="border-b border-r border-white/70 p-4 sm:border-b-0"><p className="flex items-center gap-2 text-[15px] font-bold text-[#15803D]"><CheckCircle2 className="h-4 w-4" aria-hidden />{weddingStatusWords(event.status)}</p><p className="mt-0.5 text-xs text-[var(--color-text-muted)]">Wedding ID {event.weddingNumber}</p></div>
             <div className="border-b border-white/70 p-4 sm:border-b-0 sm:border-r"><p className="text-xs text-[var(--color-text-muted)]">{ev.dayLabel}</p><p className="os-display text-[1.7rem] font-semibold leading-tight">{days > 1 ? <>{days} <span className="text-base font-normal text-[var(--color-text-muted)]">days to go</span></> : daysToGoWords(days)}</p></div>
             {access.canMoney ? <div className="border-r border-white/70 p-4"><p className="text-xs text-[var(--color-text-muted)]">Paid so far</p><p className="text-lg font-bold">{rupeesShort(m.received)} <span className="text-sm font-medium text-[var(--color-text-muted)]">of {rupeesShort(m.agreed)}</span></p></div> : <div className="border-r border-white/70 p-4"><p className="text-xs text-[var(--color-text-muted)]">Functions</p><p className="text-lg font-bold">{event.functions.length}</p></div>}
-            <div className="p-4"><p className="text-xs text-[var(--color-text-muted)]">{event.business.isShaadiShopping ? 'Your Wedding Expert' : 'Your venue'}</p><p className="text-lg font-bold">{expert}</p></div>
+            <div className="p-4"><p className="text-xs text-[var(--color-text-muted)]">{event.business.isShaadiShopping ? 'Your Shaadi Shopping expert' : 'Your venue'}</p><p className="text-lg font-bold">{expert}</p></div>
           </section>
 
           {/* To-dos, guests, payments, approvals */}
@@ -423,7 +423,7 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
 
             <aside aria-labelledby="c-expert" className="flex min-w-0 flex-[1_1_280px] flex-col gap-4">
               <section className="os-glass-dark rounded-[22px] border border-white/10 bg-[var(--color-bg-inverse)] p-5 text-white sm:p-6">
-                <h2 id="c-expert" className="text-xs font-bold tracking-[0.16em] text-[#C4B5FD]">{event.business.isShaadiShopping ? 'YOUR WEDDING EXPERT' : 'YOUR VENUE'}</h2>
+                <h2 id="c-expert" className="text-xs font-bold tracking-[0.16em] text-[#C4B5FD]">{event.business.isShaadiShopping ? 'YOUR SHAADI SHOPPING EXPERT' : 'YOUR VENUE'}</h2>
                 <p className="mt-3 text-[1.5rem] font-semibold leading-tight">{expert}</p>
                 <p className="text-sm text-[#CBD5E1]">{event.business.isShaadiShopping ? 'Shaadi Shopping, Patna · Mon–Sat, 10am–7pm' : 'Your venue for this event'}</p>
                 <div className="mt-4 flex gap-2">
@@ -452,7 +452,7 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
           {/* Guests & RSVP (the existing guest list — step 2 redesigns it) */}
           <section id="guests" aria-labelledby="c-guestlist" className="scroll-mt-4">
             <h2 id="c-guestlist" className="sr-only">Guests and RSVP</h2>
-            <GuestRsvp weddingId={event.id} events={event.functions.map((f) => ({ id: f.id, type: f.name, label: f.name, date: f.date }))} initialGuests={event.guests} clientMode readOnly={!access.canPlan} inviteFrom={names} />
+            <GuestRsvp weddingId={event.id} events={event.functions.map((f) => ({ id: f.id, type: f.name, label: f.name, date: f.date }))} initialGuests={event.guests} clientMode readOnly={!access.canPlan} inviteFrom={names} eventType={event.eventType} />
           </section>
 
           {/* Documents */}
@@ -542,11 +542,12 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
           coupleName={names}
           quotationNumber={event.quotation?.number ?? event.weddingNumber}
           weddingDate={event.primaryDate}
+          eventType={event.eventType}
           total={m.agreed}
           history={receiptsUpTo(m.receipts, printing.receipt)}
         />
       )}
-      {printing?.kind === 'doc' && <ClientDocumentPrint doc={printing.doc} issuer={event.issuer} coupleName={names} weddingNumber={event.weddingNumber} weddingDate={event.primaryDate} />}
+      {printing?.kind === 'doc' && <ClientDocumentPrint doc={printing.doc} issuer={event.issuer} coupleName={names} weddingNumber={event.weddingNumber} weddingDate={event.primaryDate} eventType={event.eventType} />}
     </div>
   );
 }

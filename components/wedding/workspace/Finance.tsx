@@ -397,7 +397,7 @@ export default function Finance({
 }: {
   weddingId: string;
   finance: WorkspaceFinance;
-  printFor: { coupleName: string; weddingNumber: string; weddingDate: string }; // the printed invoice's "For" block
+  printFor: { coupleName: string; weddingNumber: string; weddingDate: string; eventType: string | null }; // the printed invoice's "For" block
   functions: { id: string; label: string }[];
   onGeneratePaymentLink: (invoiceId: string) => Promise<void>;
   onIssueInvoice: (invoiceId: string) => Promise<void>;
@@ -438,6 +438,7 @@ export default function Finance({
         coupleName={printFor.coupleName}
         weddingNumber={printFor.weddingNumber}
         weddingDate={printFor.weddingDate}
+        eventType={printFor.eventType}
         onDone={donePrinting}
       />
     )}

@@ -49,8 +49,10 @@ describe('proposal vs detailed quotation (Decision 10)', () => {
   const money = { subtotal: 300000, discount: 10000, gstAmount: 52200, total: 342200, advanceAmount: 85550 };
 
   test('the proposal view carries only the total and the advance — no subtotal, discount or GST', () => {
-    const rows = proposalHighlights(money);
+    const rows = proposalHighlights({ ...money, wedding: { eventType: 'wedding' } });
     expect(rows).toEqual([{ label: 'Total for your wedding', amount: 342200 }, { label: 'Advance to confirm', amount: 85550 }]);
+    expect(proposalHighlights({ ...money, wedding: { eventType: 'engagement' } })[0].label).toBe('Total for your engagement');
+    expect(proposalHighlights(money)[0].label).toBe('Total for your event');
     expect(JSON.stringify(rows)).not.toMatch(/subtotal|discount|gst/i);
     expect(proposalHighlights({ total: 1000, advanceAmount: 0 })).toHaveLength(1);
   });
@@ -162,7 +164,7 @@ describe('shaadiSection — Shaadi Shopping’s separate offer on a venue’s ow
 
   test('the message the couple sends names the venue and nothing else about them', () => {
     const s = shaadiSection({ name: 'Swayamvar Hall & Lawns', phone: '9876500000', isPlatform: false }, platform);
-    expect(decodeURIComponent(s!.whatsApp.split('?text=')[1])).toBe('Namaste Shaadi Shopping, I am planning my wedding with Swayamvar Hall & Lawns and would like help with the rest of it.');
+    expect(decodeURIComponent(s!.whatsApp.split('?text=')[1])).toBe('Namaste Shaadi Shopping, I am planning my event with Swayamvar Hall & Lawns and would like help with the rest of it.');
     expect(s!.whatsApp.split('?text=')[1]).not.toContain('&'); // the venue's "&" is encoded, so the message is not cut short
   });
 });

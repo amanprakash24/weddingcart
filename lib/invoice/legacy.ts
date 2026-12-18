@@ -17,12 +17,12 @@ export interface LegacySource {
 
 export function legacyInvoiceSource(i: LegacySourceInput): LegacySource {
   if (i.changeRequestNumber) {
-    return { kind: 'CHANGE', label: `Additional invoice for ${i.changeRequestNumber}`, detail: 'An approved extra or change — managed in its wedding, under Money' };
+    return { kind: 'CHANGE', label: `Additional invoice for ${i.changeRequestNumber}`, detail: 'An approved extra or change — managed in its event, under Money' };
   }
   if (i.quotationNumber) {
     const what = i.kind === 'BALANCE' ? 'Balance' : i.kind === 'ADVANCE' ? 'Booking advance' : 'Invoice';
     const from = i.confirmationNumber ? `${i.quotationNumber} · ${i.confirmationNumber}` : i.quotationNumber;
-    return { kind: 'AGREEMENT', label: `${what} from quotation ${from}`, detail: 'Made from the accepted agreement — payments are recorded on the lead page, then in the wedding under Money' };
+    return { kind: 'AGREEMENT', label: `${what} from quotation ${from}`, detail: 'Made from the accepted agreement — payments are recorded on the lead page, then in the event under Money' };
   }
   return { kind: 'LEGACY', label: 'Legacy invoice', detail: 'Typed by hand on the old Invoices screen — amounts and "paid" were entered by hand, not from payment records' };
 }

@@ -99,7 +99,7 @@ function PendingRow({ quotationId, sub, onDone }: { quotationId: string; sub: St
       if (!res.ok || !json.success) throw new Error(json.error ?? 'Something went wrong');
       if (path === 'verify') {
         const c = (json.data as PaymentResult).confirmation;
-        setNotice(c?.confirmed ? 'Verified. The booking is confirmed and the wedding has been set up.' : c?.error ? `Verified, but the booking could not be confirmed yet: ${c.error}` : 'Verified — the payment is recorded.');
+        setNotice(c?.confirmed ? 'Verified. The booking is confirmed and the event has been set up.' : c?.error ? `Verified, but the booking could not be confirmed yet: ${c.error}` : 'Verified — the payment is recorded.');
       }
       await onDone();
     } catch (e) {

@@ -64,6 +64,7 @@ export default function PaymentsPanel({
   number,
   coupleName,
   weddingDate,
+  eventType,
   initial,
   from,
 }: {
@@ -71,6 +72,7 @@ export default function PaymentsPanel({
   number: string;
   coupleName: string | null;
   weddingDate: string | null;
+  eventType?: string | null; // the event the customer enquired for (printed on the receipt)
   initial: ProposalPayments;
   // whatsApp: on a business's own link with a number — the couple can tell the business there is a payment to check.
   // isPlatform / logoUrl / gstin: the letterhead on the printed receipt (PaymentReceipt).
@@ -351,6 +353,7 @@ export default function PaymentsPanel({
           coupleName={coupleName}
           quotationNumber={number}
           weddingDate={weddingDate}
+          eventType={eventType}
           total={m.total}
           history={receiptsUpTo(m.receipts, printing)}
         />

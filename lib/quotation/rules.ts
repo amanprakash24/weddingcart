@@ -22,7 +22,7 @@ export function evaluateQuotable(state: QuotableState): Error | null {
   if (!state.sourceExists) return new NotFoundError(state.sourceType, state.sourceId);
   if (state.wedding) {
     return new ConversionLockedError(
-      `Cannot quote: this ${state.sourceLabel} already converted to Wedding ${state.wedding.weddingNumber}`
+      `Cannot quote: this ${state.sourceLabel} already became event ${state.wedding.weddingNumber}`
     );
   }
   if (state.accepted) {
@@ -158,12 +158,12 @@ export function evaluateBookable(state: BookableState): Error | null {
   }
   if (state.sourceType === 'LEAD') {
     return new ConflictError(
-      'A booking cannot be created from a lead quotation — a lead is converted to a wedding through the CRM'
+      'A booking cannot be created from a lead quotation — a lead is converted to an event through the CRM'
     );
   }
   if (state.wedding) {
     return new ConversionLockedError(
-      `Cannot create a booking: this ${state.sourceLabel} already converted to Wedding ${state.wedding.weddingNumber}`
+      `Cannot create a booking: this ${state.sourceLabel} already became event ${state.wedding.weddingNumber}`
     );
   }
   if (state.hasBooking) return new ConflictError('A booking was already created from this quotation');

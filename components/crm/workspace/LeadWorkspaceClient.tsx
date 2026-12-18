@@ -167,6 +167,7 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
   const customerName = customer.name ?? customer.phone;
   const state = deriveJourney({ pipelineStage: subject.pipelineStage, hasWedding: !!subject.wedding, quotation: current, sourceType: subject.sourceType });
   const eventDate = eventDateWords(weddingDetails.date);
+  const eventType = weddingDetails.type ?? null; // the event the customer enquired for — every message names it
   const sentOn = current?.sentAt ? formatQuoteDate(current.sentAt) : null;
   const acceptedOn = current?.acceptedAt ? formatQuoteDate(current.acceptedAt) : null;
   const acceptedVia = current?.acceptedChannel ? CHANNEL_LABEL[current.acceptedChannel] ?? current.acceptedChannel : null;
@@ -200,7 +201,7 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
     weddingNumber,
   });
   const knownShareUrl = shareLink && current && shareLink.quotationId === current.id ? shareLink.url : null;
-  const message = journeyMessage(state, { quotation: current, customerName, eventDate, sentOn, weddingNumber, shareUrl: knownShareUrl });
+  const message = journeyMessage(state, { quotation: current, customerName, eventDate, eventType, sentOn, weddingNumber, shareUrl: knownShareUrl });
   const canOpenWhatsApp = whatsappUrl(customer.phone, '') !== null;
   // Changes whenever the linked vendors may have changed, so the vendor-availability card reloads (04-vendor-os.md §9).
   const vendorLinkKey = [
@@ -214,7 +215,7 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
 
   // Sending is two steps (lib/crm/whatsappConfirm.ts): open WhatsApp — which records NOTHING — then the operator confirms
   // they pressed Send. Only that confirmation marks the quote as sent (or logs the follow-up).
-  const quoteText = current && knownShareUrl ? buildQuotationShareMessage({ customerName, eventDate, quotationNumber: current.quotationNumber, url: knownShareUrl }) : null;
+  const quoteText = current && knownShareUrl ? buildQuotationShareMessage({ customerName, eventDate, eventType, quotationNumber: current.quotationNumber, url: knownShareUrl }) : null;
   const followUpText = current ? buildFollowUpMessage(current, customerName, sentOn) : null;
   const activePending = pendingStillValid(pendingSend, current, pendingSend?.kind === 'quote' ? quoteText : followUpText) ? pendingSend : null;
 
@@ -264,7 +265,7 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
         return;
       }
       setShareLink({ quotationId: current.id, url });
-      const text = buildQuotationShareMessage({ customerName, eventDate, quotationNumber: current.quotationNumber, url });
+      const text = buildQuotationShareMessage({ customerName, eventDate, eventType, quotationNumber: current.quotationNumber, url });
       const waUrl = whatsappUrl(customer.phone, text);
       if (win && waUrl) {
         win.opener = null;
@@ -537,6 +538,7 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
             readOnly={!!subject.wedding || state === 'NOT_PROCEEDING'}
             customerName={customerName}
             eventDate={eventDate}
+            eventType={eventType}
             lineDate={eventDate ? weddingDetails.date : null}
             guestCount={weddingDetails.guestCount}
             weddingNumber={weddingNumber}

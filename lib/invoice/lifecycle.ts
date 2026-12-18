@@ -68,7 +68,7 @@ export function checkBalanceInvoice(input: {
   advance?: number;
 }): string | null {
   const { quotation } = input;
-  if (!quotation) return 'This wedding has no accepted quotation to invoice from';
+  if (!quotation) return 'This event has no accepted quotation to invoice from';
   if (quotation.status !== 'ACCEPTED') {
     return `Quotation ${quotation.quotationNumber} is ${quotation.status.toLowerCase()} — only the accepted quotation can be invoiced`;
   }
@@ -116,7 +116,7 @@ export function checkCreditNote(
   input: { amount: unknown; reason: unknown },
   inv: { total: number; credited: number; gstAmount: number; voided: boolean; issued: boolean; hasWedding: boolean }
 ): { ok: true; value: { amount: number; gstAmount: number; reason: string } } | { ok: false; error: string } {
-  if (!inv.hasWedding) return { ok: false, error: 'Credit notes are only for a wedding’s invoices' };
+  if (!inv.hasWedding) return { ok: false, error: 'Credit notes are only for an event’s invoices' };
   if (inv.voided) return { ok: false, error: 'This invoice is cancelled — there is nothing to credit' };
   if (!inv.issued) return { ok: false, error: 'This invoice is not issued yet — change it instead of crediting it' };
   const amount = typeof input.amount === 'number' ? input.amount : Number(String(input.amount ?? '').replace(/[,\s₹]/g, ''));
@@ -137,7 +137,7 @@ export function checkVoid(
   input: { reason: unknown },
   inv: { kind: string; paid: number; credited: number; voided: boolean; hasWedding: boolean }
 ): { ok: true; value: { reason: string } } | { ok: false; error: string } {
-  if (!inv.hasWedding) return { ok: false, error: 'Only a wedding’s invoices can be cancelled here' };
+  if (!inv.hasWedding) return { ok: false, error: 'Only an event’s invoices can be cancelled here' };
   if (inv.voided) return { ok: false, error: 'This invoice is already cancelled' };
   if (inv.kind === 'ADVANCE' || inv.kind === 'BALANCE') return { ok: false, error: 'The advance and balance invoices of the agreement are not cancelled — issue a credit note instead' };
   if (inv.paid > 0) return { ok: false, error: 'This invoice has payments — issue a credit note instead' };

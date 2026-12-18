@@ -11,7 +11,7 @@ export function toLegacyShape(invoice: InvoiceWithDetails & { source: LegacySour
 
 export const READ_ONLY = () =>
   NextResponse.json(
-    { success: false, error: 'The Invoices list is read-only. Invoices come from an accepted agreement or an approved extra, in the wedding under Money.' },
+    { success: false, error: 'The Invoices list is read-only. Invoices come from an accepted agreement or an approved extra, in the event under Money.' },
     { status: 405, headers: { Allow: 'GET' } }
   );
 

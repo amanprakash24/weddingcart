@@ -13,6 +13,7 @@ export default function InvoicePrint({
   coupleName,
   weddingNumber,
   weddingDate,
+  eventType,
   onDone,
 }: {
   doc: PrintableDocument;
@@ -20,6 +21,7 @@ export default function InvoicePrint({
   coupleName: string;
   weddingNumber: string;
   weddingDate: string;
+  eventType: string | null;
   onDone: () => void;
 }) {
   useEffect(() => {
@@ -38,7 +40,7 @@ export default function InvoicePrint({
   return createPortal(
     <div className="ss-print-root">
       <style>{`@media print { body.ss-printing > *:not(.ss-print-root) { display: none !important; } }`}</style>
-      <ClientDocumentPrint doc={doc} issuer={issuer} coupleName={coupleName} weddingNumber={weddingNumber} weddingDate={weddingDate} />
+      <ClientDocumentPrint doc={doc} issuer={issuer} coupleName={coupleName} weddingNumber={weddingNumber} weddingDate={weddingDate} eventType={eventType} />
     </div>,
     document.body
   );

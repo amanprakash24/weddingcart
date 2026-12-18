@@ -303,13 +303,13 @@ export default function WeddingWorkspaceClient({ id }: { id: string }) {
         </p>
       )}
       {/* A disabled fieldset greys out every button and field inside while keeping the figures readable. */}
-      {tab === 'money' && money.access !== 'none' && <fieldset disabled={money.access === 'read'} className="contents"><Finance weddingId={id} finance={workspace.finance} functions={workspace.events.map((e) => ({ id: e.id, label: e.label || e.type }))} onGeneratePaymentLink={generatePaymentLink} onIssueInvoice={issueInvoice} onCreateBalanceInvoice={createBalanceInvoice} onRecordPayment={recordPayment} onRecordAgreementPayment={recordAgreementPayment} onMoneyChanged={load} printFor={{ coupleName: [workspace.couple?.brideName, workspace.couple?.groomName].filter(Boolean).join(' & ') || workspace.wedding.customerName || 'Client', weddingNumber: workspace.wedding.weddingNumber, weddingDate: workspace.wedding.primaryDate }} /></fieldset>}
+      {tab === 'money' && money.access !== 'none' && <fieldset disabled={money.access === 'read'} className="contents"><Finance weddingId={id} finance={workspace.finance} functions={workspace.events.map((e) => ({ id: e.id, label: e.label || e.type }))} onGeneratePaymentLink={generatePaymentLink} onIssueInvoice={issueInvoice} onCreateBalanceInvoice={createBalanceInvoice} onRecordPayment={recordPayment} onRecordAgreementPayment={recordAgreementPayment} onMoneyChanged={load} printFor={{ coupleName: [workspace.couple?.brideName, workspace.couple?.groomName].filter(Boolean).join(' & ') || workspace.wedding.customerName || 'Client', weddingNumber: workspace.wedding.weddingNumber, weddingDate: workspace.wedding.primaryDate, eventType: workspace.wedding.weddingType }} /></fieldset>}
 
       {tab === 'people' && (
         <div className="space-y-4">
           <CoupleCard couple={workspace.couple} onSave={saveCouple} />
           <CoupleSignInCard apiPath={`${basePath}/couple-login`} coupleName={workspace.couple?.brideName ?? undefined} />
-          <GuestRsvp weddingId={id} events={workspace.events} initialGuests={workspace.guests} inviteFrom={[workspace.couple?.brideName, workspace.couple?.groomName].filter(Boolean).join(' & ') || null} />
+          <GuestRsvp weddingId={id} events={workspace.events} initialGuests={workspace.guests} inviteFrom={[workspace.couple?.brideName, workspace.couple?.groomName].filter(Boolean).join(' & ') || null} eventType={workspace.wedding.weddingType} />
         </div>
       )}
 
