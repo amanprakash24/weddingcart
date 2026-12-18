@@ -1,3 +1,6 @@
+import type { BillTo } from '@/lib/invoice/billTo';
+import type { PayTo } from '@/lib/invoice/document';
+import type { ReceiptIssuer } from '@/components/proposal/PaymentReceipt';
 import type { WorkspaceMoney } from './MoneyContext';
 // Mirrors services/weddingWorkspace.service.ts's WeddingWorkspace, Date
 // fields as ISO strings — same JSON-serialization convention as
@@ -156,6 +159,13 @@ export interface WorkspaceInvoice {
   quotationId: string | null;
   bookingId: string | null;
   issuedAt: string | null;
+  sellerGstin: string | null;
+  // 16 Dec 2026: who it is billed to (lib/invoice/billTo.ts) and whether that can still be corrected
+  billTo: BillTo & { source: 'INVOICE' | 'WEDDING' | 'ORIGINAL' };
+  billToCorrectable: boolean;
+  confirmationId: string | null;
+  confirmationLines: { description: string; functionLabel: string | null; quantity: number; unitPrice: number }[] | null;
+  confirmationTotals: { number: string; subtotal: number; discount: number; gst: number; total: number } | null;
   items: WorkspaceInvoiceItem[];
   payments: WorkspacePayment[];
   paymentLinks: WorkspacePaymentLink[];
@@ -165,6 +175,13 @@ export interface WorkspaceFinance {
   budget: { planned: number | null; committed: number; variance: number | null };
   invoices: WorkspaceInvoice[];
   totals: { invoicedTotal: number; collected: number; outstanding: number; credited: number; refundOwed: number };
+  // 16 Dec 2026: who the invoices are billed to now, every billing record, and the printed invoice's letterhead + UPI
+  billTo: {
+    current: BillTo | null;
+    history: { id: string; invoiceNumber: string | null; name: string; phone: string | null; email: string | null; address: string | null; gstin: string | null; reason: string | null; createdAt: string; createdByName: string | null }[];
+  };
+  issuer: ReceiptIssuer;
+  payTo: PayTo | null;
   // The accepted quotation the wedding was booked on — what was agreed. Null when the wedding did not come from one.
   agreement: {
     quotationId: string;
@@ -180,7 +197,7 @@ export interface WorkspaceFinance {
     advance: number;
     balance: number;
     terms: string | null;
-    lines: { description: string; category: string | null; quantity: number; unitPrice: number }[];
+    lines: { description: string; category: string | null; quantity: number; unitPrice: number; functionLabel?: string | null }[];
     hasBalanceInvoice: boolean;
     // Money v1: the frozen 25% rule and what has been received against it; null for a wedding whose agreement predates the rule.
     money?: AgreementMoneyView | null;

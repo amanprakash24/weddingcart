@@ -16,7 +16,8 @@ import { groupReceipts, type CustomerReceipt } from '@/lib/payments/customerPaym
 import { coupleMoneyService } from '@/services/coupleMoney.service';
 import { paymentPlan, type PaymentPlan } from '@/lib/customer/paymentPlan';
 import { indiaToday } from '@/lib/money/schedule';
-import { SHAADI_PHONE_DISPLAY } from '@/lib/shaadiContact';
+import { documentIssuer } from '@/lib/invoice/issuer';
+import { documentForWorkspaceInvoice } from '@/lib/invoice/document';
 import type { ReceiptIssuer } from '@/components/proposal/PaymentReceipt';
 
 export interface ClientDocumentLine {
@@ -90,6 +91,8 @@ export interface ClientPortalEvent {
       lines: ClientDocumentLine[];
       credited: number; // PR 7: credit notes lower what is due — they are not payments
       creditNotes: { id: string; number: string; amount: number; gstAmount: number; reason: string; issuedAt: string }[];
+      // 16 Dec 2026: the whole printed invoice (lib/invoice/document.ts) — the same one staff print.
+      printable: ReturnType<typeof documentForWorkspaceInvoice>;
     }[];
     payments: { id: string; amount: number; method: string; paidAt: string }[];
   };
@@ -263,6 +266,7 @@ export const clientPortalService = {
           lines: invoice.items.map((i) => ({ description: i.description, quantity: i.quantity, unitPrice: null, amount: i.amount })),
           credited: invoice.creditedAmount,
           creditNotes: invoice.creditNotes.map((c) => ({ id: c.id, number: c.number, amount: c.amount, gstAmount: c.gstAmount, reason: c.reason, issuedAt: c.issuedAt.toISOString() })),
+          printable: documentForWorkspaceInvoice(invoice, finance.agreement, finance.payTo),
         };
       });
       // Every payment received, as receipts (the same grouping as the proposal link's receipts).
@@ -274,10 +278,7 @@ export const clientPortalService = {
         )
       );
       const isPlatform = businessId === PLATFORM_BUSINESS_ID;
-      const ownPhone = biz?.contactPhone && /^[6-9]\d{9}$/.test(biz.contactPhone) ? `+91 ${biz.contactPhone.slice(0, 5)} ${biz.contactPhone.slice(5)}` : biz?.contactPhone ?? null;
-      const issuer: ReceiptIssuer = isPlatform
-        ? { name: 'Shaadi Shopping', phone: SHAADI_PHONE_DISPLAY, isPlatform: true, logoUrl: null, gstin: biz?.gstin ?? null }
-        : { name: biz?.name ?? 'Your venue', phone: ownPhone, isPlatform: false, logoUrl: biz?.logoUrl ?? null, gstin: biz?.gstin ?? null };
+      const { issuer } = documentIssuer(businessId, biz); // lib/invoice/issuer.ts — the staff screen prints with the same letterhead
       const nextPayment = invoices
         .filter((invoice) => invoice.pending > 0)
         .sort((a, b) => a.pending - b.pending)[0];

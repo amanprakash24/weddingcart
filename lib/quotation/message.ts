@@ -7,6 +7,7 @@
 // Pure and free of server imports, so the admin UI can use it directly. The contact line always points at Shaadi
 // Shopping's own number — never a venue's.
 import { SHAADI_PHONE_DISPLAY } from '@/lib/shaadiContact';
+import { documentEventWords } from '@/lib/customer/eventWords';
 
 export interface QuotationMessageInput {
   quotationNumber: string;
@@ -22,6 +23,8 @@ export interface QuotationMessageInput {
 }
 
 export interface MessageExtras {
+  // The kind of event the customer enquired for (Enquiry / Consultation eventType). Unknown = "event", never "wedding".
+  eventType?: string | null;
   // The wedding date, already in words ("5 Dec 2026"), when it is known and trustworthy. Omitted from the text otherwise.
   eventDate?: string | null;
   // The couple's proposal link (§15), when staff created one — they can view, accept or ask for changes there.
@@ -30,6 +33,8 @@ export interface MessageExtras {
 
 const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 const SIGN_OFF = '— Team Shaadi Shopping';
+// "engagement", "birthday", "event" … from the event the customer enquired for (lib/customer/eventWords.ts).
+const eventNoun = (kind: string | null | undefined) => documentEventWords(kind).noun;
 
 export function formatQuoteDate(value: Date | string | null): string | null {
   if (!value) return null;
@@ -48,7 +53,7 @@ export function buildQuotationMessage(q: QuotationMessageInput, customerName?: s
   lines.push(`${greeting(customerName)},`);
   lines.push('');
   lines.push(
-    `Thank you for considering Shaadi Shopping for your wedding${extras.eventDate ? ` on ${extras.eventDate}` : ''}. Here is your quotation (${q.quotationNumber}):`
+    `Thank you for considering Shaadi Shopping for your ${eventNoun(extras.eventType)}${extras.eventDate ? ` on ${extras.eventDate}` : ''}. Here is your quotation (${q.quotationNumber}):`
   );
   lines.push('');
   q.items.forEach((item) => {
@@ -91,11 +96,11 @@ export function buildQuotationMessage(q: QuotationMessageInput, customerName?: s
 // What the CRM sends on WhatsApp (20 Nov 2026): who it is for, the wedding date, the quotation number and the link to the
 // full quotation page — never the price breakdown, which lives on that page. No emoji: WhatsApp's wa.me link turns
 // them into "�" (checked 20 Nov 2026), so every pre-filled message here is plain text.
-export function buildQuotationShareMessage(i: { customerName?: string | null; eventDate?: string | null; quotationNumber: string; url: string }): string {
+export function buildQuotationShareMessage(i: { customerName?: string | null; eventDate?: string | null; eventType?: string | null; quotationNumber: string; url: string }): string {
   return [
     `${greeting(i.customerName)},`,
     '',
-    `Thank you for considering Shaadi Shopping for your wedding${i.eventDate ? ` on ${i.eventDate}` : ''}. Your quotation ${i.quotationNumber} is ready.`,
+    `Thank you for considering Shaadi Shopping for your ${eventNoun(i.eventType)}${i.eventDate ? ` on ${i.eventDate}` : ''}. Your quotation ${i.quotationNumber} is ready.`,
     '',
     'See every service, price and the terms here, and accept it or ask for changes on the same page:',
     i.url,
@@ -140,7 +145,7 @@ export function buildBookingConfirmedMessage(customerName: string | null | undef
   return [
     `Congratulations${customerName?.trim() ? ` ${customerName.trim()}` : ''}!`,
     '',
-    `Your booking${eventDate ? ` for ${eventDate}` : ''} is confirmed${weddingNumber ? `. Your wedding reference is ${weddingNumber}` : ''}.`,
+    `Your booking${eventDate ? ` for ${eventDate}` : ''} is confirmed${weddingNumber ? `. Your booking reference is ${weddingNumber}` : ''}.`,
     '',
     'Our team will be in touch about the next steps.',
     '',

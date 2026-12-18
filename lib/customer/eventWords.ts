@@ -39,3 +39,12 @@ export function eventWords(kind: string | null | undefined): EventWords {
     dayLabel: own?.day ?? 'Event day',
   };
 }
+
+// The words for anything the customer reads before or around a booking — quotation messages, the proposal link, receipts and
+// invoices (18 Dec 2026, founder: "the system must catch the event and prepare on that"). The kind is what the customer
+// enquired for (Enquiry / Consultation eventType, then Wedding.weddingType). Unlike eventWords, an UNKNOWN kind (a plain lead,
+// an old record) reads as a neutral "event", never "wedding": nothing customer-facing may assume a wedding.
+export function documentEventWords(kind: string | null | undefined): EventWords {
+  const id = kind?.trim().toLowerCase() ?? '';
+  return eventWords(id && OWN_NAME[id] ? id : id && eventLabel(id) !== 'Wedding' ? id : 'other');
+}

@@ -1,5 +1,6 @@
 import type { CustomerReceipt } from '@/lib/payments/customerPayment';
 import { rupeesInWords } from '@/lib/payments/amountInWords';
+import { documentEventWords } from '@/lib/customer/eventWords';
 
 // The printed payment receipt on the proposal link (Payments → Download / print). Only rendered while a receipt is being
 // printed; everything else on the page is print:hidden then. A4, its own margins (the @page margin is 0, so the browser has
@@ -92,6 +93,7 @@ export default function PaymentReceipt({
   coupleName,
   quotationNumber,
   weddingDate,
+  eventType,
   total,
   history,
 }: {
@@ -100,6 +102,7 @@ export default function PaymentReceipt({
   coupleName: string | null;
   quotationNumber: string;
   weddingDate: string | null;
+  eventType?: string | null; // what the customer enquired for — "Engagement on …"; unknown = "Event on …"
   total: number;
   // Every receipt up to and including this one, oldest first — so an older receipt still shows the balance as it stood then.
   history: CustomerReceipt[];
@@ -121,7 +124,7 @@ export default function PaymentReceipt({
           <div>
             <Label>Towards</Label>
             <p className="mt-1.5 text-sm font-semibold">Quotation {quotationNumber}</p>
-            {weddingDate && <p className="text-sm text-[#6B5B4D]">Wedding on {formatDate(weddingDate)}</p>}
+            {weddingDate && <p className="text-sm text-[#6B5B4D]">{documentEventWords(eventType).label} on {formatDate(weddingDate)}</p>}
           </div>
         </div>
 

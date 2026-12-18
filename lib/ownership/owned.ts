@@ -27,6 +27,7 @@ export const OWNED_MODELS = [
   'SupplierBill',
   'BillPayment',
   'CostEstimateLine',
+  'InvoiceBillTo', // who a wedding's invoices are billed to (16 Dec 2026)
 ] as const;
 
 export type OwnedModel = (typeof OWNED_MODELS)[number];
@@ -61,6 +62,7 @@ export const PARENT_LINKS: Record<OwnedModel | ChildModel, ParentLink[]> = {
   SupplierBill: [link('supplier', 'Supplier'), link('wedding', 'Wedding')],
   BillPayment: [link('bill', 'SupplierBill')],
   CostEstimateLine: [link('wedding', 'Wedding')],
+  InvoiceBillTo: [link('wedding', 'Wedding'), link('invoice', 'Invoice')],
   Enquiry: [link('consultation', 'Consultation')],
   Quotation: [link('lead', 'Lead'), link('enquiry', 'Enquiry'), link('consultation', 'Consultation'), link('advanceInvoice', 'Invoice')],
   Booking: [link('enquiry', 'Enquiry'), link('consultation', 'Consultation'), link('quotation', 'Quotation')],
@@ -130,13 +132,14 @@ export const OWNED_RELATIONS: Partial<Record<OwnedModel | ChildModel, string[]>>
   Booking: ['enquiry', 'consultation', 'invoices', 'wedding', 'agreement', 'quotation'],
   CommercialAgreement: ['quotation', 'booking', 'confirmation'],
   Confirmation: ['quotation', 'agreement', 'invoices'],
-  Wedding: ['sourceLead', 'sourceEnquiry', 'sourceConsultation', 'sourceBooking', 'invoices', 'businessExpenses', 'supplierBills', 'costEstimates'],
+  Wedding: ['sourceLead', 'sourceEnquiry', 'sourceConsultation', 'sourceBooking', 'invoices', 'businessExpenses', 'supplierBills', 'costEstimates', 'invoiceBillTo'],
   Supplier: ['expenses', 'bills'],
   Expense: ['supplier', 'wedding'],
   SupplierBill: ['supplier', 'wedding', 'payments'],
   BillPayment: ['bill'],
   CostEstimateLine: ['wedding'],
-  Invoice: ['wedding', 'payments', 'quotation', 'booking', 'advanceForQuotation', 'confirmation'],
+  InvoiceBillTo: ['wedding', 'invoice'],
+  Invoice: ['wedding', 'payments', 'quotation', 'booking', 'advanceForQuotation', 'confirmation', 'billTo'],
   Payment: ['invoice'],
   ConsultationVendorSelection: ['consultation'],
   BookingItem: ['booking'],

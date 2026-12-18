@@ -122,7 +122,7 @@ export default function CoupleVendors({ event }: { event: ClientPortalEvent }) {
       {event.business.isShaadiShopping && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--color-primary-border,#DDD6FE)] bg-[var(--color-primary-subtle-bg)] px-3.5 py-3">
           <div className="min-w-0">
-            <p className="font-semibold">Shaadi Shopping <span className="font-normal text-[var(--color-text-muted)]">· Wedding planning &amp; coordination</span></p>
+            <p className="font-semibold">Shaadi Shopping <span className="font-normal text-[var(--color-text-muted)]">· {SS_PLANNING.service}</span></p>
             <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">{event.functions.length ? `All functions: ${event.functions.map(fnLabel).join(', ')}` : `Your whole ${eventWords(event.eventType).noun}`}</p>
           </div>
           <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-[var(--color-primary-text)]">Your planner · {SS_PLANNING.included}</span>
@@ -280,7 +280,7 @@ export default function CoupleVendors({ event }: { event: ClientPortalEvent }) {
             {event.quoteRequests.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-3">
                 <div className="min-w-0">
-                  <p className="font-semibold">{r.vendorName} <span className="font-normal text-[var(--color-text-muted)]">· {r.category} · {r.functionIds.length ? r.functionIds.map(fnName).filter(Boolean).join(', ') : 'Whole wedding'}</span></p>
+                  <p className="font-semibold">{r.vendorName} <span className="font-normal text-[var(--color-text-muted)]">· {r.category} · {r.functionIds.length ? r.functionIds.map(fnName).filter(Boolean).join(', ') : 'Whole event'}</span></p>
                   <span className={`mt-0.5 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${REQUEST_TONE[r.status]}`}>{QUOTE_STATUS_WORDS[r.status]}</span>
                   {r.staffNote && <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{r.staffNote}</p>}
                 </div>

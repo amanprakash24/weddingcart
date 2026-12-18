@@ -7,10 +7,10 @@ import { PLATFORM_BUSINESS_ID } from '@/lib/ownership/owned';
 
 export const SS_PLANNING = {
   provider: 'Shaadi Shopping',
-  service: 'Wedding planning & coordination',
+  service: 'Event planning & coordination', // 18 Dec 2026: every event, not only weddings (founder)
   included: 'Included',
   // One line on what it covers — in the words the site already uses (one dedicated Wedding Expert from booking to vidaai).
-  covers: 'Your dedicated Wedding Expert plans and coordinates every function, from booking to vidaai.',
+  covers: 'Your dedicated Shaadi Shopping expert plans and coordinates every function, from booking to the big day.',
 } as const;
 
 // Whether a record belongs to Shaadi Shopping (and so carries the planning & coordination row). A venue's own quotation,
@@ -22,5 +22,5 @@ export function isShaadiShoppingBusiness(businessId: string | null | undefined):
 // "All functions: Haldi, Wedding" / "Your whole wedding" — what the row is for.
 export function planningScope(functionLabels: readonly string[]): string {
   const names = [...new Set(functionLabels.map((f) => f.trim()).filter(Boolean))];
-  return names.length ? `All functions: ${names.join(', ')}` : 'Your whole wedding';
+  return names.length ? `All functions: ${names.join(', ')}` : 'Your whole event';
 }

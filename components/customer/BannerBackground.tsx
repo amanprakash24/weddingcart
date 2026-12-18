@@ -121,7 +121,7 @@ export function ChangeBackground({ weddingId, banner, onChange }: { weddingId: s
               )}
               <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => upload(e.target.files?.[0])} />
             </div>
-            <p className="mt-1.5 text-xs text-[var(--color-text-muted)]">A JPG, PNG or WebP photo — a pre-wedding shoot works well. Large photos are made smaller for you.</p>
+            <p className="mt-1.5 text-xs text-[var(--color-text-muted)]">A JPG, PNG or WebP photo — a family photo works well. Large photos are made smaller for you.</p>
 
             <h3 className="mt-5 text-xs font-bold uppercase tracking-[0.14em] text-[var(--color-text-muted)]">Or a ready design</h3>
             <div role="radiogroup" aria-label="Ready designs" className="mt-2 grid grid-cols-3 gap-2">

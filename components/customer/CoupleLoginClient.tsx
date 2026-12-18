@@ -103,7 +103,7 @@ export default function CoupleLoginClient({ redirectPath = '/my-wedding' }: { re
           <div className="lg:hidden"><VivahOsLogo size={40} tone="light" product="CLIENT" /></div>
           <div className="hidden lg:block"><VivahOsLogo size={64} tone="light" product="CLIENT" /></div>
           <div className="mt-8 lg:mt-0">
-            <p className="text-[11px] font-semibold tracking-[0.18em] text-[#C4B5FD]">MY WEDDING</p>
+            <p className="text-[11px] font-semibold tracking-[0.18em] text-[#C4B5FD]">MY EVENT</p>
             <h2 className="mt-2 text-[2rem] font-semibold leading-[1.1] lg:text-[3rem]">Your event,<br />all in one place.</h2>
             <ul className="mt-6 hidden space-y-3 text-[15px] text-white/85 lg:block">
               {POINTS.map((p) => (

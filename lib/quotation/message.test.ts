@@ -1,7 +1,7 @@
 /// <reference types="bun-types" />
 import { describe, test, expect } from 'bun:test';
 import { SHAADI_PHONE_DISPLAY } from '@/lib/shaadiContact';
-import { buildAcceptanceThanks, buildBookingConfirmedMessage, buildFollowUpMessage, buildQuotationMessage, formatQuoteDate } from './message';
+import { buildAcceptanceThanks, buildBookingConfirmedMessage, buildFollowUpMessage, buildQuotationMessage, buildQuotationShareMessage, formatQuoteDate } from './message';
 
 const base = {
   quotationNumber: 'QTN-202609-0001',
@@ -105,8 +105,17 @@ describe('message wording for customers', () => {
   });
 
   test('the quotation message mentions the wedding date only when one is given', () => {
-    expect(buildQuotationMessage(base, 'A', { eventDate: '5 Dec 2026' })).toContain('for your wedding on 5 Dec 2026');
-    expect(buildQuotationMessage(base, 'A')).toContain('for your wedding. Here is');
+    expect(buildQuotationMessage(base, 'A', { eventDate: '5 Dec 2026', eventType: 'wedding' })).toContain('for your wedding on 5 Dec 2026');
+    expect(buildQuotationMessage(base, 'A', { eventType: 'wedding' })).toContain('for your wedding. Here is');
+  });
+
+  test('the messages name the event the customer enquired for — never "wedding" when it is not one (18 Dec 2026)', () => {
+    expect(buildQuotationMessage(base, 'A', { eventType: 'engagement', eventDate: '5 Dec 2026' })).toContain('for your engagement on 5 Dec 2026');
+    expect(buildQuotationMessage(base, 'A')).toContain('for your event. Here is');
+    const share = buildQuotationShareMessage({ customerName: 'A', eventType: 'birthday', quotationNumber: 'QTN-1', url: 'https://x' });
+    expect(share).toContain('for your birthday.');
+    expect(share.toLowerCase()).not.toContain('wedding');
+    expect(buildBookingConfirmedMessage('A', 'WED-2026-0001').toLowerCase()).not.toContain('wedding reference');
   });
 
   test('the proposal link line appears only when a link is given', () => {
