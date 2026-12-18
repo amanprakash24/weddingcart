@@ -303,7 +303,7 @@ export default function WeddingWorkspaceClient({ id }: { id: string }) {
         </p>
       )}
       {/* A disabled fieldset greys out every button and field inside while keeping the figures readable. */}
-      {tab === 'money' && money.access !== 'none' && <fieldset disabled={money.access === 'read'} className="contents"><Finance weddingId={id} finance={workspace.finance} functions={workspace.events.map((e) => ({ id: e.id, label: e.label || e.type }))} onGeneratePaymentLink={generatePaymentLink} onIssueInvoice={issueInvoice} onCreateBalanceInvoice={createBalanceInvoice} onRecordPayment={recordPayment} onRecordAgreementPayment={recordAgreementPayment} onMoneyChanged={load} /></fieldset>}
+      {tab === 'money' && money.access !== 'none' && <fieldset disabled={money.access === 'read'} className="contents"><Finance weddingId={id} finance={workspace.finance} functions={workspace.events.map((e) => ({ id: e.id, label: e.label || e.type }))} onGeneratePaymentLink={generatePaymentLink} onIssueInvoice={issueInvoice} onCreateBalanceInvoice={createBalanceInvoice} onRecordPayment={recordPayment} onRecordAgreementPayment={recordAgreementPayment} onMoneyChanged={load} printFor={{ coupleName: [workspace.couple?.brideName, workspace.couple?.groomName].filter(Boolean).join(' & ') || workspace.wedding.customerName || 'Client', weddingNumber: workspace.wedding.weddingNumber, weddingDate: workspace.wedding.primaryDate }} /></fieldset>}
 
       {tab === 'people' && (
         <div className="space-y-4">

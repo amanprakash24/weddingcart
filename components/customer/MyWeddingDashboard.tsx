@@ -489,21 +489,8 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
                   );
                 })()}
                 {event.finance.invoices.map((inv) => {
-                  const doc: PrintableDocument = {
-                    title: inv.gstAmount > 0 && inv.sellerGstin ? 'TAX INVOICE' : 'INVOICE',
-                    number: inv.number,
-                    date: inv.issuedAt,
-                    subject: `${INVOICE_SUBJECT[inv.kind]}${event.quotation ? ` · quotation ${event.quotation.number}` : ''}`,
-                    lines: inv.lines,
-                    subtotal: inv.subtotal,
-                    discount: inv.discount,
-                    gstAmount: inv.gstAmount,
-                    total: inv.total,
-                    gstin: inv.sellerGstin,
-                    paid: inv.paid,
-                    credited: inv.credited,
-                    terms: null,
-                  };
+                  // the whole printed invoice — billed to, booked services, GST split, how to pay (lib/invoice/document.ts)
+                  const doc: PrintableDocument = inv.printable;
                   return (
                     <li key={inv.id} className="flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-xl border border-white/70 bg-white/55 px-3.5 py-2 text-sm">
                       <span><b>Invoice {inv.number}</b> · {INVOICE_SUBJECT[inv.kind].toLowerCase()} · {inr(inv.total)} · {inv.pending > 0 ? `${inr(inv.pending)} due` : 'paid'}</span>

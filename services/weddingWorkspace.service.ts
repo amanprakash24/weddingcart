@@ -29,6 +29,10 @@ import { functionDeleteBlocker, functionProblem, normalizeFunction, primaryDateF
 import { ActivityType, type TaskStatus, type WeddingStatus, type VendorBookingStatus, type InvoiceStatus, type PaymentStatus, type PaymentLinkStatus, type PayoutStatus } from '@/generated/prisma/enums';
 import type { Wedding, Task, ActivityLog, Document, TimelineMilestone, Prisma } from '@/generated/prisma/client';
 import { cancellationOf } from '@/lib/invoice/cancellation';
+import { billToFor, currentBillTo, isIssuedTaxInvoice, type BillTo } from '@/lib/invoice/billTo';
+import { documentIssuer, ISSUER_BUSINESS_SELECT } from '@/lib/invoice/issuer';
+import type { ReceiptIssuer } from '@/components/proposal/PaymentReceipt';
+import type { PayTo } from '@/lib/invoice/document';
 
 // Milestone 6 Phase 6.2 — one aggregate read model, same Workspace Loader
 // philosophy as services/leadWorkspace.service.ts's LeadWorkspace: every
@@ -126,6 +130,14 @@ export interface WeddingWorkspaceFinance {
     issuedAt: Date | null;
     sellerGstin: string | null; // the GSTIN printed on the invoice (null when it has no tax line)
     items: { id: string; description: string; vendorName: string | null; amount: number; quantity: number }[];
+    // 16 Dec 2026: who it is billed to (lib/invoice/billTo.ts) — ORIGINAL = as it was made, WEDDING / INVOICE = from a billing record —
+    // and whether that can still be corrected (never an issued tax invoice, never a cancelled one).
+    billTo: BillTo & { source: 'INVOICE' | 'WEDDING' | 'ORIGINAL' };
+    billToCorrectable: boolean;
+    confirmationId: string | null;
+    // the confirmed services an invoice of one confirmation bills (null otherwise: the agreement's lines are on `agreement`)
+    confirmationLines: { description: string; functionLabel: string | null; quantity: number; unitPrice: number }[] | null;
+    confirmationTotals: { number: string; subtotal: number; discount: number; gst: number; total: number } | null;
     payments: {
       id: string;
       amount: number;
@@ -150,6 +162,14 @@ export interface WeddingWorkspaceFinance {
     }[];
   }[];
   totals: { invoicedTotal: number; collected: number; outstanding: number; credited: number; refundOwed: number };
+  // 16 Dec 2026: who the wedding's invoices are billed to now (null = no invoice yet and no record), every billing record (newest
+  // first), and the letterhead + UPI the printed invoice carries.
+  billTo: {
+    current: BillTo | null;
+    history: { id: string; invoiceNumber: string | null; name: string; phone: string | null; email: string | null; address: string | null; gstin: string | null; reason: string | null; createdAt: Date; createdByName: string | null }[];
+  };
+  issuer: ReceiptIssuer;
+  payTo: PayTo | null;
   // The accepted commercial agreement the wedding was booked on — the source of truth for what is owed. Null when the wedding
   // did not come from an accepted quotation.
   agreement: {
@@ -167,7 +187,7 @@ export interface WeddingWorkspaceFinance {
     balance: number;
     terms: string | null;
     sellerGstin: string | null;
-    lines: { description: string; category: string | null; quantity: number; unitPrice: number }[];
+    lines: { description: string; category: string | null; quantity: number; unitPrice: number; functionLabel?: string | null }[];
     hasBalanceInvoice: boolean;
     // Money v1: the frozen confirmation rule and what has been received against it (null for a wedding whose agreement predates the
     // rule — those keep the figures above, unchanged).
@@ -560,7 +580,20 @@ export const weddingWorkspaceService = {
       .filter((vb) => vb.status !== 'CANCELLED' && vb.status !== 'DECLINED')
       .reduce((sum, vb) => sum + vb.agreedPrice, 0);
 
-    const payerNames = await resolveUserNames(invoices.flatMap((inv) => inv.payments.flatMap((p) => [p.recordedById, p.reversedById])));
+    // Who the invoices are billed to (16 Dec 2026), the confirmed services of per-confirmation invoices, and the letterhead.
+    const confirmationIds = [...new Set(invoices.map((inv) => inv.confirmationId).filter((c): c is string => !!c))];
+    const [billToRecords, confirmations, issuerBusiness] = await Promise.all([
+      prisma.invoiceBillTo.findMany({ where: { weddingId: id }, orderBy: { createdAt: 'desc' } }),
+      confirmationIds.length
+        ? prisma.confirmation.findMany({ where: { id: { in: confirmationIds } }, include: { lines: { where: { live: true }, orderBy: { sortOrder: 'asc' } } } })
+        : Promise.resolve([]),
+      prisma.business.findUnique({ where: { id: wedding.businessId }, select: ISSUER_BUSINESS_SELECT }),
+    ]);
+    const confirmationById = new Map(confirmations.map((c) => [c.id, c]));
+    const payerNames = await resolveUserNames([
+      ...invoices.flatMap((inv) => inv.payments.flatMap((p) => [p.recordedById, p.reversedById])),
+      ...billToRecords.map((r) => r.createdById),
+    ]);
     const financeInvoices = invoices.map((inv) => {
       const amountPaid = inv.payments
         .filter((p) => p.status === 'SUCCESS')
@@ -589,6 +622,16 @@ export const weddingWorkspaceService = {
         bookingId: inv.bookingId,
         issuedAt: inv.issuedAt,
         sellerGstin: inv.sellerGstin ?? null,
+        billTo: (({ recordId: _r, ...b }) => b)(billToFor(inv, billToRecords)),
+        billToCorrectable: cancellationOf(inv) === null && !isIssuedTaxInvoice(inv),
+        confirmationId: inv.confirmationId,
+        confirmationLines: inv.confirmationId
+          ? (confirmationById.get(inv.confirmationId)?.lines ?? []).map((l) => ({ description: l.description, functionLabel: l.functionLabel, quantity: l.quantity, unitPrice: l.unitPrice }))
+          : null,
+        confirmationTotals: (() => {
+          const c = inv.confirmationId ? confirmationById.get(inv.confirmationId) : undefined;
+          return c ? { number: c.number, subtotal: c.subtotal, discount: c.discount, gst: c.gst, total: c.total } : null;
+        })(),
         items: inv.items.map((i) => ({
           id: i.id,
           description: i.description,
@@ -660,7 +703,7 @@ export const weddingWorkspaceService = {
           ...(({ advance, balance }) => ({ advance, balance }))(agreementFigures({ total: found.quotation.total, advanceAmount: frozen?.confirmationAmount ?? found.quotation.advanceAmount })),
           terms: found.quotation.terms,
           sellerGstin: found.quotation.sellerGstin ?? null,
-          lines: found.quotation.items.map((i) => ({ description: i.description, category: i.category, quantity: i.quantity, unitPrice: i.unitPrice })),
+          lines: found.quotation.items.map((i) => ({ description: i.description, category: i.category, quantity: i.quantity, unitPrice: i.unitPrice, functionLabel: i.functionLabel })),
           hasBalanceInvoice: financeInvoices.some((i) => i.kind === 'BALANCE'),
           money,
         }
@@ -682,6 +725,23 @@ export const weddingWorkspaceService = {
         outstanding: financeInvoices.reduce((sum, i) => sum + i.outstanding, 0),
       },
       agreement,
+      billTo: {
+        // the newest wedding record; else who the newest invoice is billed to
+        current: currentBillTo(billToRecords, financeInvoices[0] ? (({ source: _s, ...b }) => b)(financeInvoices[0].billTo) : null),
+        history: billToRecords.map((r) => ({
+          id: r.id,
+          invoiceNumber: r.invoiceId ? (invoices.find((i) => i.id === r.invoiceId)?.invoiceNumber ?? null) : null,
+          name: r.name,
+          phone: r.phone,
+          email: r.email,
+          address: r.address,
+          gstin: r.gstin,
+          reason: r.reason,
+          createdAt: r.createdAt,
+          createdByName: r.createdById ? (payerNames.get(r.createdById) ?? null) : null,
+        })),
+      },
+      ...documentIssuer(wedding.businessId, issuerBusiness),
     };
 
     return {

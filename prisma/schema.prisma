@@ -1223,6 +1223,7 @@ model Invoice {
   changeRequestId String?              @unique
   changeRequest   ChangeRequest?       @relation(fields: [changeRequestId], references: [id], onDelete: Restrict)
   cancellation    InvoiceCancellation?
+  billTo          InvoiceBillTo[] // corrections of who it is billed to (16 Dec 2026)
   // Old cancellation columns (PR 7). Never written since 6 Dec 2026 — the database refuses it; a cancellation is an InvoiceCancellation.
   voidedAt       DateTime?
   voidedById     String?
@@ -1716,6 +1717,7 @@ model Wedding {
   activities         ActivityLog[]
   documents          Document[]
   invoices           Invoice[]
+  invoiceBillTo      InvoiceBillTo[] // who its invoices are billed to (16 Dec 2026)
   timelineMilestones TimelineMilestone[]
   reviews            Review[]
   aiConversations    AiConversation[]
@@ -2988,6 +2990,7 @@ model Business {
   confirmations         Confirmation[]
   weddings              Wedding[]
   invoices              Invoice[]
+  invoiceBillTo         InvoiceBillTo[]
   payments              Payment[]
   suppliers             Supplier[] // the venue's own suppliers (Venue OS money-out, 13 Dec 2026)
   expenses              Expense[] // money the business spent (Venue OS money-out, 13 Dec 2026)
@@ -3590,6 +3593,33 @@ model InvoiceCancellation {
   cancelledAt   DateTime @default(now())
 
   @@map("invoice_cancellations")
+}
+
+// Who an invoice is billed to (16 Dec 2026; lib/invoice/billTo.ts). Append-only, like every money record: a change is a new record.
+// invoiceId null = the wedding's billing details for invoices made from then on; set = a correction of that one invoice (never an
+// issued tax invoice — database rule invoice_bill_to_rules). The invoice row itself never changes (invoice_lifecycle_rules).
+model InvoiceBillTo {
+  id          String   @id @default(uuid())
+  weddingId   String
+  wedding     Wedding  @relation(fields: [weddingId], references: [id], onDelete: Restrict)
+  invoiceId   String?
+  invoice     Invoice? @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  name        String
+  phone       String?
+  email       String?
+  address     String?
+  gstin       String?
+  reason      String?
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  businessId String   @default("shaadi-shopping")
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@index([weddingId])
+  @@index([invoiceId])
+  @@index([businessId])
+  @@map("invoice_bill_to")
 }
 
 enum ChangeRequestType {
