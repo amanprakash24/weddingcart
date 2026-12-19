@@ -35,7 +35,19 @@ export interface InvoiceDocumentExtras {
   gstSplit?: ReturnType<typeof gstSplit>;
   payTo?: PayTo | null; // printed only while something is still due
   quotationNumber?: string | null;
+  // each payment received against this invoice, oldest first (19 Dec 2026): date, how, its reference, amount
+  payments?: DocumentPayment[];
 }
+
+export interface DocumentPayment {
+  paidAt: string;
+  method: string;
+  reference: string | null;
+  amount: number;
+}
+
+const METHOD_WORDS: Record<string, string> = { UPI: 'UPI', CASH: 'Cash', BANK_TRANSFER: 'Bank transfer', CHEQUE: 'Cheque', CARD: 'Card', RAZORPAY: 'Online', ONLINE: 'Online', OTHER: 'Other' };
+export const paymentMethodWords = (m: string) => METHOD_WORDS[m.toUpperCase()] ?? m.charAt(0) + m.slice(1).toLowerCase().replace(/_/g, ' ');
 
 export interface InvoiceForDocument {
   number: string;
@@ -69,6 +81,7 @@ export function invoiceDocument(input: {
   agreement: AgreementForDocument | null; // the agreement this invoice bills, when it has one
   billTo: BillTo;
   payTo: PayTo | null;
+  payments?: DocumentPayment[];
 }) {
   const { invoice, agreement, billTo } = input;
   const due = Math.max(0, invoice.total - invoice.paid - invoice.credited);
@@ -107,6 +120,7 @@ export function invoiceDocument(input: {
     gstSplit: gstSplit(invoice.gstAmount, invoice.sellerGstin, billTo.gstin),
     payTo: due > 0 ? input.payTo : null,
     quotationNumber: agreement?.quotationNumber ?? null,
+    payments: [...(input.payments ?? [])].sort((a, b) => a.paidAt.localeCompare(b.paidAt)),
   };
 }
 
@@ -131,6 +145,7 @@ export function documentForWorkspaceInvoice(
     billTo: BillTo;
     confirmationLines: { description: string; functionLabel: string | null; quantity: number; unitPrice: number }[] | null;
     confirmationTotals: { number: string; subtotal: number; discount: number; gst: number; total: number } | null;
+    payments?: { amount: number; method: string; status: string; paidAt: Date | string; reference?: string | null; reversedAt?: Date | string | null }[];
   },
   agreement: {
     quotationId: string;
@@ -177,5 +192,7 @@ export function documentForWorkspaceInvoice(
     agreement: forDoc,
     billTo: inv.billTo,
     payTo,
+    // only money that really arrived: a reversed or failed payment is not printed
+    payments: (inv.payments ?? []).filter((p) => p.status === 'SUCCESS' && !p.reversedAt).map((p) => ({ paidAt: iso(p.paidAt) ?? '', method: p.method, reference: p.reference ?? null, amount: p.amount })),
   });
 }

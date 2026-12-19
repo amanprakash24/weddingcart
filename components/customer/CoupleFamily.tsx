@@ -92,7 +92,7 @@ export default function CoupleFamily({ weddingId, coupleNames, eventKind }: { we
               <p className="text-xs">The code is shown only now. Send it on WhatsApp — they will be asked to choose their own.</p>
             </>
           ) : (
-            <p><b>{given.name}</b> already has a sign-in for {given.mobile} — they now see your wedding with their own code.</p>
+            <p><b>{given.name}</b> already has a sign-in for {given.mobile} — they now see your {ev.noun} with their own code.</p>
           )}
           <a href={whatsappTo(given.mobile, message)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-full bg-[#1F7A4D] px-4 text-sm font-bold text-white">Send on WhatsApp</a>
         </div>

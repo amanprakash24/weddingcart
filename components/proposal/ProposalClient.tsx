@@ -35,6 +35,7 @@ const subscribeTick = (onChange: () => void) => {
 const tickNow = () => Math.floor(Date.now() / TICK_MS);
 import { coupleBookingWords } from '@/lib/quotation/coupleBooking';
 import { SS_PLANNING, planningScope } from '@/lib/planning/ssPlanning';
+import { printWhenReady } from '@/lib/print/printWhenReady';
 
 // The couple's wedding proposal (docs/wedding-os/08-quotation.md §15–17). One link, two separate experiences
 // (Decision 10): the visual, curated PROPOSAL, and the commercially detailed QUOTATION where the couple accepts.
@@ -836,7 +837,7 @@ export default function ProposalClient({
         ) : tab === 'reviews' && p.reviews ? (
           <ReviewsPanel token={token} initial={p.reviews} />
         ) : tab === 'payments' && p.payments ? (
-          <PaymentsPanel token={token} number={p.number} coupleName={p.couple.name} weddingDate={p.wedding.date} eventType={p.wedding.eventType} initial={p.payments} from={{ name: contact.name, phone: contact.phone?.display ?? null, isPlatform: contact.isPlatform, logoUrl: p.brand.logoUrl ?? null, gstin: p.brand.gstin ?? null, whatsApp: contact.isPlatform ? null : (contact.phone?.whatsApp ?? null) }} />
+          <PaymentsPanel token={token} number={p.number} coupleName={p.couple.name} weddingDate={p.wedding.date} eventType={p.wedding.eventType} initial={p.payments} from={{ name: contact.name, phone: contact.phone?.display ?? null, isPlatform: contact.isPlatform, logoUrl: p.brand.logoUrl ?? null, gstin: p.brand.gstin ?? null, address: p.brand.address ?? null, email: p.brand.email ?? null, whatsApp: contact.isPlatform ? null : (contact.phone?.whatsApp ?? null) }} />
         ) : (
           <div role="tabpanel" aria-label="Detailed quotation" className="space-y-6">
             {/* The quotation's letterhead, on screen and on paper (25 Nov 2026: Shaadi Shopping's quotations had no logo and no
@@ -844,7 +845,7 @@ export default function ProposalClient({
                 and who it is prepared for. */}
             <section className="rounded-[24px] bg-white p-5 shadow-[0_20px_60px_rgba(42,6,20,0.06)] ring-1 ring-[#E8DCC8]/70 sm:p-8 print:p-0 print:shadow-none print:ring-0">
               <Letterhead
-                issuer={{ name: contact.name, phone: contact.phone?.display ?? null, isPlatform: contact.isPlatform, logoUrl: p.brand.logoUrl ?? null, gstin: p.brand.gstin ?? null }}
+                issuer={{ name: contact.name, phone: contact.phone?.display ?? null, isPlatform: contact.isPlatform, logoUrl: p.brand.logoUrl ?? null, gstin: p.brand.gstin ?? null, address: p.brand.address ?? null, email: p.brand.email ?? null }}
                 title="QUOTATION"
                 facts={[
                   ['Quotation no.', p.number],
@@ -880,7 +881,7 @@ export default function ProposalClient({
                 </div>
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={() => printWhenReady()}
                   className="rounded-full border border-[#E8DCC8] px-4 py-2 text-xs font-semibold text-[#8B1A4A] hover:border-[#C5A46D]"
                 >
                   Download / print

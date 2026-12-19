@@ -118,6 +118,7 @@ export interface ProposalPayments {
   inReview: number; // claimed and not yet verified — shown, never counted
   upi: UpiPayee | null;
   receipts: CustomerReceipt[];
+  billedTo?: string | null; // the billing name staff set for the event, when it differs from the customer (19 Dec 2026)
   submissions: { id: string; amount: number; utr: string; submittedAt: string; status: 'PENDING' | 'REJECTED'; rejectReason: string | null }[];
   canSubmit: boolean;
 }

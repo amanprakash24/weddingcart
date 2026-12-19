@@ -5,6 +5,7 @@ import { can } from '@/lib/auth/permissions';
 import { PLATFORM_BUSINESS_ID } from '@/lib/ownership/owned';
 import { isOnboardingVideo } from '@/lib/onboardingUpload';
 import { isOwnUpload, missingProfileSteps, PROFILE_LIMITS, PROFILE_UPLOAD_FOLDER, validateProfile, videoLink, type ProfileErrors, type ProfileStep } from '@/lib/venue/profile';
+import { checkSellerDetails } from '@/lib/invoice/sellerDetails';
 
 // The business profile a vendor completes on first sign-in (6 Oct 2026): name, logo, photos, an optional video and GST number.
 //
@@ -26,6 +27,8 @@ export interface ProfileView {
   name: string;
   logoUrl: string | null;
   gstin: string | null;
+  address: string | null; // printed under the logo on its invoices (19 Dec 2026)
+  email: string | null;
   video: { url: string; isLink: boolean; status: PhotoStatus } | null;
   photos: { id: string; url: string; status: PhotoStatus }[];
   missing: ProfileStep[]; // empty = the profile is complete
@@ -43,7 +46,7 @@ export interface VenueProfileDeps {
 }
 const defaultDeps = (): VenueProfileDeps => ({ db: prisma, cloudName, now: () => new Date() });
 
-const businessSelect = { id: true, kind: true, name: true, logoUrl: true, gstin: true, videoUrl: true, videoStatus: true, vendorId: true } as const;
+const businessSelect = { id: true, kind: true, name: true, logoUrl: true, gstin: true, invoiceAddress: true, invoiceEmail: true, videoUrl: true, videoStatus: true, vendorId: true } as const;
 const photoSelect = { id: true, url: true, status: true } as const;
 
 export function createVenueProfileService(deps: VenueProfileDeps = defaultDeps()) {
@@ -65,6 +68,8 @@ export function createVenueProfileService(deps: VenueProfileDeps = defaultDeps()
       name: b.name,
       logoUrl: b.logoUrl,
       gstin: b.gstin,
+      address: b.invoiceAddress,
+      email: b.invoiceEmail,
       // A video carried over from the registration (onboarding folder) is our upload too: it plays, it is not a link.
       video: b.videoUrl ? { url: b.videoUrl, isLink: !ours(b.videoUrl) && !isOnboardingVideo(b.videoUrl, deps.cloudName()), status: b.videoStatus ?? 'PENDING' } : null,
       photos,
@@ -95,8 +100,9 @@ export function createVenueProfileService(deps: VenueProfileDeps = defaultDeps()
     update: (input: Record<string, unknown>) =>
       change(async (b) => {
         const checked = validateProfile({ name: input.name, gstin: input.gstin });
-        if (!checked.ok) return { errors: checked.errors };
-        await deps.db.business.update({ where: { id: b.id }, data: { name: checked.value.name, gstin: checked.value.gstin } });
+        const invoice = checkSellerDetails({ address: input.address, email: input.email });
+        if (!checked.ok || !invoice.ok) return { errors: { ...(checked.ok ? {} : checked.errors), ...(invoice.ok ? {} : invoice.errors) } };
+        await deps.db.business.update({ where: { id: b.id }, data: { name: checked.value.name, gstin: checked.value.gstin, invoiceAddress: invoice.value.address, invoiceEmail: invoice.value.email } });
       }),
 
     setLogo: (url: unknown) =>

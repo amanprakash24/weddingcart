@@ -212,6 +212,11 @@ export default function WeddingWorkspaceClient({ id }: { id: string }) {
     load();
   };
 
+  const saveEventType = async (eventType: string) => {
+    await postJson(`${basePath}/event-type`, { eventType });
+    load();
+  };
+
   const view = useMemo(() => (workspace ? buildControlRoom(workspace) : null), [workspace]);
   // A dot on the tabs where something needs attention — the same list as "Needs attention" on the Overview.
   const attention = useMemo(() => {
@@ -307,7 +312,7 @@ export default function WeddingWorkspaceClient({ id }: { id: string }) {
 
       {tab === 'people' && (
         <div className="space-y-4">
-          <CoupleCard couple={workspace.couple} onSave={saveCouple} />
+          <CoupleCard couple={workspace.couple} onSave={saveCouple} eventType={workspace.wedding.weddingType} onSaveEventType={saveEventType} />
           <CoupleSignInCard apiPath={`${basePath}/couple-login`} coupleName={workspace.couple?.brideName ?? undefined} />
           <GuestRsvp weddingId={id} events={workspace.events} initialGuests={workspace.guests} inviteFrom={[workspace.couple?.brideName, workspace.couple?.groomName].filter(Boolean).join(' & ') || null} eventType={workspace.wedding.weddingType} />
         </div>

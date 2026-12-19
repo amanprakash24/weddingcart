@@ -18,6 +18,8 @@ export interface ReceiptIssuer {
   isPlatform: boolean;
   logoUrl: string | null;
   gstin: string | null;
+  address?: string | null; // printed under the logo (19 Dec 2026)
+  email?: string | null;
 }
 
 export function Label({ children }: { children: React.ReactNode }) {
@@ -35,7 +37,7 @@ export function PrintPage({ label, children }: { label: string; children: React.
           .receipt-print { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
       `}</style>
-      <div className="mx-auto flex min-h-[285mm] w-[210mm] flex-col px-[16mm] pb-[12mm] pt-[14mm]">{children}</div>
+      <div className="mx-auto flex min-h-[285mm] w-[210mm] flex-col px-[16mm] pb-[10mm] pt-[11mm]">{children}</div>
     </section>
   );
 }
@@ -62,7 +64,10 @@ export function Letterhead({ issuer, title, facts }: { issuer: ReceiptIssuer; ti
               </p>
             </div>
           )}
-          <p className="mt-3 text-[11px] leading-relaxed text-[#6B5B4D]">
+          {issuer.address && <p className="mt-3 whitespace-pre-line text-[11px] leading-relaxed text-[#6B5B4D]">{issuer.address}</p>}
+          <p className={`${issuer.address ? 'mt-0.5' : 'mt-3'} text-[11px] leading-relaxed text-[#6B5B4D]`}>
+            {issuer.email && <>{issuer.email}</>}
+            {issuer.email && (issuer.phone || issuer.gstin) && <> · </>}
             {issuer.phone && <>Phone {issuer.phone}</>}
             {issuer.phone && issuer.gstin && <> · </>}
             {issuer.gstin && <>GSTIN {issuer.gstin}</>}

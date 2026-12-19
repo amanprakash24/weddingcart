@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import ClientDocumentPrint, { type PrintableDocument } from '@/components/customer/ClientDocumentPrint';
 import type { ReceiptIssuer } from '@/components/proposal/PaymentReceipt';
+import { printWhenReady } from '@/lib/print/printWhenReady';
 
 // Staff print the very same invoice the couple prints on My Wedding (16 Dec 2026). The staff screen sits inside the Command Center's
 // navigation, so the page is drawn straight under <body> and, while it prints, everything else on the page is hidden.
@@ -28,9 +29,9 @@ export default function InvoicePrint({
     document.body.classList.add('ss-printing');
     const done = () => onDone();
     window.addEventListener('afterprint', done);
-    const t = setTimeout(() => window.print(), 80); // let the logo load first
+    const cancel = printWhenReady(); // waits for the logo to load (19 Dec 2026: it printed blank)
     return () => {
-      clearTimeout(t);
+      cancel();
       window.removeEventListener('afterprint', done);
       document.body.classList.remove('ss-printing');
     };
