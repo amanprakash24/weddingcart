@@ -16,7 +16,7 @@ import { groupReceipts, type CustomerReceipt } from '@/lib/payments/customerPaym
 import { coupleMoneyService } from '@/services/coupleMoney.service';
 import { paymentPlan, type PaymentPlan } from '@/lib/customer/paymentPlan';
 import { indiaToday } from '@/lib/money/schedule';
-import { documentIssuer } from '@/lib/invoice/issuer';
+import { documentIssuer, ISSUER_BUSINESS_SELECT } from '@/lib/invoice/issuer';
 import { documentForWorkspaceInvoice } from '@/lib/invoice/document';
 import type { ReceiptIssuer } from '@/components/proposal/PaymentReceipt';
 
@@ -116,6 +116,7 @@ export interface ClientPortalEvent {
     payTo: { upiId: string; payee: string; link: string | null } | null;
     plan: PaymentPlan;
     receipts: CustomerReceipt[]; // each payment received, oldest first (payments made together share one receipt)
+    billedTo: string | null; // the billing name staff set for the event (19 Dec 2026): receipts and the quotation print it
     // "I have paid" from My Wedding (22 Nov 2026): the claims waiting to be checked or that could not be matched, and whether another
     // can be sent. A claim is never counted as money until staff verify it.
     claims: { id: string; amount: number; utr: string; submittedAt: string; status: 'PENDING' | 'REJECTED'; rejectReason: string | null }[];
@@ -164,7 +165,7 @@ export function forRole(event: ClientPortalEvent, role: CoupleRole, relation: st
     access,
     budget: null,
     finance: { total: 0, paid: 0, pending: 0, nextPayment: null, invoices: [], payments: [] },
-    money: { agreed: 0, received: 0, due: 0, next: null, payTo: null, plan: { agreed: 0, received: 0, due: 0, scheduled: false, steps: [], next: null }, receipts: [], claims: [], canClaim: false, inReview: 0 },
+    money: { agreed: 0, received: 0, due: 0, next: null, payTo: null, plan: { agreed: 0, received: 0, due: 0, scheduled: false, steps: [], next: null }, receipts: [], billedTo: null, claims: [], canClaim: false, inReview: 0 },
     quotation: null,
     documents: [],
     approvals: [],
@@ -188,7 +189,7 @@ export const clientPortalService = {
     const [workspace, approvals, biz, look] = await Promise.all([
       weddingWorkspaceService.getWorkspace(weddingId),
       approvalService.listForClient(userId),
-      prisma.business.findUnique({ where: { id: businessId }, select: { name: true, contactPhone: true, upiId: true, upiName: true, logoUrl: true, gstin: true } }),
+      prisma.business.findUnique({ where: { id: businessId }, select: ISSUER_BUSINESS_SELECT }),
       prisma.wedding.findUnique({ where: { id: weddingId }, select: { bannerTheme: true, bannerImageUrl: true } }),
     ]);
     const [ownVendors, quoteRequests] = await Promise.all([
@@ -401,6 +402,7 @@ export const clientPortalService = {
             payTo: payee && plan.due > 0 ? { upiId: payee.vpa, payee: payee.payee, link: next ? upiLink(payee, next, `${wedding.weddingNumber} payment`) : null } : null,
             plan,
             receipts,
+            billedTo: finance.billTo.history.some((r) => r.invoiceNumber === null) ? (finance.billTo.current?.name ?? null) : null,
             ...claims,
           };
         })(),

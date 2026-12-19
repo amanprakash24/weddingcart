@@ -2,7 +2,7 @@ import { Label, Letterhead, PrintPage, type ReceiptIssuer } from '@/components/p
 import { rupeesInWords } from '@/lib/payments/amountInWords';
 import type { ClientDocumentLine } from '@/services/clientPortal.service';
 import { SS_PLANNING } from '@/lib/planning/ssPlanning';
-import type { InvoiceDocumentExtras } from '@/lib/invoice/document';
+import { paymentMethodWords, type InvoiceDocumentExtras } from '@/lib/invoice/document';
 import { documentEventWords } from '@/lib/customer/eventWords';
 
 // The couple's printable invoice or accepted quotation on My Wedding (22 Nov 2026). Same A4 letterhead as the payment receipt.
@@ -68,7 +68,7 @@ export default function ClientDocumentPrint({ doc, issuer, coupleName, weddingNu
       </div>
 
       {doc.booked && doc.booked.lines.length > 0 && (
-        <div className="mt-8">
+        <div className="mt-6">
           <Label>{doc.booked.heading}</Label>
           <table className="mt-2 w-full text-[11px] tabular-nums">
             <thead>
@@ -105,8 +105,8 @@ export default function ClientDocumentPrint({ doc, issuer, coupleName, weddingNu
         </div>
       )}
 
-      {doc.booked && <div className="mt-6"><Label>This invoice</Label></div>}
-      <table className={`${doc.booked ? 'mt-2' : 'mt-8'} w-full text-[11.5px] tabular-nums`}>
+      {doc.booked && <div className="mt-5"><Label>This invoice</Label></div>}
+      <table className={`${doc.booked ? 'mt-2' : 'mt-6'} w-full text-[11.5px] tabular-nums`}>
         <thead>
           <tr className="border-b border-[#E3D2B4] text-left text-[#9A8676]">
             <th className="py-2 pl-1 pr-3 font-medium">#</th>
@@ -199,6 +199,32 @@ export default function ClientDocumentPrint({ doc, issuer, coupleName, weddingNu
       </dl>
       <p className="mt-3 text-right text-[11px] italic text-[#6B5B4D]">{rupeesInWords(doc.total)}</p>
 
+      {doc.payments && doc.payments.length > 0 && (
+        <div className="mt-4 break-inside-avoid">
+          <Label>Payments received</Label>
+          <table className="mt-1.5 w-full text-[11.5px]">
+            <thead>
+              <tr className="border-b border-[#E3D2B4] text-left text-[#9A8676]">
+                <th className="py-1.5 font-normal">Date</th>
+                <th className="py-1.5 font-normal">How</th>
+                <th className="py-1.5 font-normal">Reference</th>
+                <th className="py-1.5 text-right font-normal">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {doc.payments.map((p, i) => (
+                <tr key={`${p.paidAt}-${i}`} className="border-b border-[#F0E6D6]">
+                  <td className="py-1.5">{formatDate(p.paidAt)}</td>
+                  <td className="py-1.5">{paymentMethodWords(p.method)}</td>
+                  <td className="py-1.5 text-[#6B5B4D]">{p.reference ?? '—'}</td>
+                  <td className="py-1.5 text-right tabular-nums">{rupees(p.amount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
       {doc.payTo && balance !== null && balance > 0 && (
         <div className="mt-6 rounded-lg border border-[#E3D2B4] px-4 py-3 text-[11.5px]">
           <Label>How to pay</Label>
@@ -215,7 +241,7 @@ export default function ClientDocumentPrint({ doc, issuer, coupleName, weddingNu
         </div>
       )}
 
-      <div className="mt-auto pt-10">
+      <div className="mt-auto break-inside-avoid pt-4">
         <div className="flex items-end justify-between gap-8">
           <p className="max-w-[60%] text-[11px] leading-relaxed text-[#6B5B4D]">Thank you for choosing {issuer.name}.</p>
           <div className="text-right">
@@ -223,8 +249,8 @@ export default function ClientDocumentPrint({ doc, issuer, coupleName, weddingNu
             <p className="mt-1 text-[10px] text-[#9A8676]">Authorised signatory</p>
           </div>
         </div>
-        <div className="mt-6 h-px w-full bg-[#E8DCC8]" />
-        <p className="mt-3 text-center text-[9.5px] text-[#9A8676]">
+        <div className="mt-3 h-px w-full bg-[#E8DCC8]" />
+        <p className="mt-2 text-center text-[9.5px] text-[#9A8676]">
           This is a computer-generated document and does not require a signature.
           {issuer.phone && <> For any questions, call {issuer.phone}.</>}
         </p>

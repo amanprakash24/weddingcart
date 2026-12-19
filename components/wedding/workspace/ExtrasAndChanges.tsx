@@ -47,6 +47,7 @@ export default function ExtrasAndChanges({ weddingId, functions, onInvoiced }: {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
+  const [adding, setAdding] = useState(false);
   const load = useCallback(async () => {
     try {
       setData(await call<Data>(base, 'GET'));
@@ -68,24 +69,30 @@ export default function ExtrasAndChanges({ weddingId, functions, onInvoiced }: {
     <section className="bg-white rounded-2xl border border-gray-100 p-5" aria-labelledby="extras-heading">
       <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
         <div>
-          <h2 id="extras-heading" className="text-sm font-semibold text-gray-900">Extras &amp; changes</h2>
-          <p className="text-xs text-gray-500 mt-0.5">Anything added or changed after booking. It is billed as its own invoice only after everyone it affects has approved.</p>
+          <h2 id="extras-heading" className="text-sm font-semibold text-gray-900">Add items to the bill</h2>
+          <p className="text-xs text-gray-500 mt-0.5">Anything added after booking, billed as its own invoice once the customer has agreed.</p>
         </div>
-        {data?.hasAgreement && !asking && (
-          <button onClick={() => setAsking(true)} className="min-h-10 rounded-lg border border-emerald-600 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">
-            + New extra or change
-          </button>
+        {data?.hasAgreement && !asking && !adding && (
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => setAdding(true)} className="min-h-10 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800">
+              + Add to bill
+            </button>
+            <button onClick={() => setAsking(true)} className="min-h-10 rounded-lg border border-gray-300 px-3 text-xs font-semibold text-gray-700 hover:bg-gray-50" title="Note a request now and price it later">
+              Note a request
+            </button>
+          </div>
         )}
       </div>
       {error && <p role="alert" className="mb-2 rounded-lg bg-red-50 p-2 text-xs text-red-700">{error}</p>}
       {!data ? (
         <p className="text-xs text-gray-400">Loading…</p>
       ) : !data.hasAgreement ? (
-        <p className="text-xs text-gray-500">This wedding has no accepted agreement yet. Extras are billed on top of one.</p>
+        <p className="text-xs text-gray-500">This event has no accepted quotation yet. Items are added to the bill on top of one.</p>
       ) : (
         <>
+          {adding && <AddToBillForm base={base} functions={functions} managedByShaadiShopping={data.managedByShaadiShopping} onDone={async (r) => { setAdding(false); await after(r); }} onCancel={() => setAdding(false)} />}
           {asking && <AskForm base={base} lines={data.agreementLines} functions={functions} onDone={async () => { setAsking(false); await load(); }} onCancel={() => setAsking(false)} />}
-          {data.requests.length === 0 && !asking ? (
+          {data.requests.length === 0 && !asking && !adding ? (
             <p className="text-xs text-gray-400">No extras or changes yet.</p>
           ) : (
             <ul className="space-y-2 mt-2">
@@ -245,6 +252,108 @@ function RequestCard({ base, r, agreementLines, onChanged }: { base: string; r: 
 }
 
 type LineDraft = { description: string; quantity: string; rate: string; gstPercent: string };
+
+// "Add to bill" (19 Dec 2026): the items and how the customer agreed, in one form. The app records every approval it needs (yours,
+// the venue's when it touches the venue, the customer's) and makes the invoice — or, with "Ask the customer", waits for their yes in
+// My Event. The older step-by-step way ("Note a request") is still there for a request that has no price yet.
+function AddToBillForm({ base, functions, managedByShaadiShopping, onDone, onCancel }: { base: string; functions: { id: string; label: string }[]; managedByShaadiShopping: boolean; onDone: (r: ChangeRequestView) => Promise<void>; onCancel: () => void }) {
+  const [lines, setLines] = useState<LineDraft[]>([{ description: '', quantity: '1', rate: '', gstPercent: '' }]);
+  const [weddingEventId, setWeddingEventId] = useState('');
+  const [agreed, setAgreed] = useState<'yes' | 'ask'>('yes');
+  const [client, setClient] = useState({ channel: 'PHONE', givenBy: '' });
+  const [affectsVenue, setAffectsVenue] = useState(false);
+  const [venue, setVenue] = useState({ channel: 'PHONE', givenBy: '' });
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const set = (i: number, patch: Partial<LineDraft>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const amountOf = (l: LineDraft) => (Number(l.quantity) || 0) * (Number(l.rate) || 0);
+  const gstOf = (l: LineDraft) => Math.round((amountOf(l) * (Number(l.gstPercent) || 0)) / 100);
+  const subtotal = lines.reduce((s, l) => s + amountOf(l), 0);
+  const gst = lines.reduce((s, l) => s + gstOf(l), 0);
+  return (
+    <form
+      className="mt-2 grid gap-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setSaving(true);
+        setErr(null);
+        try {
+          const r = await call<ChangeRequestView>(`${base}/add-to-bill`, 'POST', {
+            lines: lines.map((l) => ({ description: l.description, quantity: Number(l.quantity), rate: Number(l.rate), gstPercent: l.gstPercent === '' ? '' : Number(l.gstPercent) })),
+            weddingEventId: weddingEventId || null,
+            affectsVenue,
+            venue: affectsVenue ? venue : null,
+            clientAgreed: agreed === 'yes',
+            client: agreed === 'yes' ? client : null,
+          });
+          await onDone(r);
+        } catch (e2) {
+          setErr(e2 instanceof Error ? e2.message : 'Could not save. Please try again.');
+        } finally {
+          setSaving(false);
+        }
+      }}
+    >
+      <p className="text-sm font-semibold text-gray-900">Add to bill</p>
+      <div className="hidden grid-cols-[2fr_0.7fr_1fr_0.8fr_1fr_auto] gap-2 px-0.5 text-[11px] font-medium text-gray-500 sm:grid">
+        <span>Item</span><span>Qty</span><span>Rate ₹</span><span>GST %</span><span className="text-right">Amount</span><span />
+      </div>
+      {lines.map((l, i) => (
+        <div key={i} className="grid grid-cols-3 gap-2 sm:grid-cols-[2fr_0.7fr_1fr_0.8fr_1fr_auto] sm:items-center">
+          <input aria-label={`Item ${i + 1}`} required value={l.description} onChange={(e) => set(i, { description: e.target.value })} className={`${input} col-span-3 sm:col-span-1`} placeholder="e.g. Extra 50 plates" />
+          <input aria-label={`Item ${i + 1} quantity`} required inputMode="numeric" value={l.quantity} onChange={(e) => set(i, { quantity: e.target.value.replace(/\D/g, '') })} className={input} placeholder="Qty" />
+          <input aria-label={`Item ${i + 1} rate in rupees`} required inputMode="numeric" value={l.rate} onChange={(e) => set(i, { rate: e.target.value.replace(/\D/g, '') })} className={input} placeholder="Rate ₹" />
+          <input aria-label={`Item ${i + 1} GST percent`} inputMode="decimal" value={l.gstPercent} onChange={(e) => set(i, { gstPercent: e.target.value.replace(/[^0-9.]/g, '') })} className={input} placeholder="GST %" />
+          <span className="col-span-2 text-sm tabular-nums text-gray-800 sm:col-span-1 sm:text-right">{inr(amountOf(l) + gstOf(l))}</span>
+          {lines.length > 1 ? <button type="button" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))} className="min-h-10 px-2 text-xs text-red-600">Remove</button> : <span className="hidden sm:block" />}
+        </div>
+      ))}
+      <button type="button" onClick={() => setLines((ls) => [...ls, { description: '', quantity: '1', rate: '', gstPercent: '' }])} className="justify-self-start text-xs font-semibold text-emerald-700 hover:underline">+ Another item</button>
+      {functions.length > 0 && (
+        <label className="grid gap-1 text-xs text-gray-600 sm:max-w-xs">For which function (optional)
+          <select value={weddingEventId} onChange={(e) => setWeddingEventId(e.target.value)} className={input}>
+            <option value="">Not for one function</option>
+            {functions.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+          </select>
+        </label>
+      )}
+      <fieldset className="grid gap-2 text-xs text-gray-700">
+        <legend className="mb-1 font-medium text-gray-800">Has the customer agreed to this price?</legend>
+        <label className="flex min-h-10 items-center gap-2"><input type="radio" name="add-agreed" checked={agreed === 'yes'} onChange={() => setAgreed('yes')} /> Yes — make the invoice now</label>
+        {agreed === 'yes' && (
+          <div className="ml-6 grid gap-2 sm:grid-cols-2">
+            <select aria-label="How the customer agreed" value={client.channel} onChange={(e) => setClient({ ...client, channel: e.target.value })} className={input}>
+              {RECORDED_CHANNELS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+            </select>
+            <input aria-label="Who agreed for the customer" required value={client.givenBy} onChange={(e) => setClient({ ...client, givenBy: e.target.value })} className={input} placeholder="Who agreed, e.g. the customer’s father" />
+          </div>
+        )}
+        <label className="flex min-h-10 items-center gap-2"><input type="radio" name="add-agreed" checked={agreed === 'ask'} onChange={() => setAgreed('ask')} /> Not yet — ask them to approve it in My Event</label>
+      </fieldset>
+      {managedByShaadiShopping && (
+        <label className="flex min-h-10 items-center gap-2 text-xs text-gray-700">
+          <input type="checkbox" checked={affectsVenue} onChange={(e) => setAffectsVenue(e.target.checked)} /> It changes the venue’s part (its hall, rooms, food or facilities) — the venue has agreed
+        </label>
+      )}
+      {affectsVenue && (
+        <div className="ml-6 grid gap-2 sm:grid-cols-2">
+          <select aria-label="How the venue agreed" value={venue.channel} onChange={(e) => setVenue({ ...venue, channel: e.target.value })} className={input}>
+            {RECORDED_CHANNELS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+          <input aria-label="Who agreed at the venue" required value={venue.givenBy} onChange={(e) => setVenue({ ...venue, givenBy: e.target.value })} className={input} placeholder="Who agreed at the venue" />
+        </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-emerald-200 pt-2">
+        <span className="text-sm text-gray-700">Subtotal {inr(subtotal)}{gst > 0 ? ` + GST ${inr(gst)}` : ''} = <b className="text-gray-900">{inr(subtotal + gst)}</b></span>
+        <div className="flex gap-2">
+          <button type="button" onClick={onCancel} className="min-h-10 px-3 text-sm text-gray-600">Cancel</button>
+          <button type="submit" disabled={saving} className="min-h-10 rounded-lg bg-gray-900 px-4 text-sm font-semibold text-white disabled:opacity-40">{saving ? 'Saving…' : agreed === 'yes' ? 'Add and make invoice' : 'Add and ask the customer'}</button>
+        </div>
+      </div>
+      {err && <p role="alert" className="rounded-lg bg-red-50 p-2 text-xs text-red-700">{err}</p>}
+    </form>
+  );
+}
 
 function PriceForm({ r, agreementLines, busy, onSubmit }: { r: ChangeRequestView; agreementLines: string[]; busy: boolean; onSubmit: (body: Record<string, unknown>) => Promise<boolean> }) {
   const [lines, setLines] = useState<LineDraft[]>([{ description: r.title, quantity: '1', rate: '', gstPercent: '' }]);

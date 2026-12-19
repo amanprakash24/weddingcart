@@ -48,6 +48,7 @@ export interface PaymentSubmissionDeps {
     paymentSubmission: Pick<typeof prisma.paymentSubmission, 'findMany' | 'findUnique' | 'count' | 'updateMany'>;
     payment: Pick<typeof prisma.payment, 'findFirst'>;
     quotation: Pick<typeof prisma.quotation, 'findUnique'>;
+    invoiceBillTo?: Pick<typeof prisma.invoiceBillTo, 'findFirst'>; // who the customer asked to be billed (19 Dec 2026)
   };
   loadMoney: (quotationId: string) => Promise<AgreementMoneyView>;
   recordPayment: typeof recordPaymentForQuotation;
@@ -112,7 +113,11 @@ export function createPaymentSubmissionService(deps: PaymentSubmissionDeps = def
     async forProposal(quotationId: string, payTo?: UpiPayee | null): Promise<ProposalPayments> {
       const money = await deps.loadMoney(quotationId);
       const subs = await deps.db.paymentSubmission.findMany({ where: { quotationId }, select: { id: true, amount: true, utr: true, createdAt: true, status: true, rejectReason: true } });
-      return toProposalPayments(money, subs, payTo === undefined ? upiPayeeFrom(deps.env()) : payTo);
+      // Receipts name whoever the customer asked to be billed, once staff have changed it (19 Dec 2026); else the customer.
+      const billed = money.weddingId && deps.db.invoiceBillTo
+        ? await deps.db.invoiceBillTo.findFirst({ where: { weddingId: money.weddingId, invoiceId: null }, orderBy: { createdAt: 'desc' }, select: { name: true } })
+        : null;
+      return { ...toProposalPayments(money, subs, payTo === undefined ? upiPayeeFrom(deps.env()) : payTo), billedTo: billed?.name ?? null };
     },
 
     // "I have paid". The caller (proposal.service) has already resolved the link and checked the proposal is ACCEPTED.

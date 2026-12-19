@@ -21,6 +21,8 @@ const CUSTOMER_FACING = [
   'lib/guest/invite.ts',
   'lib/invoice/document.ts',
   'lib/planning/ssPlanning.ts',
+  'lib/invoice/sellerDetails.ts',
+  'lib/print/printWhenReady.ts',
 ];
 
 function files(path: string): string[] {
@@ -38,7 +40,8 @@ function files(path: string): string[] {
 function readableText(line: string): string[] {
   const code = line.replace(/\/\/.*$/, '');
   const literals = [...code.matchAll(/(['"`])((?:\\.|(?!\1).)*)\1/g)].map((m) => m[2].replace(/\$\{[^}]*\}/g, ' '));
-  const jsx = [...code.matchAll(/>([^<>{}]+)</g)].map((m) => m[1]);
+  // JSX text: between tags, and between a tag and a {…} part ("{names}’s wedding as family" was missed until 19 Dec 2026)
+  const jsx = [...code.matchAll(/[>}]([^<>{}]+)[<{]/g)].map((m) => m[1]);
   // a lone word ('WEDDING', 'wedding') is a code value — an enum or a key — not a sentence a customer reads
   return [...literals, ...jsx].filter((s) => !/^[@./]|^[a-z-]+\/|\/weddings?\b|my-wedding/.test(s.trim()) && !/^[A-Za-z_]+$/.test(s.trim()));
 }
@@ -57,6 +60,7 @@ test('no customer-facing text says "wedding" by hand — it comes from the event
 
 test('the guard itself catches a hand-typed "wedding" and lets code and addresses through', () => {
   expect(readableText(`<p>Your wedding is booked</p>`).some((s) => /\bwedding\b/i.test(s))).toBe(true);
+  expect(readableText(`<p>You are viewing {names}’s wedding as family{x}</p>`).some((s) => /\bwedding\b/i.test(s))).toBe(true);
   expect(readableText(`const t = \`Total for your wedding\`;`).some((s) => /\bwedding\b/i.test(s))).toBe(true);
   expect(readableText(`const n = \`\${p.wedding.guestCount} guests\`;`).some((s) => /\bwedding\b/i.test(s))).toBe(false);
   expect(readableText(`<a href="/my-wedding">Open</a>`).some((s) => /\bwedding\b/i.test(s))).toBe(false);

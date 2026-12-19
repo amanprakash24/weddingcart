@@ -26,6 +26,7 @@ import { QUICK_ADD_EVENT, rsvpSummary, todayInIndia, type QuickAdd } from '@/lib
 import { osFontClasses } from '@/app/fonts/osFonts';
 import { eventWords, GENERAL_PAGE_NAME } from '@/lib/customer/eventWords';
 import { contactPhone, dateRangeWords, daysToGo, daysToGoWords, rupeesShort, serviceStatus, weddingStatusWords, whatsappTo } from '@/lib/customer/myWedding';
+import { printWhenReady } from '@/lib/print/printWhenReady';
 
 // My Wedding — the couple's own dashboard on Vivah OS (design approved 28 Oct 2026: canvas "My Wedding Couple Dashboard").
 // Everything shown is the couple's real wedding (services/clientPortal.service.ts), whether Shaadi Shopping or a venue on Vivah OS
@@ -215,9 +216,9 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
     if (!printing) return;
     const done = () => setPrinting(null);
     window.addEventListener('afterprint', done);
-    const t = setTimeout(() => window.print(), 50);
+    const cancel = printWhenReady(); // waits for the logo (19 Dec 2026)
     return () => {
-      clearTimeout(t);
+      cancel();
       window.removeEventListener('afterprint', done);
     };
   }, [printing]);
@@ -325,7 +326,7 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
           {remind && <CodeReminder onChoose={chooseCode} />}
           {access.role !== 'OWNER' && (
             <p role="status" className="rounded-[18px] border border-white/70 bg-white/70 px-4 py-3 text-sm text-[var(--color-text-secondary)]">
-              You are viewing {names}’s wedding as family{access.relation ? ` (${access.relation})` : ''} · <b>{FAMILY_ROLE_WORDS[access.role].label}</b> — {FAMILY_ROLE_WORDS[access.role].explains}
+              You are viewing {names}’s {ev.noun} as family{access.relation ? ` (${access.relation})` : ''} · <b>{FAMILY_ROLE_WORDS[access.role].label}</b> — {FAMILY_ROLE_WORDS[access.role].explains}
             </p>
           )}
           {events.length > 1 && (
@@ -363,7 +364,7 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
 
           {/* Status strip */}
           <section aria-label="Where things stand" className="os-glass grid grid-cols-2 overflow-hidden rounded-[22px] border bg-white sm:grid-cols-4">
-            <div className="border-b border-r border-white/70 p-4 sm:border-b-0"><p className="flex items-center gap-2 text-[15px] font-bold text-[#15803D]"><CheckCircle2 className="h-4 w-4" aria-hidden />{weddingStatusWords(event.status)}</p><p className="mt-0.5 text-xs text-[var(--color-text-muted)]">Wedding ID {event.weddingNumber}</p></div>
+            <div className="border-b border-r border-white/70 p-4 sm:border-b-0"><p className="flex items-center gap-2 text-[15px] font-bold text-[#15803D]"><CheckCircle2 className="h-4 w-4" aria-hidden />{weddingStatusWords(event.status)}</p><p className="mt-0.5 text-xs text-[var(--color-text-muted)]">Event ID {event.weddingNumber}</p></div>
             <div className="border-b border-white/70 p-4 sm:border-b-0 sm:border-r"><p className="text-xs text-[var(--color-text-muted)]">{ev.dayLabel}</p><p className="os-display text-[1.7rem] font-semibold leading-tight">{days > 1 ? <>{days} <span className="text-base font-normal text-[var(--color-text-muted)]">days to go</span></> : daysToGoWords(days)}</p></div>
             {access.canMoney ? <div className="border-r border-white/70 p-4"><p className="text-xs text-[var(--color-text-muted)]">Paid so far</p><p className="text-lg font-bold">{rupeesShort(m.received)} <span className="text-sm font-medium text-[var(--color-text-muted)]">of {rupeesShort(m.agreed)}</span></p></div> : <div className="border-r border-white/70 p-4"><p className="text-xs text-[var(--color-text-muted)]">Functions</p><p className="text-lg font-bold">{event.functions.length}</p></div>}
             <div className="p-4"><p className="text-xs text-[var(--color-text-muted)]">{event.business.isShaadiShopping ? 'Your Shaadi Shopping expert' : 'Your venue'}</p><p className="text-lg font-bold">{expert}</p></div>
@@ -539,7 +540,7 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
         <PaymentReceipt
           receipt={printing.receipt}
           issuer={event.issuer}
-          coupleName={names}
+          coupleName={event.money.billedTo ?? names}
           quotationNumber={event.quotation?.number ?? event.weddingNumber}
           weddingDate={event.primaryDate}
           eventType={event.eventType}
@@ -547,7 +548,7 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
           history={receiptsUpTo(m.receipts, printing.receipt)}
         />
       )}
-      {printing?.kind === 'doc' && <ClientDocumentPrint doc={printing.doc} issuer={event.issuer} coupleName={names} weddingNumber={event.weddingNumber} weddingDate={event.primaryDate} eventType={event.eventType} />}
+      {printing?.kind === 'doc' && <ClientDocumentPrint doc={printing.doc} issuer={event.issuer} coupleName={event.money.billedTo ?? names} weddingNumber={event.weddingNumber} weddingDate={event.primaryDate} eventType={event.eventType} />}
     </div>
   );
 }

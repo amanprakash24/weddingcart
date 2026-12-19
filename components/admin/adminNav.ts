@@ -97,6 +97,9 @@ export const MORE: NavItem[] = [
 // The founder's money reconciliation (money design v1, PR 2): read-only checks and the finance audit — founder only, server-enforced.
 export const MONEY_CHECK: NavItem = { key: 'money-check', label: 'Money check', href: '/admin/reconciliation', icon: ShieldCheck, isActive: ({ pathname }) => pathname.startsWith('/admin/reconciliation') };
 
+// Shaadi Shopping's GST number, address and email on its invoices (19 Dec 2026) — founder only, server-enforced.
+export const INVOICE_DETAILS: NavItem = { key: 'invoice-details', label: 'Invoice details', href: '/admin/invoice-details', icon: Receipt, isActive: ({ pathname }) => pathname.startsWith('/admin/invoice-details') };
+
 export const OUR_TEAM: NavItem = { key: 'our-team', label: 'Our team', href: '/admin/team', icon: UsersRound, isActive: ({ pathname }) => pathname.startsWith('/admin/team') };
 
 // A couple's My Wedding sign-in by mobile number, and a new code if they lost theirs (services/coupleLogin.service.ts) — founder only,

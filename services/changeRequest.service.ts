@@ -6,6 +6,7 @@ import { auditAs } from '@/lib/finance/audit';
 import { PLATFORM_BUSINESS_ID } from '@/lib/ownership/owned';
 import {
   checkAsk,
+  checkQuickAdd,
   checkNotBilledTwice,
   checkRecord,
   outcomeOf,
@@ -193,6 +194,20 @@ export const changeRequestService = {
       const invoiceCancelled = Boolean(v.invoice?.cancelledBy);
       return { id: v.id, number: v.number, title: v.title, description: v.description, status: v.status, total: v.total, invoiceNumber: invoiceCancelled ? null : v.invoice?.number ?? null, invoiceCancelled, waitingForYou: v.waitingFor.includes('CLIENT'), closedReason: v.closedReason, createdAt: v.createdAt };
     });
+  },
+
+  // "Add to the bill" in one step (19 Dec 2026): the items, and how the customer (and the venue, when it touches the venue) agreed.
+  // Runs the usual steps in order, each with its own checks and record; with the customer's agreement recorded, the additional
+  // invoice is made at the end. Without it, the customer is asked in My Event. Checked up front, so a typo never leaves half a request.
+  async addToBill(weddingId: string, raw: Record<string, unknown>, actorId: string | null, by: { role: string; name: string | null }) {
+    const q = checkQuickAdd(raw);
+    if (!q.ok) throw new ValidationError(q.error);
+    const asked = await this.create(weddingId, { type: 'EXTRA_SERVICE', title: q.value.title, description: q.value.description, weddingEventId: q.value.weddingEventId }, actorId, { byClient: false });
+    let r = await this.price(weddingId, asked.id, { lines: q.value.lines, affectsVenue: q.value.affectsVenue }, actorId);
+    if (r.parties.some((p) => p.party === 'SHAADI_SHOPPING')) r = await this.record(weddingId, r.id, { party: 'SHAADI_SHOPPING', decision: 'APPROVED', channel: null, givenBy: null, note: null }, actorId, by);
+    if (q.value.venue) r = await this.record(weddingId, r.id, { party: 'VENUE', decision: 'APPROVED', channel: q.value.venue.channel, givenBy: q.value.venue.givenBy, note: null }, actorId, by);
+    if (q.value.client) r = await this.record(weddingId, r.id, { party: 'CLIENT', decision: 'APPROVED', channel: q.value.client.channel, givenBy: q.value.client.givenBy, note: null }, actorId, by);
+    return r;
   },
 
   // Staff (or the couple, byClient) ask for an extra or a change. Not priced yet.

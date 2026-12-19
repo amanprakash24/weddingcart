@@ -21,6 +21,7 @@ import { findAgreementForWedding } from '@/services/invoiceWorkflow.service';
 import { buildAgreementMoney, type AgreementMoneyView } from '@/lib/commercial/view';
 import { canTransitionWedding, maybeActivateWedding, canTransitionVendorBooking } from '@/lib/wedding/lifecycle';
 import { ConflictError, NotFoundError, InvalidTransitionError, ValidationError } from '@/lib/errors';
+import { EVENT_KINDS, eventLabel } from '@/lib/venue/enquiry';
 import { resolveSourceDate } from '@/lib/quotation/booking';
 import { ADMIN_ROLES } from '@/lib/auth/roles';
 import { unassignedServiceFromTask } from '@/lib/booking/unassigned';
@@ -797,6 +798,22 @@ export const weddingWorkspaceService = {
       return coupleRepository.update(weddingId, input);
     }
     return coupleRepository.create({ wedding: { connect: { id: weddingId } }, ...input });
+  },
+
+  // What is being celebrated (19 Dec 2026): staff correct it here, and every customer document, message and screen follows it
+  // (lib/customer/eventWords.ts). Before this an event made from a plain lead stayed "wedding" for good.
+  async setEventType(weddingId: string, kind: unknown, performedById: string | null) {
+    const wedding = await findWeddingOrThrow(weddingId);
+    const next = typeof kind === 'string' ? EVENT_KINDS.find((k) => k.id === kind.trim().toLowerCase()) : undefined;
+    if (!next) throw new ValidationError('Choose what the event is');
+    if ((wedding.weddingType ?? '').toLowerCase() === next.id) return { weddingType: next.id };
+    await prisma.$transaction(async (tx) => {
+      await tx.wedding.update({ where: { id: weddingId }, data: { weddingType: next.id } });
+      await tx.activityLog.create({
+        data: { type: ActivityType.NOTE, summary: `Event type changed: ${eventLabel(wedding.weddingType)} → ${next.label}`, wedding: { connect: { id: weddingId } }, performedBy: performedById ? { connect: { id: performedById } } : undefined },
+      });
+    });
+    return { weddingType: next.id };
   },
 
   async addNote(weddingId: string, { detail, performedById }: { detail: string; performedById: string | null }) {

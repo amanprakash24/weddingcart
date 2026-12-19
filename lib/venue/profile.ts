@@ -91,7 +91,7 @@ export interface ProfileInput {
   videoLink: string | null;
 }
 
-export type ProfileErrors = Partial<Record<'name' | 'gstin' | 'videoLink', string>>;
+export type ProfileErrors = Partial<Record<'name' | 'gstin' | 'videoLink' | 'address' | 'email', string>>;
 
 // The typed fields (logo, photos and an uploaded video are saved by their own upload steps).
 export function validateProfile(input: Record<string, unknown>): { ok: true; value: ProfileInput } | { ok: false; errors: ProfileErrors } {
