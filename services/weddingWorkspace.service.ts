@@ -34,6 +34,7 @@ import { billToFor, currentBillTo, isIssuedTaxInvoice, type BillTo } from '@/lib
 import { documentIssuer, ISSUER_BUSINESS_SELECT } from '@/lib/invoice/issuer';
 import type { ReceiptIssuer } from '@/components/proposal/PaymentReceipt';
 import type { PayTo } from '@/lib/invoice/document';
+import { eventPeopleNames } from '@/lib/wedding/eventNames';
 
 // Milestone 6 Phase 6.2 — one aggregate read model, same Workspace Loader
 // philosophy as services/leadWorkspace.service.ts's LeadWorkspace: every
@@ -197,7 +198,7 @@ export interface WeddingWorkspaceFinance {
 }
 
 export interface WeddingWorkspace {
-  wedding: Wedding & { coordinatorName: string | null; customerName: string | null };
+  wedding: Wedding & { coordinatorName: string | null; customerName: string | null; enquiredByName: string | null };
   sourceLead: { sourceType: 'LEAD' | 'ENQUIRY' | 'CONSULTATION'; id: string } | null;
   health: WeddingHealth;
   couple: {
@@ -676,6 +677,22 @@ export const weddingWorkspaceService = {
         : wedding.sourceConsultationId ?? viaBooking?.consultationId
           ? { sourceType: 'CONSULTATION', id: (wedding.sourceConsultationId ?? viaBooking?.consultationId) as string }
           : null;
+    // Who enquired (19 Dec 2026): the contact shown on the People tab apart from whose event it is — the signed-in customer's name,
+    // else the name typed on the enquiry, consultation, booking or lead the event came from.
+    const enquiredByName = wedding.customerId && nameById.has(wedding.customerId)
+      ? (nameById.get(wedding.customerId) ?? null)
+      : sourceLead?.sourceType === 'ENQUIRY'
+        ? ((await prisma.enquiry.findUnique({ where: { id: sourceLead.id }, select: { name: true } }))?.name ?? null)
+        : sourceLead?.sourceType === 'CONSULTATION'
+          ? ((await prisma.consultation.findUnique({ where: { id: sourceLead.id }, select: { name: true } }))?.name ?? null)
+          : wedding.sourceBookingId
+            ? ((await prisma.booking.findUnique({ where: { id: wedding.sourceBookingId }, select: { name: true } }))?.name ?? null)
+            : sourceLead?.sourceType === 'LEAD'
+              ? await (async () => {
+                  const lead = await prisma.lead.findUnique({ where: { id: sourceLead.id }, select: { customerId: true } });
+                  return lead?.customerId ? ((await prisma.user.findUnique({ where: { id: lead.customerId }, select: { name: true } }))?.name ?? null) : null;
+                })()
+              : null;
     // Money v1: the terms the booking was made on (frozen at booking time), when this wedding's agreement has them.
     const frozen = found ? await prisma.commercialAgreement.findFirst({ where: { confirmationId: null, quotationId: found.quotation.id } }) : null;
     const money = found && frozen
@@ -751,6 +768,7 @@ export const weddingWorkspaceService = {
         ...wedding,
         coordinatorName: wedding.coordinatorId ? (nameById.get(wedding.coordinatorId) ?? null) : null,
         customerName: wedding.customerId ? (nameById.get(wedding.customerId) ?? null) : null,
+        enquiredByName,
       },
       health,
       couple: couple
@@ -790,14 +808,27 @@ export const weddingWorkspaceService = {
       groomPhone?: string;
       preferredLanguage?: string;
       preferences?: string;
-    }
+    },
+    performedById: string | null = null
   ) {
     await findWeddingOrThrow(weddingId);
+    // '' clears a field; a field left out stays as it is.
+    const data = Object.fromEntries(
+      Object.entries(input)
+        .filter(([, v]) => v !== undefined)
+        .map(([k, v]) => [k, typeof v === 'string' && v.trim() === '' ? null : typeof v === 'string' ? v.trim() : v])
+    ) as Record<string, string | null>;
     const existing = await coupleRepository.findByWeddingId(weddingId);
-    if (existing) {
-      return coupleRepository.update(weddingId, input);
+    const before = eventPeopleNames(existing);
+    const saved = existing ? await coupleRepository.update(weddingId, data) : await coupleRepository.create({ wedding: { connect: { id: weddingId } }, ...data });
+    const after = eventPeopleNames(saved);
+    // Every name change is kept on the event's history: who changed it, from what, to what.
+    if (before !== after) {
+      await prisma.activityLog.create({
+        data: { type: ActivityType.NOTE, summary: `Names changed: ${before ?? '(none)'} → ${after ?? '(none)'}`, wedding: { connect: { id: weddingId } }, performedBy: performedById ? { connect: { id: performedById } } : undefined },
+      });
     }
-    return coupleRepository.create({ wedding: { connect: { id: weddingId } }, ...input });
+    return saved;
   },
 
   // What is being celebrated (19 Dec 2026): staff correct it here, and every customer document, message and screen follows it

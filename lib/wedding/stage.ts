@@ -12,6 +12,7 @@
 // (Asia/Kolkata), because a wedding date is a day, not an instant.
 import type { WeddingStatus, TaskStatus } from '@/generated/prisma/enums';
 import { eventLabel } from '@/lib/venue/enquiry';
+import { eventPeopleWords } from './eventNames';
 
 // ---------- Stage ----------
 
@@ -168,6 +169,7 @@ export interface NextActionInput extends WeddingStageInput {
   coordinatorName: string | null;
   guestCount: number | null;
   couple: { brideName: string | null; groomName: string | null } | null;
+  eventKind?: string | null; // Wedding.weddingType — the names are asked for in the event's own words
   tasks: NextActionTask[];
   vendorBookings: NextActionVendorBooking[];
   // Quoted services nobody is booked for yet (by name). Vendor work like a pending confirmation, so it shares priority 2.
@@ -297,7 +299,9 @@ export function listNextActions(input: NextActionInput): NextAction[] {
 
     // 5. Essential information: who is getting married, how many guests, which functions.
     const missing: string[] = [];
-    if (!filled(input.couple?.brideName) || !filled(input.couple?.groomName)) missing.push("the bride's and groom's names");
+    const who = eventPeopleWords(input.eventKind);
+    if (!filled(input.couple?.brideName) || (!who.secondOptional && !filled(input.couple?.groomName)))
+      missing.push(who.secondOptional ? `the ${who.first.toLowerCase()}'s name` : `the ${who.first.toLowerCase()}'s and ${who.second.toLowerCase()}'s names`);
     if (input.guestCount === null || input.guestCount <= 0) missing.push('the guest count');
     if ((input.functionDates?.length ?? 0) === 0) missing.push('the functions');
     if (missing.length > 0) {
