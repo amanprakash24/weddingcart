@@ -5,6 +5,7 @@ import { auditAs } from '@/lib/finance/audit';
 import { commissionRateRepository } from '@/repositories/commissionRate.repository';
 import { generateWorkOrderNumber } from '@/services/documentNumber.service';
 import { adjustmentLabel, buildWorkOrder, checkAdjustment, checkPricing, vendorWorkOrderView, type AdjustmentInput, type PricingInput, type VendorWorkOrderView, type WorkOrderScope } from '@/lib/vendor/workOrder';
+import { eventDisplayName } from '@/lib/wedding/eventNames';
 
 // Vendor work orders and pricing models (money design v1, PR 4, 25 Nov 2026). The rules are in lib/vendor/workOrder.ts; this loads the
 // records and writes. A work order is issued inside the same transaction that confirms the assignment, so it exists exactly when the
@@ -74,7 +75,7 @@ async function planFor(db: Tx | typeof prisma, vendorBookingId: string) {
   const wedding = { ...b.wedding, id: b.weddingId };
   const scope: Omit<WorkOrderScope, 'terms'> = {
     weddingNumber: wedding.weddingNumber,
-    coupleName: wedding.customer?.name || [wedding.couple?.brideName, wedding.couple?.groomName].filter(Boolean).join(' & ') || null,
+    coupleName: eventDisplayName(wedding.couple, wedding.customer?.name),
     functionName: ev ? ev.label || ev.type.charAt(0) + ev.type.slice(1).toLowerCase().replace(/_/g, ' ') : NO_FUNCTION,
     // The service's own day, category and words when its quotation line gave them (PR A), else the function's / wedding's and the listing's.
     functionDate: indiaDay(b.serviceDate ?? ev?.date ?? wedding.primaryDate),

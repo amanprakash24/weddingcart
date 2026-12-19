@@ -6,6 +6,7 @@ import { canTransitionVenueBooking } from '@/lib/wedding/lifecycle';
 import { checkBookingResponse } from '@/lib/vendor/bookingResponse';
 import { weddingWorkspaceService } from '@/services/weddingWorkspace.service';
 import { vendorPaymentService } from '@/services/vendorPayment.service';
+import { eventDisplayName } from '@/lib/wedding/eventNames';
 
 // A vendor can set at most this many dates in one request — generous enough for
 // "block the next 3 months" in one go, small enough to keep the transaction bounded.
@@ -39,7 +40,7 @@ function bookingView(payable: number | null, booking: {
   id: string; status: string; venueStatus: VenueBookingStatus; agreedPrice: number; respondedAt: Date | null; vendorDoneAt: Date | null;
   // A service may be outside any function (PR A correction): then it reads by what it is, on its own day, in the wedding's city.
   weddingEvent: { id: string; type: string; label: string | null; date: Date; startTime: string | null; venueName: string | null; venueAddress: string | null; city: string } | null;
-  wedding: { id: string; weddingNumber: string; weddingType: string | null; guestCount: number | null; primaryDate: Date; city: string; customer: { name: string | null } | null; events: { id: string; type: string; label: string | null; date: Date; startTime: string | null; venueName: string | null; city: string }[] };
+  wedding: { id: string; weddingNumber: string; weddingType: string | null; guestCount: number | null; primaryDate: Date; city: string; customer: { name: string | null } | null; couple?: { brideName: string | null; groomName: string | null } | null; events: { id: string; type: string; label: string | null; date: Date; startTime: string | null; venueName: string | null; city: string }[] };
   description: string | null;
   serviceCategory: string | null;
   serviceDate: Date | null;
@@ -57,7 +58,7 @@ function bookingView(payable: number | null, booking: {
     vendorDone: booking.vendorDoneAt !== null, // the vendor said the work is done (PR 6)
     event: {
       id: booking.wedding.id,
-      name: booking.wedding.customer?.name || booking.wedding.weddingNumber,
+      name: eventDisplayName(booking.wedding.couple, booking.wedding.customer?.name, booking.wedding.weddingNumber),
       reference: booking.wedding.weddingNumber,
       type: booking.wedding.weddingType || 'Event',
       guestCount: booking.wedding.guestCount,
@@ -82,6 +83,7 @@ const bookingInclude = {
     select: {
       id: true, weddingNumber: true, weddingType: true, guestCount: true, primaryDate: true, city: true,
       customer: { select: { name: true } },
+      couple: { select: { brideName: true, groomName: true } },
       events: { orderBy: { date: 'asc' as const }, select: { id: true, type: true, label: true, date: true, startTime: true, venueName: true, city: true } },
     },
   },

@@ -27,6 +27,7 @@ import { osFontClasses } from '@/app/fonts/osFonts';
 import { eventWords, GENERAL_PAGE_NAME } from '@/lib/customer/eventWords';
 import { contactPhone, dateRangeWords, daysToGo, daysToGoWords, rupeesShort, serviceStatus, weddingStatusWords, whatsappTo } from '@/lib/customer/myWedding';
 import { printWhenReady } from '@/lib/print/printWhenReady';
+import { eventDisplayName } from '@/lib/wedding/eventNames';
 
 // My Wedding — the couple's own dashboard on Vivah OS (design approved 28 Oct 2026: canvas "My Wedding Couple Dashboard").
 // Everything shown is the couple's real wedding (services/clientPortal.service.ts), whether Shaadi Shopping or a venue on Vivah OS
@@ -287,7 +288,7 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
     }
   };
 
-  const names = event.couple && (event.couple.brideName || event.couple.groomName) ? [event.couple.brideName, event.couple.groomName].filter(Boolean).join(' & ') : event.clientName;
+  const names = eventDisplayName(event.couple, event.clientName, 'Client');
   const days = daysToGo(event.primaryDate);
   const m = event.money;
   const paidPercent = m.agreed > 0 ? Math.min(100, Math.round((m.received / m.agreed) * 100)) : 0;

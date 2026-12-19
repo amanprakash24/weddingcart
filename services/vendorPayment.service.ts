@@ -16,6 +16,7 @@ import {
   type PaymentInput,
   type VendorTotals,
 } from '@/lib/vendor/vendorMoney';
+import { eventDisplayName } from '@/lib/wedding/eventNames';
 
 // Payments Shaadi Shopping makes to its vendors, and the vendor-wise money both dashboards show (25 Nov 2026). The arithmetic is in
 // lib/vendor/vendorMoney.ts; this file only loads the real records into it and writes new payment entries. It never changes an
@@ -139,7 +140,7 @@ function workView(a: Loaded, rates: Map<string, number | null>): WorkView {
     id: a.id,
     weddingId: a.weddingId,
     weddingNumber: w.weddingNumber,
-    coupleName: w.customer?.name || [w.couple?.brideName, w.couple?.groomName].filter(Boolean).join(' & ') || null,
+    coupleName: eventDisplayName(w.couple, w.customer?.name),
     // a service outside any function reads by what it is (PR A correction)
     functionName: ev ? ev.label || ev.type.charAt(0) + ev.type.slice(1).toLowerCase().replace(/_/g, ' ') : a.description || a.serviceCategory || 'Service',
     functionDate: (a.serviceDate ?? ev?.date ?? w.primaryDate).toISOString(),

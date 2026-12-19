@@ -19,6 +19,7 @@ import { indiaToday } from '@/lib/money/schedule';
 import { documentIssuer, ISSUER_BUSINESS_SELECT } from '@/lib/invoice/issuer';
 import { documentForWorkspaceInvoice } from '@/lib/invoice/document';
 import type { ReceiptIssuer } from '@/components/proposal/PaymentReceipt';
+import { eventDisplayName } from '@/lib/wedding/eventNames';
 
 export interface ClientDocumentLine {
   description: string;
@@ -287,7 +288,7 @@ export const clientPortalService = {
       return {
         id: wedding.id,
         weddingNumber: wedding.weddingNumber,
-        clientName: wedding.customerName || [couple?.brideName, couple?.groomName].filter(Boolean).join(' & ') || 'Client',
+        clientName: eventDisplayName(couple, wedding.customerName, 'Client'), // whose event it is first (lib/wedding/eventNames.ts)
         eventType: wedding.weddingType || 'Event',
         primaryDate: wedding.primaryDate.toISOString(),
         city: wedding.city,

@@ -11,6 +11,7 @@ import {
   type ActionTarget, type NextAction, type NextActionInput, type WeddingStage, type WeddingStageInfo,
 } from '@/lib/wedding/stage';
 import { eventLabel } from '@/lib/venue/enquiry';
+import { eventDisplayName } from '@/lib/wedding/eventNames';
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'neutral';
 
@@ -272,6 +273,7 @@ export function toNextActionInput(ws: WeddingWorkspace, now: Date): NextActionIn
     functionDates: ws.events.map((e) => e.date),
     now,
     coordinatorName: ws.wedding.coordinatorName,
+    eventKind: ws.wedding.weddingType,
     guestCount: ws.wedding.guestCount,
     couple: ws.couple ? { brideName: ws.couple.brideName, groomName: ws.couple.groomName } : null,
     tasks: realTasks(ws).map((t) => ({ title: t.title, status: t.status, priority: t.priority, dueAt: t.dueAt })),
@@ -290,10 +292,8 @@ export function toNextActionInput(ws: WeddingWorkspace, now: Date): NextActionIn
 }
 
 export function coupleTitle(ws: WeddingWorkspace): string {
-  const names = [ws.couple?.brideName, ws.couple?.groomName].map((n) => n?.trim()).filter(Boolean);
-  if (names.length > 0) return names.join(' & ');
-  const fallback = ws.wedding.customerName?.trim() || ws.finance.invoices.find((i) => i.clientName?.trim())?.clientName.trim();
-  if (fallback) return fallback;
+  const named = eventDisplayName(ws.couple, ws.wedding.customerName) ?? ws.finance.invoices.find((i) => i.clientName?.trim())?.clientName.trim();
+  if (named) return named;
   const when = dateWords(ws.wedding.primaryDate);
   return when ? `${eventLabel(ws.wedding.weddingType)} · ${when}` : eventLabel(ws.wedding.weddingType);
 }

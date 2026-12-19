@@ -3,6 +3,7 @@ import type { PipelineStage } from '@/generated/prisma/client';
 import { NOT_CANCELLED } from '@/lib/invoice/cancellation';
 import { eventLabel } from '@/lib/venue/enquiry';
 import { FUNCTION_TYPE_LABELS, type FunctionType } from '@/lib/wedding/functions';
+import { eventDisplayName } from '@/lib/wedding/eventNames';
 
 const OPEN_TASK_STATUSES = ['PENDING', 'IN_PROGRESS'] as const;
 
@@ -207,11 +208,10 @@ export const commandCenterService = {
     ];
 
     const events = upcomingEvents.map((event) => {
-      const coupleName = [event.wedding.couple?.brideName, event.wedding.couple?.groomName].filter(Boolean).join(' & ');
       return {
         id: event.id,
         weddingId: event.weddingId,
-        name: coupleName || event.wedding.customer?.name || event.wedding.weddingNumber,
+        name: eventDisplayName(event.wedding.couple, event.wedding.customer?.name, event.wedding.weddingNumber),
         type: `${eventLabel(event.wedding.weddingType)} · ${event.label || FUNCTION_TYPE_LABELS[event.type as FunctionType] || event.type}`, // 13 Dec 2026: "Birthday · Other" → the event's kind first
         date: dateValue(event.date),
         location: event.venueName || event.venueAddress || event.city,

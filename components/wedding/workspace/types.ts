@@ -221,6 +221,8 @@ export interface WeddingWorkspace {
     coordinatorId?: string | null;
     coordinatorName: string | null;
     customerName: string | null;
+    enquiredByName?: string | null; // who enquired: the customer's name, else the name on the enquiry it came from
+    customerPhone?: string | null; // the enquiry person's mobile (Wedding.customerPhone)
     createdAt: string;
     completedAt: string | null;
   };
