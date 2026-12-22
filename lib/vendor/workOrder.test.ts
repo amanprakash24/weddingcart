@@ -68,3 +68,11 @@ describe('adjustments after issue (PR 6)', () => {
     expect(checkAdjustment({ kind: 'INCREASE', amount: -5, reason: 'xyz' }, 45000, 0)).toMatchObject({ ok: false });
   });
 });
+
+test('a venue’s work order names the venue as the one who pays (22 Dec 2026)', async () => {
+  const { workOrderTerms, WORK_ORDER_TERMS } = await import('./workOrder');
+  expect(workOrderTerms(null)).toBe(WORK_ORDER_TERMS);
+  const t = workOrderTerms('City Lounge');
+  expect(t).toContain('Payments are made by City Lounge against this work order');
+  expect(t).not.toContain('Shaadi Shopping');
+});

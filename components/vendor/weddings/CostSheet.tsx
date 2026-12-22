@@ -102,7 +102,7 @@ export default function CostSheet({ weddingId }: { weddingId: string }) {
   }
 
   const s = sheet;
-  const nothing = s.rows.length === 0;
+  const nothing = s.rows.length === 0 && !s.vendors;
   return (
     <section aria-label="Cost sheet" className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -149,7 +149,7 @@ export default function CostSheet({ weddingId }: { weddingId: string }) {
           </dl>
           <p className="text-xs text-[var(--color-text-muted)]">
             {s.income ? `Received ${inr(s.income.received)} of ${inr(s.income.agreed)}; paid out ${inr(s.totals.paidOut)}` : `No agreement on record yet; paid out ${inr(s.totals.paidOut)}`}
-            {s.totals.stillOwed > 0 ? `; ${inr(s.totals.stillOwed)} still owed on bills` : ''}. Expected costs take the larger of your estimate and what is spent, per line.
+            {s.totals.stillOwed > 0 ? `; ${inr(s.totals.stillOwed)} still owed` : ''}. Expected costs take the larger of your estimate and what is spent, per line.
           </p>
 
           {nothing ? (
@@ -190,6 +190,16 @@ export default function CostSheet({ weddingId }: { weddingId: string }) {
                       </td>
                     </tr>
                   ))}
+                  {s.vendors && (
+                    <tr className="border-b border-[var(--color-border-subtle)] align-top">
+                      <th scope="row" className="py-2 pr-2 text-left font-normal">
+                        Vendors booked ({s.vendors.count})
+                        {s.vendors.owed > 0 && <span className="block text-xs text-[var(--color-text-muted)]">{inr(s.vendors.owed)} still owed</span>}
+                      </th>
+                      <td className="py-2 pr-2 text-right tabular-nums">—</td>
+                      <td className="py-2 text-right tabular-nums">{inr(s.vendors.cost)}</td>
+                    </tr>
+                  )}
                 </tbody>
                 <tfoot>
                   <tr className="font-semibold">

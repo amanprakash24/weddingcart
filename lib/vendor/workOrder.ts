@@ -13,6 +13,17 @@ export const WORK_ORDER_TERMS =
   'made once the work is completed and checked. Any change to the scope or the amount is made as a written adjustment to this ' +
   'work order.';
 
+// The same terms for work a venue books and pays itself (venue → vendor jobs, 22 Dec 2026): the venue is the one who pays and who
+// checks the work. Frozen into the work order's scope when it is issued, like Shaadi Shopping's.
+export function workOrderTerms(payer: string | null): string {
+  if (!payer) return WORK_ORDER_TERMS;
+  return (
+    `Deliver the service described above for this function, on the date and at the place shown. Confirm the timings with ${payer} ` +
+    `a day before. Payments are made by ${payer} against this work order; the final payment is made once the work is completed and ` +
+    'checked. Any change to the scope or the amount is made as a written adjustment to this work order.'
+  );
+}
+
 export interface WorkOrderScope {
   weddingNumber: string;
   coupleName: string | null;
@@ -40,7 +51,7 @@ export interface IssuableWorkOrder {
 }
 
 // The frozen figures + scope for a work order, or why one cannot be issued (the confirmation itself still goes ahead).
-export function buildWorkOrder(facts: AssignmentFacts, scope: Omit<WorkOrderScope, 'terms'>): { ok: true; value: IssuableWorkOrder } | { ok: false; reason: string } {
+export function buildWorkOrder(facts: AssignmentFacts, scope: Omit<WorkOrderScope, 'terms'>, terms: string = WORK_ORDER_TERMS): { ok: true; value: IssuableWorkOrder } | { ok: false; reason: string } {
   // An older payout keeps its own figures (a historical work order must match what was already settled); otherwise the model's terms.
   const t = assignmentTerms({ ...facts, workOrder: null });
   if (t.payable === null) {
@@ -59,7 +70,7 @@ export function buildWorkOrder(facts: AssignmentFacts, scope: Omit<WorkOrderScop
       commissionRate: t.pricingModel === 'COMMISSION' ? t.commissionRate : null,
       commissionAmount: t.pricingModel === 'COMMISSION' ? t.commission : null,
       margin: t.clientPrice - t.payable,
-      scope: { ...scope, terms: WORK_ORDER_TERMS },
+      scope: { ...scope, terms },
     },
   };
 }

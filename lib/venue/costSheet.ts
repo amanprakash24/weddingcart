@@ -14,6 +14,9 @@ export interface CostSheetInput {
   estimates: { category: ExpenseCategory; amount: number }[];
   expenses: { category: ExpenseCategory; amount: number }[]; // live only
   bills: { category: ExpenseCategory; amount: number; paidAmount: number }[]; // live (not cancelled) only
+  // Vivah OS vendors the business booked for this event (venue → vendor jobs, 22 Dec 2026): what their confirmed work costs, what is
+  // paid and what is still owed (lib/venue/vendorJob.ts jobCost). They have no estimate of their own: their cost is what was agreed.
+  vendors?: { count: number; cost: number; paid: number; owed: number };
 }
 
 export interface CostSheetRow {
@@ -28,6 +31,7 @@ export interface CostSheetRow {
 
 export interface CostSheet {
   rows: CostSheetRow[]; // in the fixed category order; only categories with an estimate or a cost
+  vendors: { count: number; cost: number; paid: number; owed: number } | null; // null: no vendor jobs on this event
   totals: { estimate: number; actual: number; expected: number; paidOut: number; stillOwed: number };
   income: { agreed: number; received: number; stillToCome: number } | null;
   result: {
@@ -67,10 +71,18 @@ export function buildCostSheet(input: CostSheetInput): CostSheet {
     }),
     { estimate: 0, actual: 0, expected: 0, paidOut: 0, stillOwed: 0 },
   );
+  const vendors = input.vendors && (input.vendors.count > 0 || input.vendors.cost > 0) ? input.vendors : null;
+  if (vendors) {
+    totals.actual += vendors.cost;
+    totals.expected += vendors.cost;
+    totals.paidOut += vendors.paid;
+    totals.stillOwed += vendors.owed;
+  }
 
   const income = input.income ? { agreed: input.income.agreed, received: input.income.received, stillToCome: Math.max(0, input.income.agreed - input.income.received) } : null;
   return {
     rows,
+    vendors,
     totals,
     income,
     result: {

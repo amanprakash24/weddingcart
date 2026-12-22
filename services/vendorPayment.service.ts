@@ -17,6 +17,7 @@ import {
   type VendorTotals,
 } from '@/lib/vendor/vendorMoney';
 import { eventDisplayName } from '@/lib/wedding/eventNames';
+import { acrossBookers } from '@/lib/vendor/vendorWorkEntry';
 
 // Payments Shaadi Shopping makes to its vendors, and the vendor-wise money both dashboards show (25 Nov 2026). The arithmetic is in
 // lib/vendor/vendorMoney.ts; this file only loads the real records into it and writes new payment entries. It never changes an
@@ -192,6 +193,7 @@ export interface VendorWorkView {
   paid: number;
   remaining: number | null;
   payments: { id: string; amount: number; paidOn: string; methodLabel: string; reference: string | null }[];
+  bookedBy?: string; // who booked and pays: "Shaadi Shopping" or the venue (22 Dec 2026)
 }
 
 function vendorWorkView(w: WorkView): VendorWorkView {
@@ -233,11 +235,15 @@ export const vendorPaymentService = {
   // The vendor's own view: every Shaadi Shopping work of theirs, across weddings. Only for people who may see the vendor's money.
   // Built for the vendor's eyes (money design rule 1, 25 Nov 2026): their payable amount, what they received and what is left —
   // never the couple's price, our commission or margin, staff notes or voided entries. Nothing else leaves the server.
+  // Since 22 Dec 2026 also the work venues booked them for, each read as that venue (lib/vendor/vendorWorkEntry.ts), named by `bookedBy`.
   async forVendor(vendorId: string): Promise<{ totals: VendorTotals; works: VendorWorkView[] }> {
-    const loaded = await loadAssignments({ vendorId });
-    const rates = await ratesFor(loaded.map((a) => a.vendor.categoryId));
-    const works = loaded.map((a) => workView(a, rates));
-    return { totals: vendorTotals(works.map((w) => w.money)), works: works.map(vendorWorkView) };
+    const parts = await acrossBookers(vendorId, async (by) => {
+      const loaded = await loadAssignments({ vendorId });
+      const rates = await ratesFor(loaded.map((a) => a.vendor.categoryId));
+      return loaded.map((a) => ({ work: workView(a, rates), bookedBy: by.name }));
+    });
+    parts.sort((a, b) => a.work.functionDate.localeCompare(b.work.functionDate));
+    return { totals: vendorTotals(parts.map((p) => p.work.money)), works: parts.map((p) => ({ ...vendorWorkView(p.work), bookedBy: p.bookedBy })) };
   },
 
   // Reconciliation (founder, read-only): every assignment's money with the facts the checks need — from the same calculation the

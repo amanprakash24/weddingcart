@@ -194,7 +194,8 @@ describe('venuePortalService.respond — the vendor answers a booking request (1
     const base = {
       vendorProfile: { findUnique: mock(async () => ({ vendorId: 'vendor-1', vendor: { id: 'vendor-1', name: 'Test Vendor', city: 'Patna', address: '', category: { name: 'Caterer' } } })) },
       vendorBooking: {
-        findFirst: mock(async ({ where }: { where: { vendorId: string } }) => (where.vendorId === bookingVendorId ? { id: 'vb-1', status, weddingId: 'wedding-1', weddingEvent: { weddingId: 'wedding-1' } } : null)),
+        // `wedding` answers lib/vendor/vendorWorkEntry.ts's "whose is this job" (a Shaadi Shopping event here)
+        findFirst: mock(async ({ where }: { where: { vendorId: string } }) => (where.vendorId === bookingVendorId ? { id: 'vb-1', status, weddingId: 'wedding-1', weddingEvent: { weddingId: 'wedding-1' }, wedding: { businessId: 'shaadi-shopping', business: { name: 'Shaadi Shopping' } } } : null)),
         findUnique: mock(async () => row),
         updateMany: mock(async () => ({ count: 1 })),
         update,
@@ -265,6 +266,8 @@ describe('venuePortalService.getDashboard — one vendor, and money only for tho
       vendorProfile: { findUnique: mock(async () => null) },
       vendor: { findUnique: mock(async ({ where }: { where: { id: string } }) => (where.id === 'vendor-1' ? { id: 'vendor-1', name: 'Test Vendor', city: 'Patna', address: '', category: { name: 'Caterer' } } : null)) },
       vendorBooking: { findMany: bookingFind },
+      // which businesses booked this vendor (lib/vendor/vendorWorkEntry.ts): Shaadi Shopping only, here
+      wedding: { findMany: mock(async () => [{ businessId: 'shaadi-shopping', business: { name: 'Shaadi Shopping' } }]) },
       document: { findMany: mock(async () => []) },
       approvalRequest: { findMany: mock(async () => [{ id: 'a-1', subjectType: 'VENDOR_BOOKING', title: null, status: 'PENDING', amount: 25000, weddingEventId: 'we-1' }]) },
       vendorAvailability: { findMany: mock(async () => []) },
