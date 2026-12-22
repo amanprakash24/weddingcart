@@ -32,7 +32,9 @@ export default function WorkOrderDocument({ wo, vendorName, showAmount, internal
     ['Guests', s.guestCount != null ? s.guestCount.toLocaleString('en-IN') : null],
   ];
   return (
-    <article className="mx-auto max-w-3xl bg-white p-6 text-[#2A1F1B] sm:p-10 print:p-0">
+    <article className="doc-print-only mx-auto max-w-3xl bg-white p-6 text-[#2A1F1B] sm:p-10 print:p-0">
+      {/* only the work order prints — not the app around it */}
+      <style>{`@media print { body * { visibility: hidden !important; } .doc-print-only, .doc-print-only * { visibility: visible !important; } .doc-print-only { position: absolute; left: 0; top: 0; width: 100%; margin: 0 !important; } }`}</style>
       <Letterhead
         issuer={issuer}
         title="WORK ORDER"

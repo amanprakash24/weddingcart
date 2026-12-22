@@ -1,3 +1,4 @@
+import { adjustmentLabel } from '@/lib/vendor/workOrder';
 import { Card, CardEmptyState } from '@/components/ui/Card';
 import StatusPill, { type PillStatus } from '@/components/ui/StatusPill';
 import type { VendorWorkView } from '@/services/vendorPayment.service';
@@ -28,12 +29,14 @@ function WorkCard({ work: w }: { work: VendorWorkView }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-[var(--color-text-primary)]">{w.coupleName ?? w.weddingNumber} — {w.functionName}</p>
-          <p className="text-xs text-[var(--color-text-muted)]">{w.weddingNumber} · {dayLabel(w.functionDate)}</p>
+          <p className="text-xs text-[var(--color-text-muted)]">{w.weddingNumber} · {dayLabel(w.functionDate)}{w.bookedBy && w.bookedBy !== 'Shaadi Shopping' ? ` · booked by ${w.bookedBy}` : ''}</p>
         </div>
         <StatusPill status={WORK_PILL[w.workStatus]}>{WORK_STATUS_WORDS[w.workStatus]}</StatusPill>
       </div>
 
       <dl className="mt-3 space-y-1 border-t border-[var(--color-border-subtle)] pt-2 text-xs text-[var(--color-text-muted)]">
+        {w.gst > 0 && <div className="flex items-center justify-between"><dt>Amount before GST</dt><dd className="tabular-nums">{orDash(w.taxable)}</dd></div>}
+        {w.gst > 0 && <div className="flex items-center justify-between"><dt>GST</dt><dd className="tabular-nums">{inr(w.gst)}</dd></div>}
         <div className="flex items-center justify-between font-medium text-[var(--color-text-secondary)]"><dt>{w.workStatus === 'AWAITING_VENDOR' ? 'You would be paid' : 'Your amount'}</dt><dd className="tabular-nums">{orDash(w.payable)}</dd></div>
         {(w.owed || w.paid > 0) && <div className="flex items-center justify-between"><dt>Received</dt><dd className="tabular-nums">{inr(w.paid)}</dd></div>}
       </dl>
@@ -47,11 +50,16 @@ function WorkCard({ work: w }: { work: VendorWorkView }) {
       {w.adjustments.length > 0 && (
         <ul className="mt-2 space-y-0.5 border-t border-[var(--color-border-subtle)] pt-2 text-xs text-[var(--color-text-muted)]">
           {w.adjustments.map((x) => (
-            <li key={x.id}>{ymdLabel(x.createdAt.slice(0, 10))} · {x.payableDelta > 0 ? '+' : '−'}{inr(Math.abs(x.payableDelta))} · {x.reason}</li>
+            <li key={x.id}><span className="font-semibold">{adjustmentLabel(x.kind)}</span> {x.payableDelta > 0 ? '+' : '−'}{inr(Math.abs(x.payableDelta))} · {x.reason} · {ymdLabel(x.createdAt.slice(0, 10))}</li>
           ))}
         </ul>
       )}
-      {w.vendorDone && w.workStatus !== 'COMPLETED' && <p className="mt-2 text-xs text-[var(--color-text-muted)]">You marked this work done — waiting for our check.</p>}
+      {w.vendorDone && w.workStatus !== 'COMPLETED' && <p className="mt-2 text-xs text-[var(--color-text-muted)]">You marked this work done — waiting for {w.bookedBy && w.bookedBy !== 'Shaadi Shopping' ? `${w.bookedBy}’s` : 'our'} check.</p>}
+      {w.invoice && (
+        <a href={`/vendor/invoices/${w.invoice.id}`} className="mr-4 mt-2 inline-flex min-h-10 items-center text-xs font-semibold text-[var(--color-primary-text)] underline">
+          Your invoice {w.invoice.number}{w.invoice.cancelled ? ' (cancelled)' : ''}
+        </a>
+      )}
       {w.workOrder && (
         <a href={`/vendor/work-orders/${w.workOrder.id}`} className="mt-2 inline-flex min-h-10 items-center text-xs font-semibold text-[var(--color-primary-text)] underline">
           Work order {w.workOrder.number}{w.workOrder.status === 'CANCELLED' ? ' (cancelled)' : ''}
@@ -72,6 +80,7 @@ function WorkCard({ work: w }: { work: VendorWorkView }) {
 }
 
 export default function VendorPaymentsScreen({ totals, works }: { totals: VendorTotals; works: VendorWorkView[] }) {
+  const byVenue = works.some((w) => w.bookedBy && w.bookedBy !== 'Shaadi Shopping'); // a venue booked them too (22 Dec 2026)
   // Declined / cancelled work is not owed: shown only if something was paid on it.
   const shown = works.filter((w) => w.owed || w.workStatus === 'AWAITING_VENDOR' || w.paid > 0);
   const waiting = shown.filter((w) => w.workStatus === 'AWAITING_VENDOR');
@@ -81,8 +90,8 @@ export default function VendorPaymentsScreen({ totals, works }: { totals: Vendor
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-3 sm:p-6">
       <header>
-        <h1 className="text-xl font-bold text-[var(--color-text-primary)]">Your money from Shaadi Shopping</h1>
-        <p className="text-sm text-[var(--color-text-muted)]">For the work Shaadi Shopping booked you for: your amount, what you have received and what is left.</p>
+        <h1 className="text-xl font-bold text-[var(--color-text-primary)]">{byVenue ? 'Your money from bookings' : 'Your money from Shaadi Shopping'}</h1>
+        <p className="text-sm text-[var(--color-text-muted)]">{byVenue ? 'For the work Shaadi Shopping or a venue booked you for: your amount, what you have received and what is left.' : 'For the work Shaadi Shopping booked you for: your amount, what you have received and what is left.'}</p>
       </header>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

@@ -8,6 +8,7 @@ import { PLATFORM_BUSINESS_ID } from '@/lib/ownership/owned';
 import { adjustmentLabel, buildWorkOrder, workOrderTerms, checkAdjustment, checkPricing, vendorWorkOrderView, type AdjustmentInput, type PricingInput, type VendorWorkOrderView, type WorkOrderScope } from '@/lib/vendor/workOrder';
 import { eventDisplayName } from '@/lib/wedding/eventNames';
 import { asVendorWorkOrder } from '@/lib/vendor/vendorWorkEntry';
+import { vendorInvoiceService } from '@/services/vendorInvoice.service';
 
 // Vendor work orders and pricing models (money design v1, PR 4, 25 Nov 2026). The rules are in lib/vendor/workOrder.ts; this loads the
 // records and writes. A work order is issued inside the same transaction that confirms the assignment, so it exists exactly when the
@@ -149,6 +150,9 @@ export const vendorWorkOrderService = {
       },
     });
     await tx.activityLog.create({ data: { type: 'STATUS_CHANGED', summary: `Work order ${number} issued to ${vendor.name}: ${inr(v.vendorPayable)} for ${scope.functionName}${opts.historical ? ' (issued later for an earlier confirmation)' : ''}`, wedding: { connect: { id: wedding.id } }, vendorBooking: { connect: { id: b.id } }, ...(actorId ? { performedBy: { connect: { id: actorId } } } : {}) } });
+    // The vendor accepted at the agreed amount: from now on it is an invoice — theirs, from their own profile (22 Dec 2026). Not for a
+    // historical work order: GST on top would change an amount the founder already checked in the preview.
+    if (!opts.historical) await vendorInvoiceService.issueInTx(tx, b.id, actorId);
     return { issued: true as const, workOrder };
   },
 
@@ -211,14 +215,15 @@ export const vendorWorkOrderService = {
       await tx.$queryRaw`SELECT id FROM vendor_bookings WHERE id = ${vendorBookingId} FOR UPDATE`;
       const b = await tx.vendorBooking.findFirst({
         where: { id: vendorBookingId, weddingId },
-        include: { vendor: { select: { name: true } }, workOrder: { include: { adjustments: { select: { payableDelta: true } } } }, vendorPayments: { select: { amount: true, voidedAt: true } }, payouts: { select: { status: true, netAmount: true } } },
+        include: { vendor: { select: { name: true } }, workOrder: { include: { adjustments: { select: { payableDelta: true } } } }, vendorPayments: { select: { amount: true, voidedAt: true } }, payouts: { select: { status: true, netAmount: true } }, vendorInvoice: { select: { status: true, gstRate: true } } },
       });
       if (!b) throw new NotFoundError('VendorBooking', vendorBookingId);
       if (!b.vendor) throw new ConflictError('This service is arranged by Shaadi Shopping — it has no work order to adjust');
       if (!b.workOrder || b.workOrder.status !== 'ISSUED') throw new ConflictError('There is no issued work order for this work — change the price directly while it is not yet confirmed');
       const payableNow = b.workOrder.vendorPayable + b.workOrder.adjustments.reduce((n, x) => n + x.payableDelta, 0);
       const paid = b.vendorPayments.filter((p) => p.voidedAt === null).reduce((n, p) => n + p.amount, 0) + b.payouts.filter((p) => p.status === 'PAID').reduce((n, p) => n + p.netAmount, 0);
-      const c = checkAdjustment(input, payableNow, paid);
+      const gstRate = b.vendorInvoice?.status === 'ISSUED' ? b.vendorInvoice.gstRate : null;
+      const c = checkAdjustment(input, payableNow, paid, gstRate);
       if (!c.ok) throw new ValidationError(c.error);
       await auditAs(tx, actorId, c.value.reason);
       const adj = await tx.workOrderAdjustment.create({ data: { workOrder: { connect: { id: b.workOrder.id } }, kind: c.value.kind, payableDelta: c.value.payableDelta, clientPriceDelta: c.value.clientPriceDelta, reason: c.value.reason, createdById: actorId } });
@@ -240,6 +245,7 @@ export const vendorWorkOrderService = {
   async cancelInTx(tx: Tx, vendorBookingId: string, actorId: string | null, reason: string) {
     const wo = await tx.vendorWorkOrder.findUnique({ where: { vendorBookingId } });
     if (!wo || wo.status !== 'ISSUED') return null;
+    await vendorInvoiceService.cancelInTx(tx, vendorBookingId, actorId, reason); // the vendor's invoice goes with it
     // awaited here, not returned: a returned query runs lazily, outside the caller's business scope (found 22 Dec 2026 with a venue's job)
     return await tx.vendorWorkOrder.update({ where: { id: wo.id }, data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledById: actorId, cancelReason: reason.trim() || 'Assignment cancelled' } });
   },

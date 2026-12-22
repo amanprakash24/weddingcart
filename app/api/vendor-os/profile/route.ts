@@ -10,7 +10,7 @@ const handleGET = () => profileRoute(() => venueProfileService.get());
 
 async function handlePUT(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
-  return profileRoute(() => venueProfileService.update({ name: body?.name, gstin: body?.gstin, address: body?.address, email: body?.email }));
+  return profileRoute(() => venueProfileService.update({ name: body?.name, gstin: body?.gstin, gstRate: body?.gstRate, address: body?.address, email: body?.email }));
 }
 
 export const GET = venueScoped(handleGET, MEMBER);

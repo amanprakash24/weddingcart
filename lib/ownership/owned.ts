@@ -37,7 +37,7 @@ export type OwnedModel = (typeof OWNED_MODELS)[number];
 export const CHILD_MODELS = [
   'ConsultationVendorSelection', 'BookingItem', 'InvoiceItem', 'QuotationItem', 'LeadInsight', 'Couple', 'WeddingEvent', 'Guest',
   'GuestFunctionResponse', 'VendorEnquiry', 'VendorBooking', 'TimelineMilestone', 'Document', 'Task', 'ActivityLog', 'ApprovalRequest',
-  'PaymentLink', 'Payout', 'PaymentSubmission', 'PaymentInstalment', 'CoupleVendor', 'VendorQuoteRequest', 'VendorQuoteFunction', 'WeddingMember', 'CoupleChecklistItem', 'CoupleBudgetCategory', 'CoupleExpense', 'VendorPayment', 'VendorWorkOrder', 'WorkOrderAdjustment', 'CreditNote', 'ConfirmationLine', 'VendorQuoteLine',
+  'PaymentLink', 'Payout', 'PaymentSubmission', 'PaymentInstalment', 'CoupleVendor', 'VendorQuoteRequest', 'VendorQuoteFunction', 'WeddingMember', 'CoupleChecklistItem', 'CoupleBudgetCategory', 'CoupleExpense', 'VendorPayment', 'VendorWorkOrder', 'VendorInvoice', 'WorkOrderAdjustment', 'CreditNote', 'ConfirmationLine', 'VendorQuoteLine',
   'InvoiceCancellation', 'ChangeRequest', 'ChangeRequestApproval', // invoice lifecycle (6 Dec 2026)
   'QuotationEarlierLink', // a shared quotation link kept when another is made (6 Dec 2026)
 ] as const;
@@ -91,6 +91,7 @@ export const PARENT_LINKS: Record<OwnedModel | ChildModel, ParentLink[]> = {
   Payout: [link('vendorBooking', 'VendorBooking')],
   VendorPayment: [link('vendorBooking', 'VendorBooking')],
   VendorWorkOrder: [link('vendorBooking', 'VendorBooking')],
+  VendorInvoice: [link('vendorBooking', 'VendorBooking'), link('workOrder', 'VendorWorkOrder')], // the vendor's invoice for one job (22 Dec 2026)
   WorkOrderAdjustment: [link('workOrder', 'VendorWorkOrder')],
   CreditNote: [link('invoice', 'Invoice')],
   ConfirmationLine: [link('confirmation', 'Confirmation')],

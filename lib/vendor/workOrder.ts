@@ -146,12 +146,16 @@ export function checkPricing(input: PricingInput, clientPrice: number): { ok: tr
 
 // ---- Adjustments after issue (PR 6) ----
 
+// 22 Dec 2026: in plain words, "Extra" and "Deduction" — each with a compulsory note the vendor sees. The other two kinds stay for
+// Shaadi Shopping's older screens and records.
 export const ADJUSTMENT_KINDS = [
+  { id: 'EXTRA_WORK', label: 'Extra', sign: 1 },
+  { id: 'DECREASE', label: 'Deduction', sign: -1 },
   { id: 'INCREASE', label: 'Price increase', sign: 1 },
-  { id: 'EXTRA_WORK', label: 'Extra work', sign: 1 },
-  { id: 'DECREASE', label: 'Price decrease', sign: -1 },
   { id: 'CANCELLATION', label: 'Part cancelled', sign: -1 },
 ] as const;
+// What a venue offers: just the two.
+export const SIMPLE_ADJUSTMENT_KINDS = ['EXTRA_WORK', 'DECREASE'] as const;
 export type AdjustmentKindId = (typeof ADJUSTMENT_KINDS)[number]['id'];
 export const adjustmentLabel = (id: string) => ADJUSTMENT_KINDS.find((k) => k.id === id)?.label ?? id;
 
@@ -163,7 +167,8 @@ export interface AdjustmentInput {
 }
 
 // `payableNow` / `paid`: what the vendor's amount is now and what was already paid — an adjustment never takes it below what was paid.
-export function checkAdjustment(input: AdjustmentInput, payableNow: number, paid: number): { ok: true; value: { kind: AdjustmentKindId; payableDelta: number; clientPriceDelta: number; reason: string } } | { ok: false; error: string } {
+// `gstRate`: the GST on the vendor's invoice — what was paid is compared with the amount plus its GST (22 Dec 2026).
+export function checkAdjustment(input: AdjustmentInput, payableNow: number, paid: number, gstRate: number | null = null): { ok: true; value: { kind: AdjustmentKindId; payableDelta: number; clientPriceDelta: number; reason: string } } | { ok: false; error: string } {
   const kind = ADJUSTMENT_KINDS.find((k) => k.id === input.kind);
   if (!kind) return { ok: false, error: 'Choose what kind of change this is' };
   const amount = typeof input.amount === 'number' ? input.amount : Number(String(input.amount ?? '').replace(/[,\s₹]/g, ''));
@@ -171,9 +176,11 @@ export function checkAdjustment(input: AdjustmentInput, payableNow: number, paid
   const rawClient = input.clientPriceDelta === undefined || input.clientPriceDelta === null || input.clientPriceDelta === '' ? 0 : Number(String(input.clientPriceDelta).replace(/[,\s₹]/g, ''));
   if (!Number.isInteger(rawClient)) return { ok: false, error: 'The change to the couple’s price should be whole rupees (use − for less)' };
   const reason = typeof input.reason === 'string' ? input.reason.replace(/\s+/g, ' ').trim() : '';
-  if (reason.length < 3) return { ok: false, error: 'Say why the amount changes — the vendor sees this' };
+  if (reason.length < 3) return { ok: false, error: 'A note is needed — say why the amount changes (the vendor sees it)' };
   if (reason.length > 300) return { ok: false, error: 'Keep the reason under 300 characters' };
   const payableDelta = kind.sign * amount;
-  if (payableNow + payableDelta < paid) return { ok: false, error: `That would take the vendor’s amount to ₹${(payableNow + payableDelta).toLocaleString('en-IN')}, below the ₹${paid.toLocaleString('en-IN')} already paid` };
+  const after = payableNow + payableDelta;
+  const afterWithGst = after + (gstRate ? Math.round((after * gstRate) / 100) : 0);
+  if (afterWithGst < paid) return { ok: false, error: `That would take the vendor’s amount to ₹${afterWithGst.toLocaleString('en-IN')}${gstRate ? ' with GST' : ''}, below the ₹${paid.toLocaleString('en-IN')} already paid` };
   return { ok: true, value: { kind: kind.id, payableDelta, clientPriceDelta: rawClient, reason } };
 }
