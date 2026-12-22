@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import type { Prisma } from '@/generated/prisma/client';
 import { NotFoundError } from '@/lib/errors';
 import { PLATFORM_SCOPE, runAsSystem, runInScope, type Scope } from '@/lib/ownership/scope';
 import { PLATFORM_BUSINESS_ID } from '@/lib/ownership/owned';
@@ -60,4 +61,24 @@ export async function asVendorWorkOrder<T>(workOrderId: string, vendorId: string
   const businessId = found.vendorBooking.wedding.businessId;
   const booker = { businessId, name: businessId === PLATFORM_BUSINESS_ID ? 'Shaadi Shopping' : (found.vendorBooking.wedding.business?.name ?? 'A venue') };
   return runInScope(bookerScope(businessId), () => fn(booker));
+}
+
+/** The same lookup for one of the vendor's own invoices (22 Dec 2026). */
+export async function asVendorInvoice<T>(invoiceId: string, vendorId: string, fn: (booker: Booker) => Promise<T>): Promise<T> {
+  const found = await runAsSystem('vendor: whose is this invoice of theirs', () =>
+    prisma.vendorInvoice.findFirst({ where: { id: invoiceId, vendorId }, select: { vendorBooking: { select: { wedding: { select: { businessId: true, business: { select: { name: true } } } } } } } })
+  );
+  if (!vendorId || !found) throw new NotFoundError('VendorInvoice', invoiceId);
+  const businessId = found.vendorBooking.wedding.businessId;
+  const booker = { businessId, name: businessId === PLATFORM_BUSINESS_ID ? 'Shaadi Shopping' : (found.vendorBooking.wedding.business?.name ?? 'A venue') };
+  return runInScope(bookerScope(businessId), () => fn(booker));
+}
+
+/** The highest number in a vendor's own invoice series so far. The series is the VENDOR'S (one for every business that booked them),
+ *  so it is read across all of them — only the number, in the caller's transaction, under its advisory lock on the bucket. */
+export async function lastVendorBillNumber(tx: Prisma.TransactionClient, bucket: string): Promise<string | null> {
+  const [last] = await runAsSystem('vendor: last number in this vendor’s own invoice series', () =>
+    tx.vendorInvoice.findMany({ where: { number: { startsWith: bucket } }, orderBy: { number: 'desc' }, take: 1, select: { number: true } })
+  );
+  return last?.number ?? null;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { assignmentMoney, checkPayment, checkVoidReason, moneyTotals, vendorTotals, workStatusOf, type AssignmentFacts } from './vendorMoney';
+import { gstOn, assignmentMoney, checkPayment, checkVoidReason, moneyTotals, vendorTotals, workStatusOf, type AssignmentFacts } from './vendorMoney';
 
 const work = (over: Partial<AssignmentFacts> = {}): AssignmentFacts => ({
   id: 'w1',
@@ -15,7 +15,7 @@ const work = (over: Partial<AssignmentFacts> = {}): AssignmentFacts => ({
 describe('one work', () => {
   test('confirmed, nothing paid yet: owed, never ₹0 (the bug of 25 Nov 2026)', () => {
     expect(assignmentMoney(work())).toEqual({
-      id: 'w1', workStatus: 'NOT_STARTED', owed: true, pricingModel: 'COMMISSION', workOrderIssued: false, workValue: 10000, commissionRate: 10, commission: 1000, commissionIsEstimate: true, margin: 1000, net: 9000, paid: 0, remaining: 9000, payable: 9000,
+      id: 'w1', workStatus: 'NOT_STARTED', owed: true, pricingModel: 'COMMISSION', workOrderIssued: false, workValue: 10000, commissionRate: 10, commission: 1000, commissionIsEstimate: true, margin: 1000, net: 9000, paid: 0, remaining: 9000, payable: 9000, taxable: 9000, gst: 0, gstRate: null,
     });
   });
 
@@ -135,4 +135,11 @@ describe('pricing models and work orders (money design v1, PR 4)', () => {
     const rows = [assignmentMoney(work({ id: 'c', agreedPrice: 10000 })), assignmentMoney(work({ id: 'f', agreedPrice: 100000, pricingModel: 'FIXED', vendorPrice: 80000 }))];
     expect(moneyTotals(rows)).toMatchObject({ workValue: 110000, commission: 1000, margin: 21000, net: 89000 });
   });
+});
+
+test('GST on the vendor’s invoice is added on top of their amount (22 Dec 2026)', () => {
+  const fixed = work({ pricingModel: 'FIXED', vendorPrice: 25000, gstRate: 18, payments: [{ amount: 10000, voided: false }] });
+  expect(assignmentMoney(fixed)).toMatchObject({ taxable: 25000, gst: 4500, gstRate: 18, payable: 29500, net: 29500, paid: 10000, remaining: 19500, margin: -15000 });
+  expect(assignmentMoney(work({ pricingModel: 'FIXED', vendorPrice: 25000, gstRate: 0 }))).toMatchObject({ gst: 0, payable: 25000 });
+  expect(gstOn(1001, 5)).toBe(50);
 });

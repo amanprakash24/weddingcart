@@ -34,7 +34,11 @@ const assignmentInclude = {
   payouts: { select: { id: true, status: true, grossAmount: true, commissionRate: true, commissionAmount: true, netAmount: true, paidAt: true } },
   workOrder: { select: { id: true, number: true, status: true, pricingModel: true, vendorPayable: true, clientPrice: true, commissionRate: true, commissionAmount: true, adjustments: { orderBy: { createdAt: 'asc' }, select: { id: true, kind: true, payableDelta: true, clientPriceDelta: true, reason: true, createdAt: true } } } },
   vendorPayments: { orderBy: [{ paidOn: 'asc' }, { createdAt: 'asc' }] },
+  vendorInvoice: { select: { id: true, number: true, status: true, gstRate: true } }, // the vendor's own invoice (22 Dec 2026)
 } satisfies Prisma.VendorBookingInclude;
+
+// The GST on top of a work: its live vendor invoice's rate (22 Dec 2026); none without one.
+const liveGstRate = (inv: { status: string; gstRate: number } | null | undefined) => (inv && inv.status === 'ISSUED' ? inv.gstRate : null);
 
 type Loaded = Awaited<ReturnType<typeof loadAssignments>>[number];
 
@@ -100,6 +104,7 @@ export interface WorkView {
   adjustments: { id: string; kind: string; payableDelta: number; clientPriceDelta: number; reason: string; createdAt: string }[];
   vendorDoneAt: string | null;
   vendorDoneNote: string | null;
+  vendorInvoice: { id: string; number: string; status: string; gstRate: number } | null; // the vendor's own invoice (22 Dec 2026)
 }
 
 export interface VendorGroup {
@@ -120,6 +125,7 @@ function workView(a: Loaded, rates: Map<string, number | null>): WorkView {
     pricingModel: a.pricingModel, vendorPrice: a.vendorPrice, workOrder: a.workOrder, vendorDone: a.vendorDoneAt !== null, currentRate: rates.get(a.vendor.categoryId) ?? null,
     payout: payout ? { status: payout.status, commissionRate: payout.commissionRate, commissionAmount: payout.commissionAmount, netAmount: payout.netAmount } : null,
     payments: a.vendorPayments.map((p) => ({ amount: p.amount, voided: p.voidedAt !== null })),
+    gstRate: liveGstRate(a.vendorInvoice),
   });
   const payments: PaymentEntryView[] = a.vendorPayments.map((p) => ({
     id: p.id,
@@ -161,6 +167,7 @@ function workView(a: Loaded, rates: Map<string, number | null>): WorkView {
     adjustments: (a.workOrder?.adjustments ?? []).map((x) => ({ id: x.id, kind: x.kind, payableDelta: x.payableDelta, clientPriceDelta: x.clientPriceDelta, reason: x.reason, createdAt: x.createdAt.toISOString() })),
     vendorDoneAt: a.vendorDoneAt?.toISOString() ?? null,
     vendorDoneNote: a.vendorDoneNote,
+    vendorInvoice: a.vendorInvoice ? { id: a.vendorInvoice.id, number: a.vendorInvoice.number, status: a.vendorInvoice.status, gstRate: a.vendorInvoice.gstRate } : null,
   };
 }
 
@@ -193,6 +200,9 @@ export interface VendorWorkView {
   paid: number;
   remaining: number | null;
   payments: { id: string; amount: number; paidOn: string; methodLabel: string; reference: string | null }[];
+  taxable: number | null; // their amount before GST
+  gst: number; // GST on top (their own invoice)
+  invoice: { id: string; number: string; cancelled: boolean } | null;
   bookedBy?: string; // who booked and pays: "Shaadi Shopping" or the venue (22 Dec 2026)
 }
 
@@ -212,6 +222,9 @@ function vendorWorkView(w: WorkView): VendorWorkView {
     paid: w.money.paid,
     remaining: w.money.owed ? w.money.remaining : w.money.paid > 0 ? -w.money.paid : 0,
     payments: w.payments.filter((p) => !p.voided).map((p) => ({ id: p.id, amount: p.amount, paidOn: p.paidOn, methodLabel: p.methodLabel, reference: p.reference })),
+    taxable: w.money.taxable,
+    gst: w.money.gst,
+    invoice: w.vendorInvoice ? { id: w.vendorInvoice.id, number: w.vendorInvoice.number, cancelled: w.vendorInvoice.status === 'CANCELLED' } : null,
   };
 }
 
@@ -263,7 +276,7 @@ export const vendorPaymentService = {
   async companyTotals(): Promise<{ outstanding: number; worksLeft: number; unknownWorks: number; ledgerPaid: number; settledLedgerCommission: number }> {
     const loaded = (await prisma.vendorBooking.findMany({
       where: { provider: 'VENDOR', OR: [{ status: { in: ['CONFIRMED', 'COMPLETED'] } }, { vendorPayments: { some: { voidedAt: null } } }] },
-      include: { vendor: { select: { categoryId: true } }, payouts: true, workOrder: { include: { adjustments: true } }, vendorPayments: { select: { amount: true, voidedAt: true } } },
+      include: { vendor: { select: { categoryId: true } }, payouts: true, workOrder: { include: { adjustments: true } }, vendorPayments: { select: { amount: true, voidedAt: true } }, vendorInvoice: { select: { status: true, gstRate: true } } },
     })).flatMap((a) => (a.vendor ? [{ ...a, vendor: a.vendor }] : []));
     const rates = await ratesFor(loaded.map((a) => a.vendor.categoryId));
     let outstanding = 0, worksLeft = 0, unknownWorks = 0, ledgerPaid = 0, settledLedgerCommission = 0;
@@ -277,6 +290,7 @@ export const vendorPaymentService = {
         pricingModel: a.pricingModel, vendorPrice: a.vendorPrice, workOrder: a.workOrder, vendorDone: a.vendorDoneAt !== null, currentRate: rates.get(a.vendor.categoryId) ?? null,
         payout: payout ? { status: payout.status, commissionRate: payout.commissionRate, commissionAmount: payout.commissionAmount, netAmount: payout.netAmount } : null,
         payments: a.vendorPayments.map((p) => ({ amount: p.amount, voided: p.voidedAt !== null })),
+        gstRate: liveGstRate(a.vendorInvoice),
       });
       const ledger = a.vendorPayments.filter((p) => p.voidedAt === null).reduce((s, p) => s + p.amount, 0);
       ledgerPaid += ledger;
@@ -298,7 +312,7 @@ export const vendorPaymentService = {
       await tx.$queryRaw`SELECT id FROM vendor_bookings WHERE id = ${vendorBookingId} FOR UPDATE`;
       const a = await tx.vendorBooking.findFirst({
         where: { id: vendorBookingId, weddingId },
-        include: { vendor: { select: { id: true, name: true, categoryId: true } }, payouts: true, workOrder: { include: { adjustments: true } }, vendorPayments: { select: { amount: true, voidedAt: true } } },
+        include: { vendor: { select: { id: true, name: true, categoryId: true } }, payouts: true, workOrder: { include: { adjustments: true } }, vendorPayments: { select: { amount: true, voidedAt: true } }, vendorInvoice: { select: { status: true, gstRate: true } } },
       });
       if (!a) throw new NotFoundError('VendorBooking', vendorBookingId);
       if (!a.vendor || !a.vendorId) throw new ConflictError('This service is arranged by Shaadi Shopping — there is no vendor to pay');
@@ -316,13 +330,14 @@ export const vendorPaymentService = {
         pricingModel: a.pricingModel, vendorPrice: a.vendorPrice, workOrder: a.workOrder, vendorDone: a.vendorDoneAt !== null, currentRate: rates.get(vendor.categoryId) ?? null,
         payout: payout ? { status: payout.status, commissionRate: payout.commissionRate, commissionAmount: payout.commissionAmount, netAmount: payout.netAmount } : null,
         payments: a.vendorPayments.map((p) => ({ amount: p.amount, voided: p.voidedAt !== null })),
+        gstRate: liveGstRate(a.vendorInvoice),
       });
       const c = checkPayment(input, money.remaining, indiaToday());
       // The final payment waits for the work to be verified (money design v1, PR 6, decision 4) — or a reason to pay now, recorded.
       const override = typeof input.finalOverrideReason === 'string' ? input.finalOverrideReason.replace(/\s+/g, ' ').trim() : '';
       const isFinal = c.ok && money.remaining !== null && c.value.amount === money.remaining;
       if (c.ok && isFinal && a.status !== 'COMPLETED' && override.length < 3) {
-        throw new ValidationError('This is the final payment and the work is not verified yet — mark it completed first, or give a reason to pay now');
+        throw new ValidationError('This is the final payment and the work is not checked yet — check the work first (Work checked), or give a reason to pay now');
       }
       if (!c.ok) throw new ValidationError(c.error);
       const overridden = isFinal && a.status !== 'COMPLETED';
