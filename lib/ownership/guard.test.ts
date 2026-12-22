@@ -145,7 +145,7 @@ describe('code that could bypass the guard', () => {
     //  • services/platformMatch.service.ts — decision D4: is this venue's new couple one Shaadi Shopping already brought to it?
     //  • lib/quotation/proposalEntry.ts — the couple's link carries only a token: whose quotation is it (owner id only)?
     //  • lib/guest/rsvpEntry.ts — a guest's RSVP link carries only a token: whose wedding is the guest on (owner id only)?
-    const ALLOWED: string[] = ['/lib/prisma.ts', '/services/platformMatch.service.ts', '/lib/quotation/proposalEntry.ts', '/lib/customer/coupleEntry.ts', '/lib/guest/rsvpEntry.ts'];
+    const ALLOWED: string[] = ['/lib/prisma.ts', '/services/platformMatch.service.ts', '/lib/quotation/proposalEntry.ts', '/lib/customer/coupleEntry.ts', '/lib/guest/rsvpEntry.ts', '/lib/vendor/vendorWorkEntry.ts']; // vendorWorkEntry: a vendor's own jobs from every business that booked them (22 Dec 2026)
     const users = source.filter((f) => /runAsSystem\(|kind: 'SYSTEM'/.test(readFileSync(f, 'utf8'))).map((f) => f.slice(root.length).replace(/\\/g, '/'));
     expect(users.filter((f) => !f.startsWith('/lib/ownership/')).sort()).toEqual([...ALLOWED].sort());
   });

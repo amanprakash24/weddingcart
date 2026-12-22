@@ -5,6 +5,7 @@ import { ownBusinessId } from '@/lib/ownership/business';
 import { effectiveScope } from '@/lib/ownership/scope';
 import { loadAgreementMoney } from '@/services/agreement.service';
 import { venueCollectionsService } from '@/services/venueCollections.service';
+import { venueVendorJobService } from '@/services/venueVendorJob.service';
 import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, isMonth, istToday, monthLabel, monthRange, type ExpenseCategory } from '@/lib/venue/expense';
 import { buildCostSheet, monthCash, validateEstimates, type CostSheet } from '@/lib/venue/costSheet';
 
@@ -37,10 +38,17 @@ export interface VenueCostSheetDeps {
   db: typeof prisma;
   agreement: typeof loadAgreementMoney;
   collections: () => ReturnType<typeof venueCollectionsService.rows>;
+  vendorJobs: (weddingId: string) => Promise<{ count: number; cost: number; paid: number; owed: number }>;
   now: () => Date;
 }
 
-const defaultDeps = (): VenueCostSheetDeps => ({ db: prisma, agreement: loadAgreementMoney, collections: () => venueCollectionsService.rows(), now: () => new Date() });
+// The event's Vivah OS vendor jobs, as costs (venue → vendor jobs, 22 Dec 2026).
+async function vendorJobTotals(weddingId: string) {
+  const { jobs, totals } = await venueVendorJobService.list(weddingId);
+  return { count: jobs.filter((j) => j.standing !== 'CANCELLED' && j.standing !== 'DECLINED').length, ...totals };
+}
+
+const defaultDeps = (): VenueCostSheetDeps => ({ db: prisma, agreement: loadAgreementMoney, collections: () => venueCollectionsService.rows(), vendorJobs: vendorJobTotals, now: () => new Date() });
 
 const asDate = (ymd: string) => new Date(`${ymd}T00:00:00Z`);
 const istDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
@@ -72,15 +80,16 @@ export function createVenueCostSheetService(deps: VenueCostSheetDeps = defaultDe
       ownBusinessId();
       const w = await booking(weddingId);
       const quotationId = w.sourceBooking?.quotationId ?? null;
-      const [estimates, expenses, bills, agreement] = await Promise.all([
+      const [estimates, expenses, bills, agreement, vendors] = await Promise.all([
         db.costEstimateLine.findMany({ where: { weddingId }, select: { category: true, amount: true } }),
         db.expense.findMany({ where: { weddingId, reversedAt: null }, select: { category: true, amount: true } }),
         db.supplierBill.findMany({ where: { weddingId, cancelledAt: null }, select: { category: true, amount: true, paidAmount: true } }),
         quotationId ? deps.agreement(quotationId, deps.now()) : null,
+        deps.vendorJobs(weddingId),
       ]);
       // Income only from an agreement that exists — a quotation nobody has paid against is a preview, not money agreed.
       const income = agreement?.exists ? { agreed: agreement.agreementTotal, received: agreement.received } : null;
-      const sheet = buildCostSheet({ income, estimates, expenses, bills });
+      const sheet = buildCostSheet({ income, estimates, expenses, bills, vendors });
       const open = w.status !== 'COMPLETED' && w.status !== 'CANCELLED';
       const est = new Map(estimates.map((e) => [e.category, e.amount]));
       const name = w.sourceBooking?.name?.trim() || 'Booking';

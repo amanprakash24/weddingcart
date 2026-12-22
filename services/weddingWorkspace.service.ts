@@ -275,7 +275,7 @@ async function createVendorBookingInTx(
   tx: Prisma.TransactionClient,
   weddingId: string,
   // weddingEventId null = a service not part of any function; `service` carries what it is over to a replacement vendor (PR A correction)
-  input: { weddingEventId: string | null; vendorId: string; agreedPrice: number; service?: { quotationItemId: string | null; description: string | null; serviceCategory: string | null; serviceDate: Date | null } },
+  input: { weddingEventId: string | null; vendorId: string; agreedPrice: number; service?: { quotationItemId: string | null; description: string | null; serviceCategory: string | null; serviceDate: Date | null }; fixedVendorPrice?: number },
   vendorName: string,
   actorId: string | null,
   logSummary?: string
@@ -288,6 +288,8 @@ async function createVendorBookingInTx(
       agreedPrice: input.agreedPrice,
       status: 'PENDING_VENDOR_CONFIRMATION',
       ...(input.service ?? {}),
+      // A venue's own job (22 Dec 2026): the venue pays one fixed amount it typed; no commission (decision 3).
+      ...(input.fixedVendorPrice !== undefined ? { pricingModel: 'FIXED' as const, vendorPrice: input.fixedVendorPrice } : {}),
     },
     tx
   );
@@ -305,7 +307,7 @@ async function createVendorBookingInTx(
   await activityLogRepository.create(
     {
       type: ActivityType.STATUS_CHANGED,
-      summary: logSummary ?? `Vendor booking added: ${vendorName} (${inr(input.agreedPrice)}), pending confirmation`,
+      summary: logSummary ?? `Vendor booking added: ${vendorName} (${inr(input.fixedVendorPrice ?? input.agreedPrice)}), pending confirmation`,
       wedding: { connect: { id: weddingId } },
       vendorBooking: { connect: { id: vendorBooking.id } },
       performedBy: actorId ? { connect: { id: actorId } } : undefined,
@@ -1050,7 +1052,8 @@ export const weddingWorkspaceService = {
     weddingId: string,
     // resolvesTaskId: the "Assign a vendor for …" task this booking answers — it closes when the booking is made.
     // weddingEventId null = a service not part of any function (PR A correction, 2 Dec 2026: Assign a vendor works for those too).
-    input: { weddingEventId: string | null; vendorId: string; agreedPrice: number; resolvesTaskId?: string },
+    // venueJob (22 Dec 2026): a venue books a Vivah OS vendor for its own event — what it is and the fixed amount the venue pays.
+    input: { weddingEventId: string | null; vendorId: string; agreedPrice: number; resolvesTaskId?: string; venueJob?: { serviceCategory: string; description: string | null; vendorPrice: number } },
     actorId: string | null
   ) {
     const wedding = await findWeddingOrThrow(weddingId);
@@ -1072,11 +1075,15 @@ export const weddingWorkspaceService = {
     if (!vendor) throw new NotFoundError('Vendor', input.vendorId);
 
     // The quoted line this answers keeps what it is — its words, category and day — on the new service (PR A).
-    const service = serviceName ? await quotedLineFacts(wedding.sourceBookingId, serviceName) : undefined;
+    const service = serviceName
+      ? await quotedLineFacts(wedding.sourceBookingId, serviceName)
+      : input.venueJob
+        ? { quotationItemId: null, description: input.venueJob.description, serviceCategory: input.venueJob.serviceCategory, serviceDate: null }
+        : undefined;
 
     return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await auditAs(tx, actorId); // finance audit: who is acting (lib/finance/audit.ts)
-      const vendorBooking = await createVendorBookingInTx(tx, weddingId, { ...input, service }, vendor.name, actorId);
+      const vendorBooking = await createVendorBookingInTx(tx, weddingId, { ...input, service, fixedVendorPrice: input.venueJob?.vendorPrice }, vendor.name, actorId);
       if (input.resolvesTaskId) {
         await tx.task.updateMany({ where: { id: input.resolvesTaskId, status: { in: ['PENDING', 'IN_PROGRESS'] } }, data: { status: 'DONE', completedAt: new Date() } });
       }
@@ -1213,13 +1220,14 @@ export const weddingWorkspaceService = {
 
   // ---------- vendor changes ----------
 
-  async cancelVendorBooking(weddingId: string, vendorBookingId: string, reason: string, actorId: string | null) {
+  // `opts.needsNewVendor: false` — a venue's own job (22 Dec 2026): the venue decides itself whether to book someone else.
+  async cancelVendorBooking(weddingId: string, vendorBookingId: string, reason: string, actorId: string | null, opts: { needsNewVendor?: boolean } = {}) {
     const { booking, vendor } = await loadBookingForChange(weddingId, vendorBookingId);
     if (!canTransitionVendorBooking(booking.status, 'CANCELLED')) throw new InvalidTransitionError(`Cannot cancel a vendor booking that is ${booking.status}`);
     return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await auditAs(tx, actorId, reason); // finance audit: who is acting (lib/finance/audit.ts)
       // A service Shaadi Shopping arranged itself is simply no longer needed: nothing goes back to "assign a vendor" (PR A correction).
-      await cancelVendorBookingInTx(tx, weddingId, booking, vendor, reason.trim(), actorId, { needsNewVendor: !!booking.vendorId });
+      await cancelVendorBookingInTx(tx, weddingId, booking, vendor, reason.trim(), actorId, { needsNewVendor: (opts.needsNewVendor ?? true) && !!booking.vendorId });
       return { id: booking.id };
     });
   },

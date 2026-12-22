@@ -1,4 +1,4 @@
-import { Letterhead } from '@/components/proposal/PaymentReceipt';
+import { Letterhead, type ReceiptIssuer } from '@/components/proposal/PaymentReceipt';
 import { SHAADI_PHONE_DISPLAY } from '@/lib/shaadiContact';
 import type { VendorWorkOrderView } from '@/lib/vendor/workOrder';
 
@@ -19,10 +19,13 @@ export interface WorkOrderInternal {
   historical: boolean;
 }
 
-export default function WorkOrderDocument({ wo, vendorName, showAmount, internal = null }: { wo: VendorWorkOrderView; vendorName: string; showAmount: boolean; internal?: WorkOrderInternal | null }) {
+const PLATFORM_ISSUER: ReceiptIssuer = { name: 'Shaadi Shopping', phone: SHAADI_PHONE_DISPLAY, isPlatform: true, logoUrl: null, gstin: null };
+
+// `issuer`: who issued it — Shaadi Shopping by default, or the venue that booked the vendor for its own event (22 Dec 2026).
+export default function WorkOrderDocument({ wo, vendorName, showAmount, internal = null, issuer = PLATFORM_ISSUER }: { wo: VendorWorkOrderView; vendorName: string; showAmount: boolean; internal?: WorkOrderInternal | null; issuer?: ReceiptIssuer }) {
   const s = wo.scope;
   const rows: [string, string | null][] = [
-    ['Wedding', [s.weddingNumber, s.coupleName].filter(Boolean).join(' · ')],
+    [issuer.isPlatform ? 'Wedding' : 'Event', [s.weddingNumber, s.coupleName].filter(Boolean).join(' · ')],
     ['Function', s.functionName],
     ['Date', [day(s.functionDate), s.startTime].filter(Boolean).join(' · ')],
     ['Place', [s.venueName, s.venueAddress, s.city].filter(Boolean).join(', ') || null],
@@ -31,7 +34,7 @@ export default function WorkOrderDocument({ wo, vendorName, showAmount, internal
   return (
     <article className="mx-auto max-w-3xl bg-white p-6 text-[#2A1F1B] sm:p-10 print:p-0">
       <Letterhead
-        issuer={{ name: 'Shaadi Shopping', phone: SHAADI_PHONE_DISPLAY, isPlatform: true, logoUrl: null, gstin: null }}
+        issuer={issuer}
         title="WORK ORDER"
         facts={[['Work order no.', wo.number], ['Issued', issued(wo.issuedAt)], ...(wo.status === 'CANCELLED' ? [['Status', 'Cancelled'] as [string, string]] : [])]}
       />
@@ -58,7 +61,7 @@ export default function WorkOrderDocument({ wo, vendorName, showAmount, internal
       <section className="mt-6 border-t border-[#E8DCC8] pt-4">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#8B1A4A]">The work</p>
         <p className="mt-1 font-semibold">{s.packageName ?? s.service}</p>
-        {s.deliverables ? <p className="mt-1 whitespace-pre-line text-sm text-[#4A3B30]">{s.deliverables}</p> : <p className="mt-1 text-sm text-[#6B5B4D]">{s.service} for {s.functionName}, as agreed with the Shaadi Shopping coordinator.</p>}
+        {s.deliverables ? <p className="mt-1 whitespace-pre-line text-sm text-[#4A3B30]">{s.deliverables}</p> : <p className="mt-1 text-sm text-[#6B5B4D]">{s.service} for {s.functionName}, as agreed with {issuer.isPlatform ? 'the Shaadi Shopping coordinator' : issuer.name}.</p>}
       </section>
 
       {showAmount && (

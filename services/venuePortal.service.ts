@@ -7,6 +7,7 @@ import { checkBookingResponse } from '@/lib/vendor/bookingResponse';
 import { weddingWorkspaceService } from '@/services/weddingWorkspace.service';
 import { vendorPaymentService } from '@/services/vendorPayment.service';
 import { eventDisplayName } from '@/lib/wedding/eventNames';
+import { acrossBookers, asVendorJob } from '@/lib/vendor/vendorWorkEntry';
 
 // A vendor can set at most this many dates in one request — generous enough for
 // "block the next 3 months" in one go, small enough to keep the transaction bounded.
@@ -36,7 +37,8 @@ async function vendorById(vendorId: string) {
 
 // `amount` is the vendor's OWN payable amount (lib/vendor/vendorMoney.ts `payable`) — never the couple's price (agreedPrice) or our
 // commission (money design rule 1, 25 Nov 2026). null for a member without view_financials, left out here on the server.
-function bookingView(payable: number | null, booking: {
+// `bookedBy`: who booked the vendor — Shaadi Shopping, or a venue for its own event (22 Dec 2026).
+function bookingView(payable: number | null, bookedBy: string, booking: {
   id: string; status: string; venueStatus: VenueBookingStatus; agreedPrice: number; respondedAt: Date | null; vendorDoneAt: Date | null;
   // A service may be outside any function (PR A correction): then it reads by what it is, on its own day, in the wedding's city.
   weddingEvent: { id: string; type: string; label: string | null; date: Date; startTime: string | null; venueName: string | null; venueAddress: string | null; city: string } | null;
@@ -52,6 +54,7 @@ function bookingView(payable: number | null, booking: {
     bookingStatus: booking.status,
     venueStatus: booking.venueStatus,
     amount: payable,
+    bookedBy,
     // Already fetched (no `select` narrows this query, so every VendorBooking scalar column is returned by
     // default) — just wasn't exposed until the Vendor -> Today screen needed a real "recent activity" source.
     respondedAt: booking.respondedAt?.toISOString() ?? null,
@@ -97,7 +100,11 @@ export const venuePortalService = {
   // document filed as QUOTATION (it can be the couple's quotation).
   async getDashboard(vendorId: string, { seesMoney }: { seesMoney: boolean }) {
     const profile = { vendorId, vendor: await vendorById(vendorId) };
-    const bookings = await prisma.vendorBooking.findMany({ where: { vendorId: profile.vendorId }, include: bookingInclude, orderBy: [{ wedding: { primaryDate: 'asc' } }, { createdAt: 'asc' }] });
+    // Every business that booked this vendor, each read as itself (lib/vendor/vendorWorkEntry.ts): Shaadi Shopping's events and, since
+    // 22 Dec 2026, a venue's own. Nothing else of that business is read.
+    const bookings = (await acrossBookers(profile.vendorId, async (by) =>
+      (await prisma.vendorBooking.findMany({ where: { vendorId: profile.vendorId }, include: bookingInclude })).map((b) => ({ ...b, bookedBy: by.name })),
+    )).sort((a, b) => a.wedding.primaryDate.getTime() - b.wedding.primaryDate.getTime() || a.createdAt.getTime() - b.createdAt.getTime());
     const bookingIds = bookings.map((booking) => booking.id);
     const documents = bookingIds.length ? await prisma.document.findMany({ where: { vendorBookingId: { in: bookingIds }, category: { in: ['VENUE_AGREEMENT', 'FLOOR_PLAN', 'MENU'] }, visibility: 'CUSTOMER_VISIBLE' }, select: { id: true, fileName: true, url: true, category: true, vendorBookingId: true, createdAt: true }, orderBy: { createdAt: 'desc' } }) : [];
     const eventIds = bookings.map((booking) => booking.weddingEventId).filter((id): id is string => Boolean(id));
@@ -111,7 +118,7 @@ export const venuePortalService = {
     const payable = seesMoney ? new Map((await vendorPaymentService.forVendor(profile.vendorId)).works.map((w) => [w.id, w.payable] as const)) : null;
     return {
       vendor: profile.vendor,
-      bookings: bookings.map((booking) => bookingView(payable?.get(booking.id) ?? null, booking)),
+      bookings: bookings.map((booking) => bookingView(payable?.get(booking.id) ?? null, booking.bookedBy, booking)),
       documents: documents.map((document) => ({ ...document, createdAt: document.createdAt.toISOString() })),
       availability: availability.map((item) => ({ ...item, date: item.date.toISOString() })),
       approvals: approvals.map((approval) => ({ ...approval, amount: null, title: approval.title || 'Client approval', weddingEventId: approval.weddingEventId })),
@@ -135,21 +142,25 @@ export const venuePortalService = {
   // in the business who may manage its weddings), and only while it still waits. It goes through the same change staff make
   // (weddingWorkspaceService.updateVendorBookingStatus): the confirm task closes, the wedding may become active, and the
   // timeline says the vendor answered, naming the person who did.
+  // A venue's own job (22 Dec 2026) is answered the same way, as that venue (lib/vendor/vendorWorkEntry.ts): the work order then
+  // carries the venue's number prefix and names the venue as the one who pays.
   async respond({ vendorId, userId }: { vendorId: string; userId: string }, bookingId: string, input: { answer?: unknown; reason?: unknown }) {
-    const booking = await prisma.vendorBooking.findFirst({ where: { id: bookingId, vendorId }, select: { id: true, status: true, weddingId: true } });
-    if (!booking) throw new NotFoundError('Booking', bookingId);
-    if (booking.status !== 'PENDING_VENDOR_CONFIRMATION') throw new InvalidTransitionError('This booking has already been answered — reload to see where it stands');
-    const checked = checkBookingResponse(input);
-    if (!checked.ok) throw new ValidationError(checked.error);
-    const updated = await weddingWorkspaceService.updateVendorBookingStatus(booking.weddingId, booking.id, checked.status, checked.reason ?? undefined, undefined, { actorId: userId, vendorOs: true });
-    return { id: updated.id, status: updated.status, declineReason: updated.declineReason };
+    return asVendorJob(bookingId, vendorId, userId, async () => {
+      const booking = await prisma.vendorBooking.findFirst({ where: { id: bookingId, vendorId }, select: { id: true, status: true, weddingId: true } });
+      if (!booking) throw new NotFoundError('Booking', bookingId);
+      if (booking.status !== 'PENDING_VENDOR_CONFIRMATION') throw new InvalidTransitionError('This booking has already been answered — reload to see where it stands');
+      const checked = checkBookingResponse(input);
+      if (!checked.ok) throw new ValidationError(checked.error);
+      const updated = await weddingWorkspaceService.updateVendorBookingStatus(booking.weddingId, booking.id, checked.status, checked.reason ?? undefined, undefined, { actorId: userId, vendorOs: true });
+      return { id: updated.id, status: updated.status, declineReason: updated.declineReason };
+    });
   },
 
   // The vendor says the work is done (money design v1, PR 6). Only on confirmed work of the vendor the person works in; staff then
   // verify it ("Mark completed"). Saying it twice changes nothing.
   async markDone({ vendorId, userId }: { vendorId: string; userId: string }, bookingId: string, note: unknown) {
     const text = typeof note === 'string' ? note.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
-    return prisma.$transaction(async (tx) => {
+    return asVendorJob(bookingId, vendorId, userId, () => prisma.$transaction(async (tx) => {
       await auditAs(tx, userId, 'vendor: work done');
       const booking = await tx.vendorBooking.findFirst({ where: { id: bookingId, vendorId }, select: { id: true, status: true, vendorDoneAt: true, weddingId: true, description: true, weddingEvent: { select: { label: true, type: true } } } });
       if (!booking) throw new NotFoundError('Booking', bookingId);
@@ -158,7 +169,7 @@ export const venuePortalService = {
       const updated = await tx.vendorBooking.update({ where: { id: booking.id }, data: { vendorDoneAt: new Date(), vendorDoneNote: text || null }, select: { id: true, vendorDoneAt: true } });
       await tx.activityLog.create({ data: { type: 'NOTE', summary: `The vendor says the work for ${booking.weddingEvent ? booking.weddingEvent.label || booking.weddingEvent.type : booking.description || 'the service'} is done${text ? `: ${text}` : ''} — check it and mark it completed`, wedding: { connect: { id: booking.weddingId } }, vendorBooking: { connect: { id: booking.id } }, performedBy: { connect: { id: userId } } } });
       return { id: updated.id, vendorDoneAt: updated.vendorDoneAt!.toISOString() };
-    });
+    }));
   },
 
   // Self-service availability: a vendor sets AVAILABLE/TENTATIVE/BOOKED/BLOCKED on
