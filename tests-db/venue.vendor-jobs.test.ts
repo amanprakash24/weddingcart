@@ -20,6 +20,7 @@ dbDescribe('a venue books a Vivah OS vendor for its own event (real database)', 
   let businessSvc: typeof import('@/services/venueBusiness.service').venueBusinessService;
   let settings: typeof import('@/services/venueSettings.service').venueSettingsService;
   let invoices: typeof import('@/services/vendorInvoice.service').vendorInvoiceService;
+  let bills: typeof import('@/services/venueBill.service').venueBillService;
   let profileSvc: ReturnType<typeof import('@/services/venueProfile.service').createVenueProfileService>;
   let gstinCheck: typeof import('@/lib/venue/profile').gstinCheckCharacter;
   const users: string[] = [];
@@ -52,6 +53,7 @@ dbDescribe('a venue books a Vivah OS vendor for its own event (real database)', 
     businessSvc = (await import('@/services/venueBusiness.service')).venueBusinessService;
     settings = (await import('@/services/venueSettings.service')).venueSettingsService;
     invoices = (await import('@/services/vendorInvoice.service')).vendorInvoiceService;
+    bills = (await import('@/services/venueBill.service')).venueBillService;
     profileSvc = (await import('@/services/venueProfile.service')).createVenueProfileService();
     gstinCheck = (await import('@/lib/venue/profile')).gstinCheckCharacter;
     const [{ id: anyVendorId }] = await runAsSystem('test set-up', () => fx.vendors(1));
@@ -237,6 +239,17 @@ dbDescribe('a venue books a Vivah OS vendor for its own event (real database)', 
     expect((await errorOf(inA(() => jobs.pay(weddingId, job2, { amount: '20000', paidOn: new Date().toISOString().slice(0, 10), method: 'UPI' }))))?.message).toContain('more than is left');
     expect((await errorOf(inA(() => jobs.pay(weddingId, job2, { amount: '13600', paidOn: new Date().toISOString().slice(0, 10), method: 'UPI' }))))?.message).toContain('final payment');
     expect((await errorOf(inB(() => jobs.pay(weddingId, job2, { amount: '100', paidOn: new Date().toISOString().slice(0, 10), method: 'UPI' }))))?.name).toBe('NotFoundError');
+    // Money → To pay lists what is still owed to the vendor — the same figure as the event's Vendors card — and counts it in the totals
+    const toPay = await inA(() => bills.toPay({}));
+    expect(toPay.vendorJobs.items.find((x) => x.jobId === job2)).toMatchObject({ owed: 13600, paid: 10000, pay: 23600, verified: false, event: { id: weddingId } });
+    expect(toPay.summary.vendorOwed).toBe(toPay.vendorJobs.owed);
+    expect(toPay.summary.owed).toBeGreaterThanOrEqual(13600);
+    const summary = await inA(() => bills.summary());
+    expect(summary).toMatchObject({ vendorOwed: toPay.vendorJobs.owed, vendorCount: toPay.vendorJobs.count });
+    expect((await inA(() => bills.toPay({ weddingId: 'another-event' }))).vendorJobs.items).toHaveLength(0);
+    // another venue sees none of it
+    expect((await inB(() => bills.toPay({}))).vendorJobs).toEqual({ items: [], owed: 0, count: 0 });
+    expect(await inB(() => bills.summary())).toMatchObject({ vendorOwed: 0, vendorCount: 0 });
   });
 
   test('a Deduction needs a note, is its own line, recalculates GST and never goes below what was paid', async () => {
@@ -272,6 +285,8 @@ dbDescribe('a venue books a Vivah OS vendor for its own event (real database)', 
     expect(checked.jobs.find((x) => x.id === job2)).toMatchObject({ verified: true, standing: 'COMPLETED', canCheck: false });
     const paid = await inA(() => jobs.pay(weddingId, job2, { amount: '22420', paidOn: new Date().toISOString().slice(0, 10), method: 'BANK_TRANSFER' }));
     expect(paid.jobs.find((x) => x.id === job2)).toMatchObject({ paid: 22420, owed: 0, canPay: false });
+    // paid in full: off Money → To pay
+    expect((await inA(() => bills.toPay({}))).vendorJobs.items.some((x) => x.jobId === job2)).toBe(false);
     const v = await asPlatform(() => invoices.forVendor(photographerId, invoice2));
     expect(v).toMatchObject({ balance: 0, workVerified: true });
     // the invoice itself can never be edited

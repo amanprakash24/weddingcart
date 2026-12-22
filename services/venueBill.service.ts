@@ -18,6 +18,7 @@ import {
   type ToPaySummary,
 } from '@/lib/venue/bill';
 import { venueExpenseService, type BookingOption } from '@/services/venueExpense.service';
+import { venueVendorJobService, type OwedVendorJobs } from '@/services/venueVendorJob.service';
 
 // Venue OS money-out, step 2 (13 Dec 2026): supplier bills — what the business owes — and the payments against them
 // ("Money → To pay"). Always inside the business's scope (lib/ownership/venueEntry.ts); SupplierBill and BillPayment are owned
@@ -59,6 +60,7 @@ export interface BillView {
 export interface ToPayScreen {
   items: BillView[];
   summary: ToPaySummary;
+  vendorJobs: OwedVendorJobs; // Vivah OS vendors still owed — paid from the event's Vendors card
   suppliers: { id: string; name: string }[];
   bookings: BookingOption[];
   canEdit: boolean;
@@ -126,9 +128,10 @@ export interface VenueBillDeps {
   db: typeof prisma;
   now: () => Date;
   bookings: () => Promise<BookingOption[]>;
+  vendorJobs?: () => Promise<OwedVendorJobs>; // Vivah OS vendors still owed (22 Dec 2026)
 }
 
-const defaultDeps = (): VenueBillDeps => ({ db: prisma, now: () => new Date(), bookings: () => venueExpenseService.bookings() });
+const defaultDeps = (): VenueBillDeps => ({ db: prisma, now: () => new Date(), bookings: () => venueExpenseService.bookings(), vendorJobs: () => venueVendorJobService.owedAcrossEvents() });
 
 export function createVenueBillService(deps: VenueBillDeps = defaultDeps()) {
   const { db } = deps;
@@ -199,6 +202,9 @@ export function createVenueBillService(deps: VenueBillDeps = defaultDeps()) {
     return errors;
   }
 
+  const vendorsOwed = (): Promise<OwedVendorJobs> => (deps.vendorJobs ? deps.vendorJobs() : Promise.resolve({ items: [], owed: 0, count: 0 }));
+  const withVendors = (s: ToPaySummary, v: OwedVendorJobs): ToPaySummary => ({ ...s, owed: s.owed + v.owed, vendorOwed: v.owed, vendorCount: v.count });
+
   return {
     // "To pay": bills still owed, most urgent first — or every bill (show = 'all'), settled ones after. Filters are optional.
     async toPay(query: { show?: unknown; supplierId?: unknown; weddingId?: unknown }): Promise<ToPayScreen> {
@@ -208,26 +214,29 @@ export function createVenueBillService(deps: VenueBillDeps = defaultDeps()) {
         ...(typeof query.supplierId === 'string' && query.supplierId ? { supplierId: query.supplierId } : {}),
         ...(typeof query.weddingId === 'string' && query.weddingId ? { weddingId: query.weddingId } : {}),
       };
-      const [rows, owedRows, suppliers, bookings] = await Promise.all([
+      const [rows, owedRows, suppliers, bookings, vendorJobs] = await Promise.all([
         db.supplierBill.findMany({ where: all ? where : { ...where, cancelledAt: null }, select: BILL_SELECT, orderBy: { billDate: 'desc' }, take: 500 }),
         db.supplierBill.findMany({ where: { cancelledAt: null }, select: { amount: true, paidAmount: true, dueDate: true } }),
         db.supplier.findMany({ where: { archivedAt: null }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
         deps.bookings(),
+        vendorsOwed(),
       ]);
       const who = await whoOf(rows as BillRow[]);
       const items = (rows as BillRow[])
         .map((r) => view(r, who))
         .filter((b) => all || b.standing.owed > 0)
         .sort(compareBills);
-      const summary = toPaySummary(owedRows.map((b) => billStanding({ amount: b.amount, paidAmount: b.paidAmount, cancelled: false, dueDate: b.dueDate ? day(b.dueDate) : null }, today())));
-      return { items, summary, suppliers, bookings, canEdit: canEdit() };
+      const summary = withVendors(toPaySummary(owedRows.map((b) => billStanding({ amount: b.amount, paidAmount: b.paidAmount, cancelled: false, dueDate: b.dueDate ? day(b.dueDate) : null }, today()))), vendorJobs);
+      // the event filter narrows the vendors too (a supplier filter is about bills only)
+      const shownJobs = typeof query.weddingId === 'string' && query.weddingId ? { ...vendorJobs, items: vendorJobs.items.filter((j) => j.event.id === query.weddingId) } : vendorJobs;
+      return { items, summary, vendorJobs: shownJobs, suppliers, bookings, canEdit: canEdit() };
     },
 
     // The figures for Today's cards: everything owed, overdue, and due in the next 7 days.
     async summary(): Promise<ToPaySummary> {
       ownBusinessId();
-      const rows = await db.supplierBill.findMany({ where: { cancelledAt: null }, select: { amount: true, paidAmount: true, dueDate: true } });
-      return toPaySummary(rows.map((b) => billStanding({ amount: b.amount, paidAmount: b.paidAmount, cancelled: false, dueDate: b.dueDate ? day(b.dueDate) : null }, today())));
+      const [rows, vendorJobs] = await Promise.all([db.supplierBill.findMany({ where: { cancelledAt: null }, select: { amount: true, paidAmount: true, dueDate: true } }), vendorsOwed()]);
+      return withVendors(toPaySummary(rows.map((b) => billStanding({ amount: b.amount, paidAmount: b.paidAmount, cancelled: false, dueDate: b.dueDate ? day(b.dueDate) : null }, today()))), vendorJobs);
     },
 
     // Bill payments made in a month (YYYY-MM), reversed ones left out — for the month's "paid out" on Spent.

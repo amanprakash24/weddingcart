@@ -134,6 +134,9 @@ export interface ToPaySummary {
   overdueCount: number;
   dueSoon: number; // due in the next 7 days
   dueSoonCount: number;
+  // Vivah OS vendors the business still owes (22 Dec 2026) — in `owed` too; they have no pay-by date, so never overdue or due soon
+  vendorOwed?: number;
+  vendorCount?: number;
 }
 
 export function toPaySummary(standings: readonly BillStanding[]): ToPaySummary {
