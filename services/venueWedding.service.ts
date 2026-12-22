@@ -1,3 +1,4 @@
+import { extrasMoney, extraFacts, EXTRA_INVOICE_SELECT } from '@/lib/venue/extras';
 import { prisma } from '@/lib/prisma';
 import type { PendingFunctionChange } from '@/lib/wedding/coupleFunctions';
 import { NotFoundError, ValidationError } from '@/lib/errors';
@@ -71,7 +72,7 @@ export interface VenueWeddingDetail extends VenueWeddingListItem {
   // generator”", or just "Note") and the words. Kept as history — never edited or removed.
   notes: { id: string; by: string; at: string; about: string; text: string }[];
   // null = this member may not see money (lib/auth/permissions.ts: view_financials), or there is no agreement.
-  money: { total: number; received: number; outstanding: number } | null;
+  money: { total: number; received: number; outstanding: number; extras?: number } | null; // total includes the extras (Add to bill)
   moneyHidden: boolean;
 }
 
@@ -82,6 +83,7 @@ export interface VenueWeddingDeps {
     activityLog: Pick<typeof prisma.activityLog, 'findMany' | 'create'>;
     businessMember: Pick<typeof prisma.businessMember, 'findMany'>;
     quotation: Pick<typeof prisma.quotation, 'findUnique'>;
+    invoice?: Pick<typeof prisma.invoice, 'findMany'>; // the event's extras (Add to bill, 22 Dec 2026)
   };
   money: typeof loadAgreementMoney;
   // The existing wedding service, unchanged. Inside the business's scope it only finds that business's weddings.
@@ -161,6 +163,8 @@ export function createVenueWeddingService(deps: VenueWeddingDeps = defaultDeps()
       const canAssign = canEdit && can(effectiveScope(), 'tasks');
       const given = new Map((await people([...new Set([...tasks.map((t) => t.assignedToId), ...noteRows.map((n) => n.performedById)].flatMap((x) => (x ? [x] : [])))])).map((p) => [p.id, p]));
       const agreement = quotationId && seesMoney ? await deps.money(quotationId, deps.now()) : null;
+      // extras billed on top of the agreement (each its own additional invoice) count in the event's money too
+      const extras = agreement?.exists && deps.db.invoice ? extrasMoney((await deps.db.invoice.findMany({ where: { weddingId: id, kind: 'ADDITIONAL' }, select: EXTRA_INVOICE_SELECT })).map(extraFacts)) : null;
       const team = canAssign ? await members() : [];
       return {
         ...listItem(w),
@@ -192,7 +196,7 @@ export function createVenueWeddingService(deps: VenueWeddingDeps = defaultDeps()
         agreed: (quotation?.items ?? []).map((i) => ({ description: i.description, quantity: i.quantity, unitPrice: i.unitPrice, lineTotal: i.unitPrice * i.quantity, function: i.functionLabel?.trim() || null })),
         agreedTotals: quotation ? { discount: quotation.discount, gst: quotation.gstAmount, total: quotation.total } : null,
         tasks: tasks.map((t) => ({ id: t.id, title: t.title, done: t.status === 'DONE', dueAt: t.dueAt?.toISOString() ?? null, dueOn: t.dueAt ? istDay(t.dueAt) : null, assignee: t.assignedToId ? (given.get(t.assignedToId) ?? { id: t.assignedToId, name: 'Someone no longer in the team' }) : null })),
-        money: agreement?.exists ? { total: agreement.agreementTotal, received: agreement.received, outstanding: agreement.outstanding } : null,
+        money: agreement?.exists ? { total: agreement.agreementTotal + (extras?.total ?? 0), received: agreement.received + (extras?.received ?? 0), outstanding: agreement.outstanding + (extras?.outstanding ?? 0), extras: extras?.total ?? 0 } : null,
         moneyHidden: !!quotationId && !seesMoney,
       };
     },

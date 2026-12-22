@@ -148,7 +148,9 @@ async function invoiceIfReady(tx: Tx, r: Row, actorId: string | null) {
   }
   if (o.kind !== 'READY') return null;
   const { agreement } = await weddingAndAgreement(tx, r.weddingId);
-  const wedding = await tx.wedding.findUniqueOrThrow({ where: { id: r.weddingId }, select: { customerId: true, primaryDate: true, weddingType: true } });
+  const wedding = await tx.wedding.findUniqueOrThrow({ where: { id: r.weddingId }, select: { customerId: true, primaryDate: true, weddingType: true, businessId: true, business: { select: { gstin: true } } } });
+  // A venue's own event (22 Dec 2026): an extra with GST is the venue's tax invoice, so it carries the venue's GST number.
+  const sellerGstin = (r.gstAmount ?? 0) > 0 && wedding.businessId !== PLATFORM_BUSINESS_ID ? (wedding.business?.gstin ?? null) : null;
   const lines = (r.lines as unknown as PricedLine[]) ?? [];
   const invoice = await tx.invoice.create({
     data: {
@@ -163,6 +165,7 @@ async function invoiceIfReady(tx: Tx, r: Row, actorId: string | null) {
       discount: 0,
       gstEnabled: (r.gstAmount ?? 0) > 0,
       gstAmount: r.gstAmount ?? 0,
+      ...(sellerGstin ? { sellerGstin } : {}),
       total: r.total ?? 0,
       notes: `${r.number}: ${r.title} — an approved change on top of the agreement on quotation ${(await tx.quotation.findUniqueOrThrow({ where: { id: r.quotationId }, select: { quotationNumber: true } })).quotationNumber}`,
       customerId: wedding.customerId ?? undefined,
