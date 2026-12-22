@@ -47,6 +47,27 @@ export interface VendorJobView {
   canCheck: boolean; // "Work checked" — confirmed, not yet checked
 }
 
+// Money → To pay (22 Dec 2026): every Vivah OS vendor job of the business's events that still has money owed — the same figures as
+// the event's own Vendors card (list), never a second calculation.
+export interface OwedVendorJob {
+  jobId: string;
+  event: { id: string; name: string; number: string; date: string };
+  vendor: string;
+  service: string;
+  function: string | null;
+  pay: number;
+  paid: number;
+  owed: number;
+  verified: boolean; // Work checked — the final payment is free to go
+  invoice: { id: string; number: string } | null;
+}
+
+export interface OwedVendorJobs {
+  items: OwedVendorJob[];
+  owed: number;
+  count: number;
+}
+
 export interface VendorJobsScreen {
   jobs: VendorJobView[];
   totals: { cost: number; paid: number; owed: number };
@@ -90,6 +111,39 @@ async function openJob(weddingId: string, vendorBookingId: string) {
 }
 
 export const venueVendorJobService = {
+  // Owed across all the business's events (not cancelled), the event's date first. Inside the business's scope: the guard finds
+  // only its own events. Needs view_financials, like every money screen.
+  async owedAcrossEvents(): Promise<OwedVendorJobs> {
+    ownBusinessId();
+    if (!can(effectiveScope(), 'view_financials')) return { items: [], owed: 0, count: 0 };
+    const events = await prisma.wedding.findMany({
+      where: { status: { not: 'CANCELLED' }, services: { some: { provider: 'VENDOR', status: { in: ['CONFIRMED', 'COMPLETED'] } } } },
+      select: { id: true, weddingNumber: true, primaryDate: true, sourceBooking: { select: { name: true } } },
+      orderBy: { primaryDate: 'asc' },
+      take: 200,
+    });
+    const items: OwedVendorJob[] = [];
+    for (const e of events) {
+      const { jobs } = await this.list(e.id);
+      for (const j of jobs) {
+        if (j.owed <= 0 || j.standing === 'CANCELLED' || j.standing === 'DECLINED') continue;
+        items.push({
+          jobId: j.id,
+          event: { id: e.id, name: e.sourceBooking?.name ?? 'Customer', number: e.weddingNumber, date: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(e.primaryDate) },
+          vendor: j.vendor.name,
+          service: j.service,
+          function: j.function?.name ?? null,
+          pay: j.pay ?? 0,
+          paid: j.paid,
+          owed: j.owed,
+          verified: j.verified,
+          invoice: j.invoice && !j.invoice.cancelled ? { id: j.invoice.id, number: j.invoice.number } : null,
+        });
+      }
+    }
+    return { items, owed: items.reduce((t, i) => t + i.owed, 0), count: items.length };
+  },
+
   async list(weddingId: string): Promise<VendorJobsScreen> {
     ownBusinessId();
     const w = await openWedding(weddingId);

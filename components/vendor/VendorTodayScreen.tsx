@@ -330,7 +330,7 @@ export default function VendorTodayScreen(props: VendorTodayScreenProps) {
         )}
 
         {bills && bills.owed > 0 && (
-          <Panel title="Bills to pay" action={{ href: '/vendor/payments?tab=topay', label: 'To pay' }} delay={0.22}>
+          <Panel title="To pay" action={{ href: '/vendor/payments?tab=topay', label: 'See all' }} delay={0.22}>
             <ul className="flex flex-col gap-2 text-sm">
               {bills.overdueCount > 0 && (
                 <li className="flex items-baseline justify-between gap-3">
@@ -340,14 +340,24 @@ export default function VendorTodayScreen(props: VendorTodayScreenProps) {
                   <span className="shrink-0 font-semibold tabular-nums text-[var(--color-danger-text)]">{rupees(bills.overdue)}</span>
                 </li>
               )}
-              <li className="flex items-baseline justify-between gap-3">
-                <span className="text-[var(--color-text-secondary)]">
-                  Due this week · {bills.dueSoonCount} {bills.dueSoonCount === 1 ? 'bill' : 'bills'}
-                </span>
-                <span className="shrink-0 tabular-nums text-[var(--color-text-primary)]">{rupees(bills.dueSoon)}</span>
-              </li>
+              {(bills.dueSoonCount > 0 || (bills.vendorCount ?? 0) === 0) && (
+                <li className="flex items-baseline justify-between gap-3">
+                  <span className="text-[var(--color-text-secondary)]">
+                    Due this week · {bills.dueSoonCount} {bills.dueSoonCount === 1 ? 'bill' : 'bills'}
+                  </span>
+                  <span className="shrink-0 tabular-nums text-[var(--color-text-primary)]">{rupees(bills.dueSoon)}</span>
+                </li>
+              )}
+              {(bills.vendorCount ?? 0) > 0 && (
+                <li className="flex items-baseline justify-between gap-3">
+                  <span className="text-[var(--color-text-secondary)]">
+                    Vendors · {bills.vendorCount} {bills.vendorCount === 1 ? 'job' : 'jobs'}
+                  </span>
+                  <span className="shrink-0 tabular-nums text-[var(--color-text-primary)]">{rupees(bills.vendorOwed ?? 0)}</span>
+                </li>
+              )}
               <li className="flex items-baseline justify-between gap-3 border-t border-white/70 pt-2">
-                <span className="text-[var(--color-text-secondary)]">Owed to suppliers in all</span>
+                <span className="text-[var(--color-text-secondary)]">{(bills.vendorCount ?? 0) > 0 ? 'Owed in all' : 'Owed to suppliers in all'}</span>
                 <span className="shrink-0 font-semibold tabular-nums text-[var(--color-text-primary)]">{rupees(bills.owed)}</span>
               </li>
             </ul>

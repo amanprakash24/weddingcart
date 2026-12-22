@@ -45,7 +45,7 @@ export default function WeddingVendors({ weddingId }: { weddingId: string }) {
 
   if (error) {
     return (
-      <section aria-label="Vendors" className="space-y-2">
+      <section id="vendors" aria-label="Vendors" className="scroll-mt-24 space-y-2">
         <h2 className={heading}>Vendors</h2>
         <p role="alert" className="text-sm text-[var(--color-danger-text)]">{error}</p>
       </section>
@@ -57,7 +57,7 @@ export default function WeddingVendors({ weddingId }: { weddingId: string }) {
   const gone = screen.jobs.filter((j) => j.standing === 'CANCELLED');
 
   return (
-    <section aria-label="Vendors" className="space-y-2">
+    <section id="vendors" aria-label="Vendors" className="scroll-mt-24 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className={heading}>Vendors</h2>
         {screen.canEdit && !adding && (
