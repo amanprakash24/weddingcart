@@ -58,3 +58,11 @@ test('estimates as typed: blank clears, bad amounts flagged, unknown and repeate
 test('the month in cash', () => {
   expect(monthCash({ moneyIn: 100000, expenses: 20000, billPayments: 30000 })).toEqual({ moneyIn: 100000, moneyOut: 50000, result: 50000 });
 });
+
+test('vendor jobs (22 Dec 2026): counted as costs, paid and owed, with no estimate of their own', () => {
+  const s = buildCostSheet({ income: { agreed: 100000, received: 40000 }, estimates: [{ category: 'FOOD', amount: 30000 }], expenses: [], bills: [], vendors: { count: 2, cost: 25000, paid: 5000, owed: 20000 } });
+  expect(s.vendors).toEqual({ count: 2, cost: 25000, paid: 5000, owed: 20000 });
+  expect(s.totals).toEqual({ estimate: 30000, actual: 25000, expected: 55000, paidOut: 5000, stillOwed: 20000 });
+  expect(s.result).toEqual({ soFar: 75000, expected: 45000, cash: 35000 });
+  expect(buildCostSheet({ income: null, estimates: [], expenses: [], bills: [], vendors: { count: 0, cost: 0, paid: 0, owed: 0 } }).vendors).toBeNull();
+});

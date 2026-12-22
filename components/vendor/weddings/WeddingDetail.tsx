@@ -11,6 +11,8 @@ import { daysWords, weddingDateWords } from './YourWeddings';
 import { WeddingFunctions, WeddingNotes, WeddingTasks } from './WeddingPlan';
 import CoupleSignInCard from '@/components/vivah-os/CoupleSignInCard';
 import CostSheet from './CostSheet';
+import WeddingVendors from './WeddingVendors';
+import EventInvoices from './EventInvoices';
 
 // One of the business's own weddings: who and when, the functions, what was agreed, the money and what is still to do. The functions
 // and the to-do list are planned here (WeddingPlan.tsx); the quotation and the payments are changed on the enquiry it came from,
@@ -126,6 +128,7 @@ export default function WeddingDetail({ id }: { id: string }) {
               <div>
                 <dt className="text-xs text-[var(--color-text-muted)]">Agreed</dt>
                 <dd className="text-base font-semibold text-[var(--color-text-primary)]">{inr(w.money.total)}</dd>
+                {(w.money.extras ?? 0) > 0 && <dd className="text-[11px] text-[var(--color-text-muted)]">incl. extras {inr(w.money.extras ?? 0)}</dd>}
               </div>
               <div>
                 <dt className="text-xs text-[var(--color-text-muted)]">Received</dt>
@@ -139,6 +142,7 @@ export default function WeddingDetail({ id }: { id: string }) {
           ) : (
             <p className="text-sm text-[var(--color-text-secondary)]">{w.moneyHidden ? 'Payments for this event are kept by the owner of the business.' : 'No payments are recorded for this event.'}</p>
           )}
+          {!w.moneyHidden && <EventInvoices weddingId={w.id} />}
           {w.enquiryId && (
             <Link href={`/vendor/enquiries/${w.enquiryId}`} className={`${big} w-full border border-[var(--color-border-default)] text-[var(--color-text-primary)]`}>
               {w.money ? 'Record a payment · see the quotation' : 'See the quotation'}
@@ -147,6 +151,8 @@ export default function WeddingDetail({ id }: { id: string }) {
         </Card>
       </section>
 
+      {/* Vivah OS vendors booked for this event (22 Dec 2026) — the venue's money, so only for those who may see it. */}
+      {!w.moneyHidden && <WeddingVendors weddingId={w.id} />}
       {!w.moneyHidden && <CostSheet weddingId={w.id} />}
 
       <WeddingTasks w={w} onSaved={setW} />

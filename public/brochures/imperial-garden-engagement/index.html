@@ -6,8 +6,8 @@
 <title>Engagement Brochure Book</title>
 <meta name="robots" content="noindex, nofollow">
 <meta property="og:title" content="An Evening of Love &amp; Celebration · Shaadi Shopping">
-<meta property="og:description" content="Engagement proposal · 19 January 2027 · Imperial Garden">
-<meta property="og:image" content="https://www.shaadishopping.com/brochures/imperial-garden-engagement/img/stage-arches.jpg">
+<meta property="og:description" content="Engagement proposal · 18 January 2027 · Imperial Garden">
+<meta property="og:image" content="https://www.shaadishopping.com/brochures/imperial-garden-engagement/img/venue-night.jpg">
 <meta property="og:type" content="website">
 <link rel="icon" href="/favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -51,7 +51,20 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Jost,system-u
 body{display:block;background:#FAF6EE;color:#2B2620}
 .m{display:block;background:#FAF6EE;color:#2B2620;font-family:Jost,system-ui,sans-serif}
 .m i{font-style:italic;color:#7A1F3D}
-.pg{padding:36px 20px 40px;border-bottom:1px solid #E0D2B5}
+html,body{overflow:hidden;overscroll-behavior:none;height:100%}
+.m{position:fixed;left:0;right:0;top:0;bottom:calc(64px + env(safe-area-inset-bottom));overflow:hidden;background:#E8E0D0}
+.pg{position:absolute;inset:0;padding:32px 20px 36px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;background:#FAF6EE;visibility:hidden;box-shadow:inset 12px 0 16px -12px rgba(60,45,25,.3)}
+.pg::-webkit-scrollbar{display:none}
+.pg.on{visibility:visible;z-index:2}
+.pg.under{visibility:visible;z-index:1}
+.pg.turn{visibility:visible;z-index:3;transform-origin:left center;backface-visibility:hidden;-webkit-backface-visibility:hidden;will-change:transform}
+.mbar{position:fixed;left:0;right:0;bottom:0;height:calc(64px + env(safe-area-inset-bottom));padding:0 16px env(safe-area-inset-bottom);z-index:100;display:flex;align-items:center;justify-content:space-between;background:#FAF6EE;border-top:1px solid #C5A46D}
+.mbar button{width:46px;height:46px;border-radius:50%;border:1px solid #C5A46D;background:#FFFDF8;color:#2B2620;display:grid;place-items:center;cursor:pointer;flex:none}
+.mbar button:disabled{opacity:.3}
+.mbar svg{width:20px;height:20px}
+.mbar .mw{text-align:center;line-height:1.15}
+.mbar .mw b{display:block;font:500 19px 'Cormorant Garamond',serif;color:#2B2620}
+.mbar .mw small{display:block;font-size:11px;letter-spacing:.08em;color:#6B5D4A;transition:opacity .5s}
 .ey{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#7A5C28}
 .ey.c{text-align:center;margin-top:22px}
 .h{margin:8px 0 0;font:500 34px/1.1 'Cormorant Garamond',serif;color:#2B2620;text-wrap:balance}
@@ -59,7 +72,7 @@ body{display:block;background:#FAF6EE;color:#2B2620}
 .ph{display:block;width:100%;object-fit:cover;margin-top:18px}
 .cover{text-align:center;padding-top:22px}
 .logo{height:44px;width:auto;display:block;margin:0 auto}
-.hero{aspect-ratio:4/5;object-position:center 55%}
+.hero{aspect-ratio:4/3;object-position:center 45%}
 .title{margin:10px 0 0;font:500 42px/1.05 'Cormorant Garamond',serif;text-wrap:balance}
 .title i{color:#7A5C28}
 .sub{margin-top:8px;font:italic 500 20px 'Cormorant Garamond',serif;color:#7A1F3D}
@@ -93,16 +106,19 @@ body{display:block;background:#FAF6EE;color:#2B2620}
 .invest span{font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:#EBD3DA}
 .invest b{font:600 clamp(40px,12vw,52px)/1 'Cormorant Garamond',serif;color:#F3E6C4}
 .invest i{font:italic 500 18px 'Cormorant Garamond',serif;color:#E8D9B5}
+.invest .was{display:flex;justify-content:space-between;gap:12px;font-size:15px;color:#EBD3DA}.invest .was s{color:#D9B9C3}.invest .off{display:flex;justify-content:space-between;gap:12px;padding-bottom:10px;border-bottom:1px solid #7E4A5C;font-size:15px;color:#F3E6C4}
 .invest p{margin:6px 0 0;padding-top:12px;border-top:1px solid #7E4A5C;font-size:14px;line-height:1.6;color:#F1E1E6}
 .quote-list{margin-top:16px}
 .qi{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:11px 0;border-bottom:1px solid #E0D2B5;font-size:15px;line-height:1.45}
-.qi b{font-weight:500;white-space:nowrap}.qi b.cp{color:#7A1F3D}
+.qi span{flex:1;min-width:0}.qi b{flex:none;font-weight:500;white-space:nowrap}.qi b.cp{color:#7A1F3D}
 .end{border-bottom:0;padding-bottom:56px}
 .quote{margin:24px 0;text-align:center;font:italic 500 23px/1.35 'Cormorant Garamond',serif;color:#7A1F3D;text-wrap:balance}
 .contact{margin-top:24px;display:flex;flex-direction:column;gap:10px}
 .contact a{display:block;padding:12px 16px;min-height:44px;background:#FFFDF8;border:1px solid #E0D2B5;color:#2B2620;text-decoration:none;font-size:16px;font-weight:500;overflow-wrap:anywhere}
 .contact a span{display:block;font-size:11px;font-weight:400;letter-spacing:.15em;text-transform:uppercase;color:#6B5D4A}
 }
+.mbar{display:none}
+@media (max-width:759px){.mbar{display:flex}}
 @media (prefers-reduced-motion:reduce){.leaf,.book{transition:none}}
 </style>
 </head>
@@ -110,12 +126,12 @@ body{display:block;background:#FAF6EE;color:#2B2620}
 <div class="m" aria-label="Brochure, mobile view">
 <section class="pg cover">
 <img class="logo" src="/brochures/imperial-garden-engagement/img/logo-horizontal.png" alt="Shaadi Shopping">
-<img class="ph hero" src="/brochures/imperial-garden-engagement/img/stage-arches.jpg" alt="Engagement stage with white arches, fresh flowers and stage lighting">
+<img class="ph hero" src="/brochures/imperial-garden-engagement/img/venue-night.jpg" alt="Imperial Garden venue lit up at night">
 <div class="ey c">Presented by Shaadi Shopping</div>
 <h2 class="title">An Evening of <i>Love &amp; Celebration</i></h2>
 <div class="sub">An Engagement Ceremony</div>
 <div class="facts">
-<div><span>Date</span><b>19 January 2027</b></div>
+<div><span>Date</span><b>18 January 2027</b></div>
 <div><span>Venue</span><b>Imperial Garden</b></div>
 <div><span>Timing</span><b>5:00 PM – 11:00 PM</b></div>
 <div><span>Guests</span><b>70</b></div>
@@ -138,50 +154,47 @@ body{display:block;background:#FAF6EE;color:#2B2620}
 <section class="pg">
 <div class="ey">Venue &amp; decoration</div>
 <h2 class="h">A setting in <i>full bloom</i></h2>
-<p class="lead">The hall at Imperial Garden is styled with fresh natural flowers, soft lighting and a luxury stage for the ceremony.</p>
-<img class="ph" style="aspect-ratio:4/3" src="/brochures/imperial-garden-engagement/img/stage-pastel.jpg" alt="Stage with premium natural flower decoration and a floral aisle">
+<p class="lead">The hall at Imperial Garden is styled with a theme stage, elegant artificial flower decoration and comfortable sofa seating for your guests.</p>
+<img class="ph" style="aspect-ratio:1079/694" src="/brochures/imperial-garden-engagement/img/theme-stage.jpg" alt="Theme stage with gold arches, flower decoration and a sofa for the couple">
 <div class="row2">
-<figure><img src="/brochures/imperial-garden-engagement/img/mirror-entry.png" style="object-position:center 62%" alt="Mirror entry lined with natural flowers"><figcaption>Mirror entry</figcaption></figure>
-<figure><img src="/brochures/imperial-garden-engagement/img/name-board.jpg" style="object-position:center 30%" alt="Floral name board and selfie backdrop"><figcaption>Name board &amp; selfie booth</figcaption></figure>
+<figure><img src="/brochures/imperial-garden-engagement/img/lawn-tables.jpg" alt="Imperial Garden lawn with round tables and covered chairs"><figcaption>Chairs &amp; round tables</figcaption></figure>
+<figure><img src="/brochures/imperial-garden-engagement/img/selfie-point.jpg" alt="Imperial Garden selfie point with flowers and lights"><figcaption>Selfie points</figcaption></figure>
 </div>
+<img class="ph" style="aspect-ratio:16/9" src="/brochures/imperial-garden-engagement/img/hall-sofa.jpg" alt="Imperial Garden hall with sofa seating">
 <div class="list">
-<div>Hall and stage arrangement</div>
-<div>Premium natural flower stage decoration</div>
-<div>Customised couple name board</div>
-<div>Selfie booth</div>
-<div>Mirror entry with natural flower decoration</div>
+<div>Imperial Garden hall rental</div>
+<div>Theme stage with artificial flower decoration</div>
+<div>Sofa seating arrangement</div>
+<div>Chairs &amp; round tables</div>
+<div>Selfie points</div>
 </div>
 </section>
 
 <section class="pg">
 <div class="ey">Food &amp; hospitality</div>
-<div class="pricehead"><h2 class="h">Veg <i>Royal</i> Menu</h2><div><b>₹1,399</b><span>per person</span></div></div>
+<h2 class="h">Veg <i>Platinum</i> Menu</h2>
 <h3 class="gh">Welcome &amp; Refreshments</h3>
-<div class="mi"><span>Starters</span><span>4 varieties</span></div>
+<div class="mi"><span>Starters</span><span>3 varieties</span></div>
 <div class="mi"><span>Soup</span><span>1 variety</span></div>
-<div class="mi"><span>Tea / Coffee</span><span>1</span></div>
-<div class="mi"><span>Welcome Mocktails</span><span>5</span></div>
+<div class="mi"><span>Coffee</span><span>1 variety</span></div>
 <div class="mi"><span>Hi-Tea</span><span>4 varieties</span></div>
 <h3 class="gh">Main Course</h3>
-<div class="mi"><span>Seasonal Vegetables</span><span>2</span></div>
-<div class="mi"><span>Paneer</span><span>1</span></div>
-<div class="mi"><span>Dal</span><span>2</span></div>
-<div class="mi"><span>Rice</span><span>2</span></div>
-<div class="mi"><span>Curd</span><span>1</span></div>
-<div class="mi"><span>Fruit Salad</span><span>Included</span></div>
-<div class="mi"><span>Breads</span><span>4 varieties</span></div>
+<div class="mi"><span>Seasonal Vegetable</span><span>1 variety</span></div>
+<div class="mi"><span>Paneer</span><span>1 variety</span></div>
+<div class="mi"><span>Dal</span><span>1 variety</span></div>
+<div class="mi"><span>Rice</span><span>2 varieties</span></div>
+<div class="mi"><span>Curd</span><span>1 variety</span></div>
+<div class="mi"><span>Green Salad</span><span>Included</span></div>
+<div class="mi"><span>Indian Breads</span><span>2 varieties</span></div>
 <h3 class="gh">Accompaniments</h3>
 <div class="mi"><span>Papad</span><span>Included</span></div>
 <div class="mi"><span>Chutney</span><span>Included</span></div>
 <div class="mi"><span>Achar</span><span>Included</span></div>
 <div class="mi"><span>Mineral Water</span><span>Included</span></div>
 <h3 class="gh">Desserts</h3>
-<div class="mi"><span>Sweets</span><span>3 varieties</span></div>
-<div class="mi"><span>Ice Cream</span><span>2 varieties</span></div>
-<div class="total"><div><span>Food for 70 guests</span>₹1,399 × 70 guests</div><b>₹97,930</b></div>
-<img class="ph" style="aspect-ratio:3/2;object-position:center 60%" src="/brochures/imperial-garden-engagement/img/tables.jpg" alt="Dining tables with cream linen, candles and floral centrepieces">
-<h3 class="gh" style="border:0">Hospitality</h3>
-<div class="list"><div>Female waiters</div><div>Professionally dressed service staff</div></div>
+<div class="mi"><span>Sweets</span><span>2 varieties</span></div>
+<div class="mi"><span>Ice Cream</span><span>1 variety</span></div>
+<img class="ph" style="aspect-ratio:16/9" src="/brochures/imperial-garden-engagement/img/venue-lawn-wall.jpg" alt="Imperial Garden lawn lit up at night with buffet counters">
 </section>
 
 <section class="pg">
@@ -192,17 +205,18 @@ body{display:block;background:#FAF6EE;color:#2B2620}
 <figure><img src="/brochures/imperial-garden-engagement/img/laser-fog.jpg" style="object-position:center 45%" alt="Ring moment under a light cone with fog effects"></figure>
 </div>
 <div class="list">
-<div>Female anchor</div>
-<div>On-stage spotlight</div>
-<div>Bubble and fog effects</div>
-<div>Four sparkle machines</div>
+<div>Sound system</div>
+<div>Spotlight with fog effect on stage</div>
+<div>8 sparkle machines</div>
+<div>Electricity backup</div>
 </div>
-<div class="ey" style="margin-top:32px">Traditional welcome &amp; ceremony</div>
-<h2 class="h">Welcomed with <i>rose petals</i></h2>
+<div class="ey" style="margin-top:32px">Grand entry &amp; stay</div>
+<h2 class="h">A grand entry, <i>a restful stay</i></h2>
 <img class="ph" style="aspect-ratio:4/3;object-position:center 58%" src="/brochures/imperial-garden-engagement/img/grand-entry.jpg" alt="Grand couple entry with sparkles and fog">
 <div class="list">
-<div>Welcome girls with rose petal shower</div>
-<div>Event travel and logistics</div>
+<div>Pathway setup with fog effect</div>
+<div>3 complimentary rooms with the hall</div>
+<div>1 Airbnb with an extra mattress if needed</div>
 </div>
 </section>
 
@@ -220,7 +234,7 @@ body{display:block;background:#FAF6EE;color:#2B2620}
 <div style="margin-top:4px;font-size:11px;color:#4A4237">invite you to celebrate their</div>
 <div style="font-family:'Cormorant Garamond',serif;font-size:21px;font-weight:600">Engagement Ceremony</div>
 <div style="margin:8px auto;width:60px;height:1px;background:#C5A46D"></div>
-<div style="font-family:'Cormorant Garamond',serif;font-size:17px;font-weight:600">19 January 2027</div>
+<div style="font-family:'Cormorant Garamond',serif;font-size:17px;font-weight:600">18 January 2027</div>
 <div style="font-size:11px;color:#4A4237">5:00 PM onwards · Imperial Garden</div>
 <div class="pills"><span>Map</span><span>Calendar</span><span class="on">RSVP</span></div>
 </div>
@@ -242,24 +256,26 @@ body{display:block;background:#FAF6EE;color:#2B2620}
 
 <section class="pg">
 <div class="ey">Package investment</div>
-<h2 class="h">Your itemised <i>quotation</i></h2>
+<h2 class="h">Your package <i>quotation</i></h2>
 <div class="quote-list">
-<div class="qi"><span>Hall &amp; stage, selfie booth and name board, with natural flower decoration</span><b>₹1,25,000</b></div>
-<div class="qi"><span>Food: Veg Royal Menu, ₹1,399 × 70 guests</span><b>₹97,930</b></div>
-<div class="qi"><span>Mirror entry with natural flowers</span><b>₹35,000</b></div>
-<div class="qi"><span>On-stage spotlight with bubbles, fog on stage and 4 sparkle machines</span><b>₹25,000</b></div>
-<div class="qi"><span>Female anchor</span><b>₹12,000</b></div>
-<div class="qi"><span>Rooms: ₹3,500 per room × 4 rooms, around 1 km from the venue</span><b>₹14,000</b></div>
-<div class="qi"><span>Welcome girls with rose petal shower</span><b>₹15,000</b></div>
-<div class="qi"><span>Travelling</span><b>₹15,000</b></div>
+<div class="qi"><span>Welcome &amp; refreshments: 3 starters, soup, coffee and 4 hi-tea varieties</span><b>Included</b></div>
+<div class="qi"><span>Main course: seasonal vegetable, paneer, dal, 2 rice, curd, green salad, 2 Indian breads, papad, chutney, achar and mineral water</span><b>Included</b></div>
+<div class="qi"><span>Desserts: 2 sweets and 1 ice cream</span><b>Included</b></div>
+<div class="qi"><span>Imperial Garden hall rental with theme stage and artificial flower decoration</span><b>Included</b></div>
+<div class="qi"><span>Sofa seating, chairs &amp; round tables and selfie points</span><b>Included</b></div>
+<div class="qi"><span>Sound system and electricity backup</span><b>Included</b></div>
+<div class="qi"><span>Pathway with fog effect, stage spotlight with fog and 8 sparkle machines</span><b>Included</b></div>
+<div class="qi"><span>Accommodation: 3 complimentary rooms with the hall and 1 Airbnb with an extra mattress if needed</span><b>Included</b></div>
 <div class="qi"><span>Personalised digital invitation</span><b class="cp">Complimentary</b></div>
 </div>
 <div class="invest">
-<span>Total package investment</span>
-<b>₹3,38,930</b>
+<div class="was"><span>Package price</span><s>₹1,91,000</s></div>
+<div class="off"><span>Special discount</span><span>− ₹10,000</span></div>
+<span>Your package price after discount</span>
+<b>₹1,81,000</b>
 <i>GST extra as applicable</i>
 </div>
-<p class="note">This is a provisional quotation based on 70 guests and 4 rooms for one night. Additional rooms are ₹3,500 per room; extra guests or services beyond this scope will be charged separately, subject to confirmation. GST extra as applicable. All images in this brochure are for reference only.</p>
+<p class="note">This is a provisional quotation based on 70 guests, with 3 complimentary rooms at the hall and 1 Airbnb (extra mattress if needed) for one night. Extra guests or services beyond this scope will be charged separately, subject to confirmation. GST extra as applicable. All images in this brochure are for reference only.</p>
 </section>
 
 <section class="pg end">
@@ -277,9 +293,14 @@ body{display:block;background:#FAF6EE;color:#2B2620}
 <p class="note" style="text-align:center">Patna, Bihar</p>
 </section>
 </div>
+<nav class="mbar" aria-label="Turn pages">
+<button id="mprev" type="button" aria-label="Previous page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+<div class="mw"><b id="mwhere" aria-live="polite">1 / 8</b><small id="mhint">Swipe to turn the page</small></div>
+<button id="mnext" type="button" aria-label="Next page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+</nav>
 <header class="top">
 <h1>An Evening of Love &amp; Celebration</h1>
-<p>Engagement proposal by Shaadi Shopping · 19 January 2027 · Imperial Garden</p>
+<p>Engagement proposal by Shaadi Shopping · 18 January 2027 · Imperial Garden</p>
 </header>
 <main class="stage">
 <div class="view" id="view" aria-label="Brochure book">
@@ -290,14 +311,14 @@ body{display:block;background:#FAF6EE;color:#2B2620}
 <img src="/brochures/imperial-garden-engagement/img/logo-horizontal.png" alt="Shaadi Shopping" style="height: 48px; width: auto; display: block">
 <div style="font-size: 12px; letter-spacing: 2.5px; color: #6B5D4A">ENGAGEMENT PROPOSAL · 2027</div>
 </div>
-<img src="/brochures/imperial-garden-engagement/img/stage-arches.jpg" alt="Engagement stage with white arches, fresh flowers and stage lighting" style="margin-top: 28px; width: 100%; height: 440px; object-fit: cover; object-position: center 55%; display: block">
+<img src="/brochures/imperial-garden-engagement/img/venue-night.jpg" alt="Imperial Garden venue lit up at night" style="margin-top: 28px; width: 100%; height: 440px; object-fit: cover; object-position: center 50%; display: block">
 <div style="margin-top: 40px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px">
 <div style="font-size: 12px; letter-spacing: 3px; color: #7A5C28">PRESENTED BY SHAADI SHOPPING</div>
 <h2 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 60px; line-height: 1.05; color: #2B2620; text-wrap: balance">An Evening of <span style="font-style: italic; color: #7A5C28">Love &amp; Celebration</span></h2>
 <div style="font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 20px; color: #7A1F3D">An Engagement Ceremony</div>
 </div>
 <div style="margin-top: 36px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid #C5A46D; border-bottom: 1px solid #C5A46D">
-<div style="padding: 16px 8px; text-align: center; border-right: 1px solid #E0D2B5"><div style="font-size: 11px; letter-spacing: 2px; color: #6B5D4A">DATE</div><div style="margin-top: 6px; font-family: 'Cormorant Garamond', serif; font-size: 19px; font-weight: 600">19 January 2027</div></div>
+<div style="padding: 16px 8px; text-align: center; border-right: 1px solid #E0D2B5"><div style="font-size: 11px; letter-spacing: 2px; color: #6B5D4A">DATE</div><div style="margin-top: 6px; font-family: 'Cormorant Garamond', serif; font-size: 19px; font-weight: 600">18 January 2027</div></div>
 <div style="padding: 16px 8px; text-align: center; border-right: 1px solid #E0D2B5"><div style="font-size: 11px; letter-spacing: 2px; color: #6B5D4A">VENUE</div><div style="margin-top: 6px; font-family: 'Cormorant Garamond', serif; font-size: 19px; font-weight: 600">Imperial Garden</div></div>
 <div style="padding: 16px 8px; text-align: center; border-right: 1px solid #E0D2B5"><div style="font-size: 11px; letter-spacing: 2px; color: #6B5D4A">TIMING</div><div style="margin-top: 6px; font-family: 'Cormorant Garamond', serif; font-size: 19px; font-weight: 600">5:00 PM – 11:00 PM</div></div>
 <div style="padding: 16px 8px; text-align: center"><div style="font-size: 11px; letter-spacing: 2px; color: #6B5D4A">GUESTS</div><div style="margin-top: 6px; font-family: 'Cormorant Garamond', serif; font-size: 19px; font-weight: 600">70</div></div>
@@ -339,7 +360,7 @@ body{display:block;background:#FAF6EE;color:#2B2620}
 </div>
 </div>
 <div style="margin-top: 30px; text-align: center; font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 21px; line-height: 1.4; color: #2B2620; text-wrap: balance">“We plan the wedding. We power the business behind it.”</div>
-<div style="margin-top: auto; display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 2px; color: #6B5D4A"><span>IMPERIAL GARDEN · 19 JANUARY 2027</span><span>02</span></div>
+<div style="margin-top: auto; display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 2px; color: #6B5D4A"><span>IMPERIAL GARDEN · 18 JANUARY 2027</span><span>02</span></div>
 </div></div></div>
 <div class="leaf"><div class="face front"><div style="width: 794px; height: 1123px; box-sizing: border-box; background: #FAF6EE; padding: 48px 56px; display: flex; flex-direction: column; font-family: Jost, sans-serif; color: #2B2620; position: relative">
 <div style="position: absolute; inset: 20px; border: 1px solid #C5A46D; pointer-events: none"></div>
@@ -349,26 +370,30 @@ body{display:block;background:#FAF6EE;color:#2B2620}
 </div>
 <div style="margin-top: 32px; font-size: 12px; letter-spacing: 3px; color: #7A5C28">01 — VENUE &amp; DECORATION</div>
 <h2 style="margin: 8px 0 0; font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 44px; line-height: 1.1">A setting in <span style="font-style: italic; color: #7A1F3D">full bloom</span></h2>
-<p style="margin: 12px 0 0; font-size: 15px; line-height: 1.6; color: #4A4237; max-width: 560px">The hall at Imperial Garden is styled with fresh natural flowers, soft lighting and a luxury stage for the ceremony.</p>
-<img src="/brochures/imperial-garden-engagement/img/stage-pastel.jpg" alt="Stage with premium natural flower decoration and a floral aisle" style="margin-top: 26px; width: 100%; height: 280px; object-fit: cover; object-position: center 45%; display: block">
-<div style="margin-top: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+<p style="margin: 12px 0 0; font-size: 15px; line-height: 1.6; color: #4A4237; max-width: 560px">The hall at Imperial Garden is styled with a theme stage, elegant artificial flower decoration and comfortable sofa seating for your guests.</p>
+<img src="/brochures/imperial-garden-engagement/img/theme-stage.jpg" alt="Theme stage with gold arches, flower decoration and a sofa for the couple" style="margin-top: 22px; width: 100%; height: 405px; object-fit: cover; object-position: center 85%; display: block">
+<div style="margin-top: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
 <div style="display: flex; flex-direction: column; gap: 8px">
-<img src="/brochures/imperial-garden-engagement/img/mirror-entry.png" alt="Mirror entry lined with natural flowers" style="width: 100%; height: 190px; object-fit: cover; object-position: center 62%; display: block">
-<div style="font-size: 12px; letter-spacing: 1.5px; color: #6B5D4A">MIRROR ENTRY WITH NATURAL FLOWERS</div>
+<img src="/brochures/imperial-garden-engagement/img/lawn-tables.jpg" alt="Imperial Garden lawn with round tables and covered chairs" style="width: 100%; height: 140px; object-fit: cover; object-position: center 50%; display: block">
+<div style="font-size: 12px; letter-spacing: 1.5px; color: #6B5D4A">CHAIRS &amp; ROUND TABLES</div>
 </div>
 <div style="display: flex; flex-direction: column; gap: 8px">
-<img src="/brochures/imperial-garden-engagement/img/name-board.jpg" alt="Floral name board and selfie backdrop" style="width: 100%; height: 190px; object-fit: cover; object-position: center 33%; display: block">
-<div style="font-size: 12px; letter-spacing: 1.5px; color: #6B5D4A">NAME BOARD &amp; SELFIE BOOTH</div>
+<img src="/brochures/imperial-garden-engagement/img/selfie-point.jpg" alt="Imperial Garden selfie point with flowers and lights" style="width: 100%; height: 140px; object-fit: cover; object-position: center 50%; display: block">
+<div style="font-size: 12px; letter-spacing: 1.5px; color: #6B5D4A">SELFIE POINTS</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<img src="/brochures/imperial-garden-engagement/img/hall-sofa.jpg" alt="Imperial Garden hall with sofa seating" style="width: 100%; height: 140px; object-fit: cover; object-position: center 60%; display: block">
+<div style="font-size: 12px; letter-spacing: 1.5px; color: #6B5D4A">SOFA SEATING</div>
 </div>
 </div>
 <div style="margin-top: 30px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; row-gap: 14px">
-<div style="display: flex; gap: 14px; align-items: baseline; padding-bottom: 12px; border-bottom: 1px solid #E0D2B5"><span style="font-family: 'Cormorant Garamond', serif; font-size: 20px; color: #7A5C28">i</span><span style="font-size: 15px">Hall and stage arrangement</span></div>
-<div style="display: flex; gap: 14px; align-items: baseline; padding-bottom: 12px; border-bottom: 1px solid #E0D2B5"><span style="font-family: 'Cormorant Garamond', serif; font-size: 20px; color: #7A5C28">ii</span><span style="font-size: 15px">Premium natural flower stage decoration</span></div>
-<div style="display: flex; gap: 14px; align-items: baseline; padding-bottom: 12px; border-bottom: 1px solid #E0D2B5"><span style="font-family: 'Cormorant Garamond', serif; font-size: 20px; color: #7A5C28">iii</span><span style="font-size: 15px">Customised couple name board</span></div>
-<div style="display: flex; gap: 14px; align-items: baseline; padding-bottom: 12px; border-bottom: 1px solid #E0D2B5"><span style="font-family: 'Cormorant Garamond', serif; font-size: 20px; color: #7A5C28">iv</span><span style="font-size: 15px">Selfie booth</span></div>
-<div style="display: flex; gap: 14px; align-items: baseline; padding-bottom: 12px; border-bottom: 1px solid #E0D2B5"><span style="font-family: 'Cormorant Garamond', serif; font-size: 20px; color: #7A5C28">v</span><span style="font-size: 15px">Mirror entry with natural flower decoration</span></div>
+<div style="display: flex; gap: 14px; align-items: baseline; padding-bottom: 12px; border-bottom: 1px solid #E0D2B5"><span style="font-family: 'Cormorant Garamond', serif; font-size: 20px; color: #7A5C28">i</span><span style="font-size: 15px">Imperial Garden hall rental</span></div>
+<div style="display: flex; gap: 14px; align-items: baseline; padding-bottom: 12px; border-bottom: 1px solid #E0D2B5"><span style="font-family: 'Cormorant Garamond', serif; font-size: 20px; color: #7A5C28">ii</span><span style="font-size: 15px">Theme stage with artificial flower decoration</span></div>
+<div style="display: flex; gap: 14px; align-items: baseline; padding-bottom: 12px; border-bottom: 1px solid #E0D2B5"><span style="font-family: 'Cormorant Garamond', serif; font-size: 20px; color: #7A5C28">iii</span><span style="font-size: 15px">Sofa seating arrangement</span></div>
+<div style="display: flex; gap: 14px; align-items: baseline; padding-bottom: 12px; border-bottom: 1px solid #E0D2B5"><span style="font-family: 'Cormorant Garamond', serif; font-size: 20px; color: #7A5C28">iv</span><span style="font-size: 15px">Chairs &amp; round tables</span></div>
+<div style="display: flex; gap: 14px; align-items: baseline; padding-bottom: 12px; border-bottom: 1px solid #E0D2B5"><span style="font-family: 'Cormorant Garamond', serif; font-size: 20px; color: #7A5C28">v</span><span style="font-size: 15px">Selfie points</span></div>
 </div>
-<div style="margin-top: auto; display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 2px; color: #6B5D4A"><span>IMPERIAL GARDEN · 19 JANUARY 2027</span><span>03</span></div>
+<div style="margin-top: auto; display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 2px; color: #6B5D4A"><span>IMPERIAL GARDEN · 18 JANUARY 2027</span><span>03</span></div>
 </div></div><div class="face back"><div style="width: 794px; height: 1123px; box-sizing: border-box; background: #FAF6EE; padding: 48px 56px; display: flex; flex-direction: column; font-family: Jost, sans-serif; color: #2B2620; position: relative">
 <div style="position: absolute; inset: 20px; border: 1px solid #C5A46D; pointer-events: none"></div>
 <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 14px; border-bottom: 1px solid #E0D2B5">
@@ -377,16 +402,14 @@ body{display:block;background:#FAF6EE;color:#2B2620}
 </div>
 <div style="margin-top: 32px; font-size: 12px; letter-spacing: 3px; color: #7A5C28">02 — FOOD &amp; HOSPITALITY</div>
 <div style="margin-top: 8px; display: flex; justify-content: space-between; align-items: flex-end; gap: 24px">
-<h2 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 44px; line-height: 1.1">Veg <span style="font-style: italic; color: #7A1F3D">Royal</span> Menu</h2>
-<div style="text-align: right"><div style="font-family: 'Cormorant Garamond', serif; font-size: 30px; font-weight: 600; color: #7A5C28">₹1,399</div><div style="font-size: 12px; letter-spacing: 1.5px; color: #6B5D4A">PER PERSON</div></div>
+<h2 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 44px; line-height: 1.1">Veg <span style="font-style: italic; color: #7A1F3D">Platinum</span> Menu</h2>
 </div>
 <div style="margin-top: 24px; background: #FFFDF8; border: 1px solid #E0D2B5; padding: 26px 30px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px">
 <div style="display: flex; flex-direction: column">
 <div style="font-family: 'Cormorant Garamond', serif; font-size: 22px; font-weight: 600; color: #7A1F3D; padding-bottom: 8px; border-bottom: 1px solid #C5A46D">Welcome &amp; Refreshments</div>
-<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Starters</span><span style="color: #7A5C28">4 varieties</span></div>
+<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Starters</span><span style="color: #7A5C28">3 varieties</span></div>
 <div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Soup</span><span style="color: #7A5C28">1 variety</span></div>
-<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Tea / Coffee</span><span style="color: #7A5C28">1</span></div>
-<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Welcome Mocktails</span><span style="color: #7A5C28">5</span></div>
+<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Coffee</span><span style="color: #7A5C28">1 variety</span></div>
 <div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Hi-Tea</span><span style="color: #7A5C28">4 varieties</span></div>
 <div style="margin-top: 22px; font-family: 'Cormorant Garamond', serif; font-size: 22px; font-weight: 600; color: #7A1F3D; padding-bottom: 8px; border-bottom: 1px solid #C5A46D">Accompaniments</div>
 <div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Papad</span><span style="color: #7A5C28">Included</span></div>
@@ -396,31 +419,20 @@ body{display:block;background:#FAF6EE;color:#2B2620}
 </div>
 <div style="display: flex; flex-direction: column">
 <div style="font-family: 'Cormorant Garamond', serif; font-size: 22px; font-weight: 600; color: #7A1F3D; padding-bottom: 8px; border-bottom: 1px solid #C5A46D">Main Course</div>
-<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Seasonal Vegetables</span><span style="color: #7A5C28">2</span></div>
-<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Paneer</span><span style="color: #7A5C28">1</span></div>
-<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Dal</span><span style="color: #7A5C28">2</span></div>
-<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Rice</span><span style="color: #7A5C28">2</span></div>
-<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Curd</span><span style="color: #7A5C28">1</span></div>
-<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Fruit Salad</span><span style="color: #7A5C28">Included</span></div>
-<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Breads</span><span style="color: #7A5C28">4 varieties</span></div>
+<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Seasonal Vegetable</span><span style="color: #7A5C28">1 variety</span></div>
+<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Paneer</span><span style="color: #7A5C28">1 variety</span></div>
+<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Dal</span><span style="color: #7A5C28">1 variety</span></div>
+<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Rice</span><span style="color: #7A5C28">2 varieties</span></div>
+<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Curd</span><span style="color: #7A5C28">1 variety</span></div>
+<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Green Salad</span><span style="color: #7A5C28">Included</span></div>
+<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Indian Breads</span><span style="color: #7A5C28">2 varieties</span></div>
 <div style="margin-top: 22px; font-family: 'Cormorant Garamond', serif; font-size: 22px; font-weight: 600; color: #7A1F3D; padding-bottom: 8px; border-bottom: 1px solid #C5A46D">Desserts</div>
-<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Sweets</span><span style="color: #7A5C28">3 varieties</span></div>
-<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Ice Cream</span><span style="color: #7A5C28">2 varieties</span></div>
+<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Sweets</span><span style="color: #7A5C28">2 varieties</span></div>
+<div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dotted #D6C6A4; font-size: 14px"><span>Ice Cream</span><span style="color: #7A5C28">1 variety</span></div>
 </div>
 </div>
-<div style="margin-top: 20px; background: #7A1F3D; color: #FAF6EE; padding: 18px 30px; display: flex; justify-content: space-between; align-items: center">
-<div><div style="font-size: 11px; letter-spacing: 2px; color: #EBD3DA">FOOD FOR 70 GUESTS</div><div style="margin-top: 4px; font-size: 15px">₹1,399 × 70 guests</div></div>
-<div style="font-family: 'Cormorant Garamond', serif; font-size: 34px; font-weight: 600">₹97,930</div>
-</div>
-<div style="margin-top: 24px; display: flex; gap: 28px; align-items: center">
-<img src="/brochures/imperial-garden-engagement/img/tables.jpg" alt="Dining tables with cream linen, candles and floral centrepieces" style="flex: 0 0 260px; width: 260px; height: 150px; object-fit: cover; object-position: center 60%; display: block">
-<div style="flex: 1; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.5; color: #4A4237">
-<div style="font-family: 'Cormorant Garamond', serif; font-size: 24px; font-weight: 600; color: #2B2620">Hospitality</div>
-<div style="padding-bottom: 8px; border-bottom: 1px solid #E0D2B5">Female waiters</div>
-<div>Professionally dressed service staff</div>
-</div>
-</div>
-<div style="margin-top: auto; display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 2px; color: #6B5D4A"><span>IMPERIAL GARDEN · 19 JANUARY 2027</span><span>04</span></div>
+<img src="/brochures/imperial-garden-engagement/img/venue-lawn-wall.jpg" alt="Imperial Garden lawn lit up at night with buffet counters" style="margin-top: 24px; width: 100%; height: 300px; object-fit: cover; object-position: center 55%; display: block">
+<div style="margin-top: auto; display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 2px; color: #6B5D4A"><span>IMPERIAL GARDEN · 18 JANUARY 2027</span><span>04</span></div>
 </div></div></div>
 <div class="leaf"><div class="face front"><div style="width: 794px; height: 1123px; box-sizing: border-box; background: #FAF6EE; padding: 48px 56px; display: flex; flex-direction: column; font-family: Jost, sans-serif; color: #2B2620; position: relative">
 <div style="position: absolute; inset: 20px; border: 1px solid #C5A46D; pointer-events: none"></div>
@@ -435,21 +447,22 @@ body{display:block;background:#FAF6EE;color:#2B2620}
 <img src="/brochures/imperial-garden-engagement/img/laser-fog.jpg" alt="Ring moment under a light cone with fog effects" style="width: 100%; height: 190px; object-fit: cover; object-position: center 45%; display: block">
 </div>
 <div style="margin-top: 20px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; row-gap: 10px">
-<div style="padding: 0 0 10px; border-bottom: 1px solid #E0D2B5; font-size: 15px">Female anchor</div>
-<div style="padding: 0 0 10px; border-bottom: 1px solid #E0D2B5; font-size: 15px">On-stage spotlight</div>
-<div style="padding: 0 0 10px; border-bottom: 1px solid #E0D2B5; font-size: 15px">Bubble and fog effects</div>
-<div style="padding: 0 0 10px; border-bottom: 1px solid #E0D2B5; font-size: 15px">Four sparkle machines</div>
+<div style="padding: 0 0 10px; border-bottom: 1px solid #E0D2B5; font-size: 15px">Sound system</div>
+<div style="padding: 0 0 10px; border-bottom: 1px solid #E0D2B5; font-size: 15px">Spotlight with fog effect on stage</div>
+<div style="padding: 0 0 10px; border-bottom: 1px solid #E0D2B5; font-size: 15px">8 sparkle machines</div>
+<div style="padding: 0 0 10px; border-bottom: 1px solid #E0D2B5; font-size: 15px">Electricity backup</div>
 </div>
-<div style="margin-top: 36px; font-size: 12px; letter-spacing: 3px; color: #7A5C28">04 — TRADITIONAL WELCOME &amp; CEREMONY</div>
-<h2 style="margin: 8px 0 0; font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 36px; line-height: 1.1">Welcomed with <span style="font-style: italic; color: #7A1F3D">rose petals</span></h2>
+<div style="margin-top: 36px; font-size: 12px; letter-spacing: 3px; color: #7A5C28">04 — GRAND ENTRY &amp; STAY</div>
+<h2 style="margin: 8px 0 0; font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 36px; line-height: 1.1">A grand entry, <span style="font-style: italic; color: #7A1F3D">a restful stay</span></h2>
 <div style="margin-top: 18px; display: flex; gap: 28px; align-items: stretch">
 <img src="/brochures/imperial-garden-engagement/img/grand-entry.jpg" alt="Grand couple entry with sparkles and fog" style="flex: 0 0 300px; width: 300px; height: 180px; object-fit: cover; object-position: center 58%; display: block">
 <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px">
-<div style="padding-bottom: 10px; border-bottom: 1px solid #E0D2B5; font-size: 15px">Welcome girls with rose petal shower</div>
-<div style="font-size: 15px">Event travel and logistics</div>
+<div style="padding-bottom: 10px; border-bottom: 1px solid #E0D2B5; font-size: 15px">Pathway setup with fog effect</div>
+<div style="padding-bottom: 10px; border-bottom: 1px solid #E0D2B5; font-size: 15px">3 complimentary rooms with the hall</div>
+<div style="font-size: 15px">1 Airbnb with an extra mattress if needed</div>
 </div>
 </div>
-<div style="margin-top: auto; display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 2px; color: #6B5D4A"><span>IMPERIAL GARDEN · 19 JANUARY 2027</span><span>05</span></div>
+<div style="margin-top: auto; display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 2px; color: #6B5D4A"><span>IMPERIAL GARDEN · 18 JANUARY 2027</span><span>05</span></div>
 </div></div><div class="face back"><div style="width: 794px; height: 1123px; box-sizing: border-box; background: #FAF6EE; padding: 48px 56px; display: flex; flex-direction: column; font-family: Jost, sans-serif; color: #2B2620; position: relative">
 <div style="position: absolute; inset: 20px; border: 1px solid #C5A46D; pointer-events: none"></div>
 <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 14px; border-bottom: 1px solid #E0D2B5">
@@ -470,7 +483,7 @@ body{display:block;background:#FAF6EE;color:#2B2620}
 <div style="margin-top: 6px; font-size: 11px; line-height: 1.5; color: #4A4237">invite you to celebrate their</div>
 <div style="font-family: 'Cormorant Garamond', serif; font-size: 22px; font-weight: 600; color: #2B2620">Engagement Ceremony</div>
 <div style="margin-top: 10px; width: 60px; height: 1px; background: #C5A46D"></div>
-<div style="margin-top: 10px; font-family: 'Cormorant Garamond', serif; font-size: 17px; font-weight: 600">19 January 2027</div>
+<div style="margin-top: 10px; font-family: 'Cormorant Garamond', serif; font-size: 17px; font-weight: 600">18 January 2027</div>
 <div style="font-size: 11px; color: #4A4237">5:00 PM onwards · Imperial Garden</div>
 <div style="margin-top: 14px; display: flex; gap: 6px">
 <div style="padding: 6px 10px; border: 1px solid #C5A46D; border-radius: 14px; font-size: 10px; color: #7A5C28">Map</div>
@@ -495,7 +508,7 @@ body{display:block;background:#FAF6EE;color:#2B2620}
 <p style="margin: 18px 0 0; font-size: 13px; line-height: 1.6; color: #6B5D4A">Preview shown with sample names. Your invitation will carry the couple’s names once confirmed.</p>
 </div>
 </div>
-<div style="margin-top: auto; display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 2px; color: #6B5D4A"><span>IMPERIAL GARDEN · 19 JANUARY 2027</span><span>06</span></div>
+<div style="margin-top: auto; display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 2px; color: #6B5D4A"><span>IMPERIAL GARDEN · 18 JANUARY 2027</span><span>06</span></div>
 </div></div></div>
 <div class="leaf"><div class="face front"><div style="width: 794px; height: 1123px; box-sizing: border-box; background: #FAF6EE; padding: 48px 56px; display: flex; flex-direction: column; font-family: Jost, sans-serif; color: #2B2620; position: relative">
 <div style="position: absolute; inset: 20px; border: 1px solid #C5A46D; pointer-events: none"></div>
@@ -504,33 +517,33 @@ body{display:block;background:#FAF6EE;color:#2B2620}
 <div style="font-size: 11px; letter-spacing: 2px; color: #6B5D4A">AN EVENING OF LOVE &amp; CELEBRATION</div>
 </div>
 <div style="margin-top: 28px; font-size: 12px; letter-spacing: 3px; color: #8A6A2F">06 — PACKAGE INVESTMENT</div>
-<h2 style="margin: 8px 0 0; font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 38px; line-height: 1.1">Your itemised <span style="font-style: italic; color: #7A1F3D">quotation</span></h2>
+<h2 style="margin: 8px 0 0; font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 38px; line-height: 1.1">Your package <span style="font-style: italic; color: #7A1F3D">quotation</span></h2>
 <table style="margin-top: 16px; width: 100%; border-collapse: collapse">
 <thead><tr><th style="text-align: left; padding: 0 0 8px; border-bottom: 1px solid #C5A46D; font-size: 11px; letter-spacing: 2px; font-weight: 500; color: #6B5D4A">PARTICULARS</th><th style="text-align: right; padding: 0 0 8px; border-bottom: 1px solid #C5A46D; font-size: 11px; letter-spacing: 2px; font-weight: 500; color: #6B5D4A">AMOUNT</th></tr></thead>
 <tbody>
-<tr><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; color: #2B2620"><span style="display:inline-block;width:26px;color:#8A6A2F;font-family:'Cormorant Garamond',serif;font-size:15px">1</span>Hall &amp; stage, selfie booth and name board, with natural flower decoration</td><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; text-align: right; white-space: nowrap; font-weight: 500; color: #2B2620">₹1,25,000</td></tr>
-<tr><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; color: #2B2620"><span style="display:inline-block;width:26px;color:#8A6A2F;font-family:'Cormorant Garamond',serif;font-size:15px">2</span>Food: Veg Royal Menu, ₹1,399 × 70 guests</td><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; text-align: right; white-space: nowrap; font-weight: 500; color: #2B2620">₹97,930</td></tr>
-<tr><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; color: #2B2620"><span style="display:inline-block;width:26px;color:#8A6A2F;font-family:'Cormorant Garamond',serif;font-size:15px">3</span>Mirror entry with natural flowers</td><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; text-align: right; white-space: nowrap; font-weight: 500; color: #2B2620">₹35,000</td></tr>
-<tr><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; color: #2B2620"><span style="display:inline-block;width:26px;color:#8A6A2F;font-family:'Cormorant Garamond',serif;font-size:15px">4</span>On-stage spotlight with bubbles, fog on stage and 4 sparkle machines</td><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; text-align: right; white-space: nowrap; font-weight: 500; color: #2B2620">₹25,000</td></tr>
-<tr><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; color: #2B2620"><span style="display:inline-block;width:26px;color:#8A6A2F;font-family:'Cormorant Garamond',serif;font-size:15px">5</span>Female anchor</td><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; text-align: right; white-space: nowrap; font-weight: 500; color: #2B2620">₹12,000</td></tr>
-<tr><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; color: #2B2620"><span style="display:inline-block;width:26px;color:#8A6A2F;font-family:'Cormorant Garamond',serif;font-size:15px">6</span>Rooms: ₹3,500 per room × 4 rooms, around 1 km from the venue</td><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; text-align: right; white-space: nowrap; font-weight: 500; color: #2B2620">₹14,000</td></tr>
-<tr><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; color: #2B2620"><span style="display:inline-block;width:26px;color:#8A6A2F;font-family:'Cormorant Garamond',serif;font-size:15px">7</span>Welcome girls with rose petal shower</td><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; text-align: right; white-space: nowrap; font-weight: 500; color: #2B2620">₹15,000</td></tr>
-<tr><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; color: #2B2620"><span style="display:inline-block;width:26px;color:#8A6A2F;font-family:'Cormorant Garamond',serif;font-size:15px">8</span>Travelling</td><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; text-align: right; white-space: nowrap; font-weight: 500; color: #2B2620">₹15,000</td></tr>
+<tr><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; color: #2B2620"><span style="display:inline-block;width:26px;color:#8A6A2F;font-family:'Cormorant Garamond',serif;font-size:15px">1</span>Welcome &amp; refreshments: 3 starters, soup, coffee and 4 hi-tea varieties</td><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; text-align: right; white-space: nowrap; font-weight: 500; color: #2B2620">Included</td></tr>
+<tr><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; color: #2B2620"><span style="display:inline-block;width:26px;color:#8A6A2F;font-family:'Cormorant Garamond',serif;font-size:15px">2</span>Main course: seasonal vegetable, paneer, dal, 2 rice, curd, green salad, 2 Indian breads, papad, chutney, achar and mineral water</td><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; text-align: right; white-space: nowrap; font-weight: 500; color: #2B2620">Included</td></tr>
+<tr><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; color: #2B2620"><span style="display:inline-block;width:26px;color:#8A6A2F;font-family:'Cormorant Garamond',serif;font-size:15px">3</span>Desserts: 2 sweets and 1 ice cream</td><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; text-align: right; white-space: nowrap; font-weight: 500; color: #2B2620">Included</td></tr>
+<tr><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; color: #2B2620"><span style="display:inline-block;width:26px;color:#8A6A2F;font-family:'Cormorant Garamond',serif;font-size:15px">4</span>Imperial Garden hall rental with theme stage and artificial flower decoration</td><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; text-align: right; white-space: nowrap; font-weight: 500; color: #2B2620">Included</td></tr>
+<tr><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; color: #2B2620"><span style="display:inline-block;width:26px;color:#8A6A2F;font-family:'Cormorant Garamond',serif;font-size:15px">5</span>Sofa seating, chairs &amp; round tables and selfie points</td><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; text-align: right; white-space: nowrap; font-weight: 500; color: #2B2620">Included</td></tr>
+<tr><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; color: #2B2620"><span style="display:inline-block;width:26px;color:#8A6A2F;font-family:'Cormorant Garamond',serif;font-size:15px">6</span>Sound system and electricity backup</td><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; text-align: right; white-space: nowrap; font-weight: 500; color: #2B2620">Included</td></tr>
+<tr><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; color: #2B2620"><span style="display:inline-block;width:26px;color:#8A6A2F;font-family:'Cormorant Garamond',serif;font-size:15px">7</span>Pathway with fog effect, stage spotlight with fog and 8 sparkle machines</td><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; text-align: right; white-space: nowrap; font-weight: 500; color: #2B2620">Included</td></tr>
+<tr><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; color: #2B2620"><span style="display:inline-block;width:26px;color:#8A6A2F;font-family:'Cormorant Garamond',serif;font-size:15px">8</span>Accommodation: 3 complimentary rooms with the hall and 1 Airbnb with an extra mattress if needed</td><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; text-align: right; white-space: nowrap; font-weight: 500; color: #2B2620">Included</td></tr>
 <tr><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; color: #2B2620"><span style="display:inline-block;width:26px;color:#8A6A2F;font-family:'Cormorant Garamond',serif;font-size:15px">9</span>Personalised digital invitation</td><td style="padding: 7px 0; border-bottom: 1px solid #E8DCC4; font-size: 13.5px; text-align: right; white-space: nowrap; font-weight: 500; color: #7A1F3D">Complimentary</td></tr>
 </tbody>
 </table>
 <div style="margin-top: 14px; background: #4A1428; color: #FAF6EE; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center">
-<div><div style="font-size: 11px; letter-spacing: 2.5px; color: #EBD3DA">TOTAL PACKAGE INVESTMENT</div><div style="margin-top: 3px; font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 17px; color: #E8D9B5">GST extra as applicable</div></div>
-<div style="font-family: 'Cormorant Garamond', serif; font-size: 44px; font-weight: 600; line-height: 1; color: #F3E6C4">₹3,38,930</div>
+<div><div style="font-size: 11px; letter-spacing: 2.5px; color: #EBD3DA">PACKAGE PRICE <s style="margin-left: 6px; font-size: 13px; letter-spacing: 1px; color: #D9B9C3">₹1,91,000</s> · SPECIAL DISCOUNT − ₹10,000</div><div style="margin-top: 5px; font-size: 11px; letter-spacing: 2.5px; color: #EBD3DA">YOUR PACKAGE PRICE AFTER DISCOUNT</div><div style="margin-top: 3px; font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 17px; color: #E8D9B5">GST extra as applicable</div></div>
+<div style="font-family: 'Cormorant Garamond', serif; font-size: 44px; font-weight: 600; line-height: 1; color: #F3E6C4">₹1,81,000</div>
 </div>
-<p style="margin: 12px 0 0; font-size: 12.5px; line-height: 1.55; color: #4A4237">This is a provisional quotation based on 70 guests and 4 rooms for one night. Additional rooms are ₹3,500 per room; extra guests or services beyond this scope will be charged separately, subject to confirmation. GST extra as applicable. All images in this brochure are for reference only.</p>
+<p style="margin: 12px 0 0; font-size: 12.5px; line-height: 1.55; color: #4A4237">This is a provisional quotation based on 70 guests, with 3 complimentary rooms at the hall and 1 Airbnb (extra mattress if needed) for one night. Extra guests or services beyond this scope will be charged separately, subject to confirmation. GST extra as applicable. All images in this brochure are for reference only.</p>
 <div style="margin-top: 18px; padding-top: 16px; border-top: 1px solid #C5A46D; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
 <div><div style="font-size: 10.5px; letter-spacing: 1.5px; color: #6B5D4A">CALL / WHATSAPP</div><div style="margin-top: 3px; font-size: 13.5px; font-weight: 500">+91 76460 28228</div></div>
 <div><div style="font-size: 10.5px; letter-spacing: 1.5px; color: #6B5D4A">EMAIL</div><div style="margin-top: 3px; font-size: 13.5px; font-weight: 500">care@shaadishopping.com</div></div>
 <div><div style="font-size: 10.5px; letter-spacing: 1.5px; color: #6B5D4A">WEBSITE</div><div style="margin-top: 3px; font-size: 13.5px; font-weight: 500">shaadishopping.com</div></div>
 <div><div style="font-size: 10.5px; letter-spacing: 1.5px; color: #6B5D4A">INSTAGRAM</div><div style="margin-top: 3px; font-size: 13.5px; font-weight: 500">@shaadi.shopping</div></div>
 </div>
-<div style="margin-top: auto; display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 2px; color: #6B5D4A"><span>IMPERIAL GARDEN · 19 JANUARY 2027</span><span>07</span></div>
+<div style="margin-top: auto; display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 2px; color: #6B5D4A"><span>IMPERIAL GARDEN · 18 JANUARY 2027</span><span>07</span></div>
 </div></div><div class="face back"><div style="width: 794px; height: 1123px; box-sizing: border-box; background: #FAF6EE; padding: 48px 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-family: Jost, sans-serif; color: #2B2620; position: relative">
 <div style="position: absolute; inset: 20px; border: 1px solid #C5A46D; pointer-events: none"></div>
 <div style="position: absolute; inset: 28px; border: 1px solid #E0D2B5; pointer-events: none"></div>
@@ -605,6 +618,37 @@ view.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].c
 view.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)){dx<0?next():prev();e.preventDefault()}sx=null},{passive:false});
 const ro=new ResizeObserver(layout);ro.observe(document.body);
 stack();layout();
+}
+</script>
+<script>
+{
+const pages=[...document.querySelectorAll('.m .pg')],N=pages.length;
+const prevB=document.getElementById('mprev'),nextB=document.getElementById('mnext'),where=document.getElementById('mwhere'),hint=document.getElementById('mhint');
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+let i=0,busy=false;
+function rest(){
+  pages.forEach((p,k)=>{p.classList.remove('turn','under');p.classList.toggle('on',k===i);p.inert=k!==i;p.setAttribute('aria-hidden',k!==i);p.style.transform='';p.style.filter=''});
+  where.textContent=(i+1)+' / '+N;prevB.disabled=i===0;nextB.disabled=i===N-1;busy=false;
+}
+function turn(to){
+  if(busy||to<0||to>=N||to===i)return;
+  const fwd=to>i,mover=fwd?pages[i]:pages[to],below=fwd?pages[to]:pages[i];
+  if(!fwd)mover.scrollTop=0;
+  if(still.matches||!mover.animate){i=to;rest();return}
+  busy=true;
+  below.classList.add('under');mover.classList.remove('on');mover.classList.add('turn');
+  const a='perspective(1400px) rotateY(0deg)',z='perspective(1400px) rotateY(-180deg)';
+  const anim=mover.animate([{transform:fwd?a:z,filter:'brightness(1)'},{transform:'perspective(1400px) rotateY(-90deg)',filter:'brightness(.8)',offset:.5},{transform:fwd?z:a,filter:'brightness(1)'}],{duration:850,easing:'cubic-bezier(.645,.045,.355,1)'});
+  i=to;
+  anim.onfinish=anim.oncancel=rest;
+  if(hint)hint.style.opacity=0;
+}
+prevB.addEventListener('click',()=>turn(i-1));nextB.addEventListener('click',()=>turn(i+1));
+const m=document.querySelector('.m');let sx=null,sy=null;
+m.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+m.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>50&&Math.abs(dx)>1.5*Math.abs(dy))turn(dx<0?i+1:i-1);sx=null},{passive:true});
+document.addEventListener('keydown',e=>{if(innerWidth>=760)return;if(e.key==='ArrowRight')turn(i+1);else if(e.key==='ArrowLeft')turn(i-1)});
+rest();
 }
 </script>
 </body>

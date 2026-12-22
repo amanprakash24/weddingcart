@@ -2,8 +2,9 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import BlogListClient from '@/components/BlogListClient';
 import { JsonLd } from '@/components/JsonLd';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com';
+const BASE_URL = SITE_URL;
 
 export const metadata: Metadata = {
   title: 'Wedding Blog — Tips, Trends & Real Weddings',
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
   ],
   alternates: { canonical: `${BASE_URL}/blog` },
   openGraph: {
-    title: 'Wedding Blog — Tips, Trends & Real Weddings | ShaadiShopping',
+    title: 'Wedding Blog — Tips, Trends & Real Weddings',
     description:
       'Expert wedding advice, trends, and inspiration for couples planning their dream wedding in India.',
     url: `${BASE_URL}/blog`,
@@ -26,7 +27,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Wedding Blog — Tips, Trends & Real Weddings | ShaadiShopping',
+    title: 'Wedding Blog — Tips, Trends & Real Weddings',
     description: 'Expert wedding advice, trends, and inspiration for couples planning their dream wedding in India.',
     images: ['/opengraph-image'],
   },

@@ -16,7 +16,8 @@ const fn = (id: string, type: string, label: string | null, date: string, vendor
 });
 const invoice = (over: Partial<WorkspaceInvoice> & Pick<WorkspaceInvoice, 'id' | 'kind' | 'status' | 'total' | 'amountPaid'>): WorkspaceInvoice => ({
   invoiceNumber: `INV-${over.id}`, clientName: 'Rahul & Priya Sharma', subtotal: over.total, discount: 0, gstEnabled: false, gstAmount: 0, outstanding: over.total - over.amountPaid,
-  creditedAmount: 0, refundOwed: 0, creditNotes: [], voidedAt: null, voidReason: null, cancellationNumber: null, changeRequestId: null, createdAt: day(-10), quotationId: 'q1', bookingId: 'b1', issuedAt: over.status === 'DRAFT' ? null : day(-9), items: [], payments: [], paymentLinks: [], ...over,
+  creditedAmount: 0, refundOwed: 0, creditNotes: [], voidedAt: null, voidReason: null, cancellationNumber: null, changeRequestId: null, createdAt: day(-10), quotationId: 'q1', bookingId: 'b1', issuedAt: over.status === 'DRAFT' ? null : day(-9), items: [], payments: [], paymentLinks: [],
+  sellerGstin: null, billTo: { name: 'Rahul & Priya Sharma', phone: null, email: null, address: null, gstin: null, source: 'ORIGINAL' }, billToCorrectable: true, confirmationId: null, confirmationLines: null, confirmationTotals: null, ...over,
 });
 const agreement = { quotationId: 'q1', quotationNumber: 'QTN-202609-0003', revision: 3, bookingId: 'b1', acceptedAt: day(-12), subtotal: 115500, discount: 5500, gstEnabled: false, gstAmount: 0, total: 110000, advance: 50000, balance: 60000, terms: 'T&C', lines: [], hasBalanceInvoice: false };
 
@@ -37,6 +38,9 @@ function ws(over: Partial<WeddingWorkspace> = {}): WeddingWorkspace {
       invoices: [invoice({ id: 'a', kind: 'ADVANCE', status: 'SENT', total: 50000, amountPaid: 0 })],
       totals: { invoicedTotal: 50000, collected: 0, outstanding: 50000, credited: 0, refundOwed: 0 },
       agreement,
+      billTo: { current: null, history: [] },
+      issuer: { name: 'Shaadi Shopping', phone: null, isPlatform: true, logoUrl: null, gstin: null },
+      payTo: null,
     },
     guests: [], insights: [],
     ...over,

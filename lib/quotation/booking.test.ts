@@ -127,7 +127,7 @@ describe('planBookingFromQuotation', () => {
     ).toThrow('no longer exists');
   });
 
-  test('a source date that is free text needs the wedding date from staff — and fails clearly without it', () => {
+  test('a source date that is free text needs the event date from staff — and fails clearly without it', () => {
     const noDate = { ...source, dateText: '20 October 20202' };
     const err = (() => {
       try {
@@ -138,7 +138,7 @@ describe('planBookingFromQuotation', () => {
       return null;
     })();
     expect(err).toBeInstanceOf(ValidationError);
-    expect(err?.message).toContain('Add the wedding date');
+    expect(err?.message).toContain('Add the event date');
 
     const plan = planBookingFromQuotation({ quotation, source: noDate, vendors, overrides: { weddingDate: new Date('2026-12-05') } });
     expect(plan.weddingDate.toISOString()).toBe('2026-12-05T00:00:00.000Z');

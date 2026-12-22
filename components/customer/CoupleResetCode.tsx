@@ -113,7 +113,7 @@ export default function CoupleResetCode({ initialPhone, redirectPath, onBack, he
         <p className="mt-2 text-[15px] leading-relaxed text-[var(--color-text-muted)]">
           {step === 'mobile'
             ? 'We will send a one-time code on WhatsApp to the mobile number you sign in with.'
-            : <>If +91 {spaced(phone)} has a My Wedding sign-in, a 6-digit code is on its way on WhatsApp. It works for 5 minutes.</>}
+            : <>If +91 {spaced(phone)} has a My Event sign-in, a 6-digit code is on its way on WhatsApp. It works for 5 minutes.</>}
         </p>
       </div>
 

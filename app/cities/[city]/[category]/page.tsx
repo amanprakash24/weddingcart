@@ -13,11 +13,12 @@ import RelatedGuides, { type RelatedGuide } from '@/components/RelatedGuides';
 import { BIHAR_CITIES } from '@/data/biharCities';
 import type { Vendor } from '@/types';
 import { listingPath } from '@/lib/listing/href';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 3600;
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com';
+const BASE_URL = SITE_URL;
 
 const CITIES: Record<string, { name: string; state: string }> = {
   patna:     { name: 'Patna',     state: 'Bihar' },
@@ -253,7 +254,7 @@ export async function generateMetadata({
   // Per-category Patna SEO — targeted title, description & keyword set
   const PATNA_CATEGORY_SEO: Record<string, { title: string; description: string; keywords: string[] }> = {
     venue: {
-      title: 'Venues in Patna for Wedding & Marriage — Banquet Halls, Lawns',
+      title: 'Banquet Halls & Wedding Venues in Patna',
       description: 'Find the best wedding venues in Patna, Bihar — banquet halls, marriage gardens, convention centres & lawn venues. Compare verified venues with real photos, pricing & packages. Venue rental from ₹80,000. Get free quotes.',
       keywords: [
         'venues in patna', 'venue in patna', 'wedding venues in patna',

@@ -27,7 +27,7 @@ describe('proposal page — two separate experiences', () => {
   });
 
   test('the detailed quotation carries every commercial detail and can be printed', () => {
-    for (const s of ['<QuotationTable', 'quotationSummary(p)', "What's included", "What's not included", 'window.print()']) expect(quotationPanel).toContain(s);
+    for (const s of ['<QuotationTable', 'quotationSummary(p)', "What's included", "What's not included", 'printWhenReady()']) expect(quotationPanel).toContain(s);
   });
 
   test('the Shaadi Shopping section: on a venue’s link only, on the proposal view only, never printed, after the venue’s own contact line', () => {

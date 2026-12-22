@@ -21,6 +21,7 @@ import { findAgreementForWedding } from '@/services/invoiceWorkflow.service';
 import { buildAgreementMoney, type AgreementMoneyView } from '@/lib/commercial/view';
 import { canTransitionWedding, maybeActivateWedding, canTransitionVendorBooking } from '@/lib/wedding/lifecycle';
 import { ConflictError, NotFoundError, InvalidTransitionError, ValidationError } from '@/lib/errors';
+import { EVENT_KINDS, eventLabel } from '@/lib/venue/enquiry';
 import { resolveSourceDate } from '@/lib/quotation/booking';
 import { ADMIN_ROLES } from '@/lib/auth/roles';
 import { unassignedServiceFromTask } from '@/lib/booking/unassigned';
@@ -29,6 +30,11 @@ import { functionDeleteBlocker, functionProblem, normalizeFunction, primaryDateF
 import { ActivityType, type TaskStatus, type WeddingStatus, type VendorBookingStatus, type InvoiceStatus, type PaymentStatus, type PaymentLinkStatus, type PayoutStatus } from '@/generated/prisma/enums';
 import type { Wedding, Task, ActivityLog, Document, TimelineMilestone, Prisma } from '@/generated/prisma/client';
 import { cancellationOf } from '@/lib/invoice/cancellation';
+import { billToFor, currentBillTo, isIssuedTaxInvoice, type BillTo } from '@/lib/invoice/billTo';
+import { documentIssuer, ISSUER_BUSINESS_SELECT } from '@/lib/invoice/issuer';
+import type { ReceiptIssuer } from '@/components/proposal/PaymentReceipt';
+import type { PayTo } from '@/lib/invoice/document';
+import { eventPeopleNames } from '@/lib/wedding/eventNames';
 
 // Milestone 6 Phase 6.2 — one aggregate read model, same Workspace Loader
 // philosophy as services/leadWorkspace.service.ts's LeadWorkspace: every
@@ -126,6 +132,14 @@ export interface WeddingWorkspaceFinance {
     issuedAt: Date | null;
     sellerGstin: string | null; // the GSTIN printed on the invoice (null when it has no tax line)
     items: { id: string; description: string; vendorName: string | null; amount: number; quantity: number }[];
+    // 16 Dec 2026: who it is billed to (lib/invoice/billTo.ts) — ORIGINAL = as it was made, WEDDING / INVOICE = from a billing record —
+    // and whether that can still be corrected (never an issued tax invoice, never a cancelled one).
+    billTo: BillTo & { source: 'INVOICE' | 'WEDDING' | 'ORIGINAL' };
+    billToCorrectable: boolean;
+    confirmationId: string | null;
+    // the confirmed services an invoice of one confirmation bills (null otherwise: the agreement's lines are on `agreement`)
+    confirmationLines: { description: string; functionLabel: string | null; quantity: number; unitPrice: number }[] | null;
+    confirmationTotals: { number: string; subtotal: number; discount: number; gst: number; total: number } | null;
     payments: {
       id: string;
       amount: number;
@@ -150,6 +164,14 @@ export interface WeddingWorkspaceFinance {
     }[];
   }[];
   totals: { invoicedTotal: number; collected: number; outstanding: number; credited: number; refundOwed: number };
+  // 16 Dec 2026: who the wedding's invoices are billed to now (null = no invoice yet and no record), every billing record (newest
+  // first), and the letterhead + UPI the printed invoice carries.
+  billTo: {
+    current: BillTo | null;
+    history: { id: string; invoiceNumber: string | null; name: string; phone: string | null; email: string | null; address: string | null; gstin: string | null; reason: string | null; createdAt: Date; createdByName: string | null }[];
+  };
+  issuer: ReceiptIssuer;
+  payTo: PayTo | null;
   // The accepted commercial agreement the wedding was booked on — the source of truth for what is owed. Null when the wedding
   // did not come from an accepted quotation.
   agreement: {
@@ -167,7 +189,7 @@ export interface WeddingWorkspaceFinance {
     balance: number;
     terms: string | null;
     sellerGstin: string | null;
-    lines: { description: string; category: string | null; quantity: number; unitPrice: number }[];
+    lines: { description: string; category: string | null; quantity: number; unitPrice: number; functionLabel?: string | null }[];
     hasBalanceInvoice: boolean;
     // Money v1: the frozen confirmation rule and what has been received against it (null for a wedding whose agreement predates the
     // rule — those keep the figures above, unchanged).
@@ -176,7 +198,7 @@ export interface WeddingWorkspaceFinance {
 }
 
 export interface WeddingWorkspace {
-  wedding: Wedding & { coordinatorName: string | null; customerName: string | null };
+  wedding: Wedding & { coordinatorName: string | null; customerName: string | null; enquiredByName: string | null };
   sourceLead: { sourceType: 'LEAD' | 'ENQUIRY' | 'CONSULTATION'; id: string } | null;
   health: WeddingHealth;
   couple: {
@@ -253,7 +275,7 @@ async function createVendorBookingInTx(
   tx: Prisma.TransactionClient,
   weddingId: string,
   // weddingEventId null = a service not part of any function; `service` carries what it is over to a replacement vendor (PR A correction)
-  input: { weddingEventId: string | null; vendorId: string; agreedPrice: number; service?: { quotationItemId: string | null; description: string | null; serviceCategory: string | null; serviceDate: Date | null } },
+  input: { weddingEventId: string | null; vendorId: string; agreedPrice: number; service?: { quotationItemId: string | null; description: string | null; serviceCategory: string | null; serviceDate: Date | null }; fixedVendorPrice?: number },
   vendorName: string,
   actorId: string | null,
   logSummary?: string
@@ -266,6 +288,8 @@ async function createVendorBookingInTx(
       agreedPrice: input.agreedPrice,
       status: 'PENDING_VENDOR_CONFIRMATION',
       ...(input.service ?? {}),
+      // A venue's own job (22 Dec 2026): the venue pays one fixed amount it typed; no commission (decision 3).
+      ...(input.fixedVendorPrice !== undefined ? { pricingModel: 'FIXED' as const, vendorPrice: input.fixedVendorPrice } : {}),
     },
     tx
   );
@@ -283,7 +307,7 @@ async function createVendorBookingInTx(
   await activityLogRepository.create(
     {
       type: ActivityType.STATUS_CHANGED,
-      summary: logSummary ?? `Vendor booking added: ${vendorName} (${inr(input.agreedPrice)}), pending confirmation`,
+      summary: logSummary ?? `Vendor booking added: ${vendorName} (${inr(input.fixedVendorPrice ?? input.agreedPrice)}), pending confirmation`,
       wedding: { connect: { id: weddingId } },
       vendorBooking: { connect: { id: vendorBooking.id } },
       performedBy: actorId ? { connect: { id: actorId } } : undefined,
@@ -560,7 +584,20 @@ export const weddingWorkspaceService = {
       .filter((vb) => vb.status !== 'CANCELLED' && vb.status !== 'DECLINED')
       .reduce((sum, vb) => sum + vb.agreedPrice, 0);
 
-    const payerNames = await resolveUserNames(invoices.flatMap((inv) => inv.payments.flatMap((p) => [p.recordedById, p.reversedById])));
+    // Who the invoices are billed to (16 Dec 2026), the confirmed services of per-confirmation invoices, and the letterhead.
+    const confirmationIds = [...new Set(invoices.map((inv) => inv.confirmationId).filter((c): c is string => !!c))];
+    const [billToRecords, confirmations, issuerBusiness] = await Promise.all([
+      prisma.invoiceBillTo.findMany({ where: { weddingId: id }, orderBy: { createdAt: 'desc' } }),
+      confirmationIds.length
+        ? prisma.confirmation.findMany({ where: { id: { in: confirmationIds } }, include: { lines: { where: { live: true }, orderBy: { sortOrder: 'asc' } } } })
+        : Promise.resolve([]),
+      prisma.business.findUnique({ where: { id: wedding.businessId }, select: ISSUER_BUSINESS_SELECT }),
+    ]);
+    const confirmationById = new Map(confirmations.map((c) => [c.id, c]));
+    const payerNames = await resolveUserNames([
+      ...invoices.flatMap((inv) => inv.payments.flatMap((p) => [p.recordedById, p.reversedById])),
+      ...billToRecords.map((r) => r.createdById),
+    ]);
     const financeInvoices = invoices.map((inv) => {
       const amountPaid = inv.payments
         .filter((p) => p.status === 'SUCCESS')
@@ -589,6 +626,16 @@ export const weddingWorkspaceService = {
         bookingId: inv.bookingId,
         issuedAt: inv.issuedAt,
         sellerGstin: inv.sellerGstin ?? null,
+        billTo: (({ recordId: _r, ...b }) => b)(billToFor(inv, billToRecords)),
+        billToCorrectable: cancellationOf(inv) === null && !isIssuedTaxInvoice(inv),
+        confirmationId: inv.confirmationId,
+        confirmationLines: inv.confirmationId
+          ? (confirmationById.get(inv.confirmationId)?.lines ?? []).map((l) => ({ description: l.description, functionLabel: l.functionLabel, quantity: l.quantity, unitPrice: l.unitPrice }))
+          : null,
+        confirmationTotals: (() => {
+          const c = inv.confirmationId ? confirmationById.get(inv.confirmationId) : undefined;
+          return c ? { number: c.number, subtotal: c.subtotal, discount: c.discount, gst: c.gst, total: c.total } : null;
+        })(),
         items: inv.items.map((i) => ({
           id: i.id,
           description: i.description,
@@ -632,6 +679,22 @@ export const weddingWorkspaceService = {
         : wedding.sourceConsultationId ?? viaBooking?.consultationId
           ? { sourceType: 'CONSULTATION', id: (wedding.sourceConsultationId ?? viaBooking?.consultationId) as string }
           : null;
+    // Who enquired (19 Dec 2026): the contact shown on the People tab apart from whose event it is — the signed-in customer's name,
+    // else the name typed on the enquiry, consultation, booking or lead the event came from.
+    const enquiredByName = wedding.customerId && nameById.has(wedding.customerId)
+      ? (nameById.get(wedding.customerId) ?? null)
+      : sourceLead?.sourceType === 'ENQUIRY'
+        ? ((await prisma.enquiry.findUnique({ where: { id: sourceLead.id }, select: { name: true } }))?.name ?? null)
+        : sourceLead?.sourceType === 'CONSULTATION'
+          ? ((await prisma.consultation.findUnique({ where: { id: sourceLead.id }, select: { name: true } }))?.name ?? null)
+          : wedding.sourceBookingId
+            ? ((await prisma.booking.findUnique({ where: { id: wedding.sourceBookingId }, select: { name: true } }))?.name ?? null)
+            : sourceLead?.sourceType === 'LEAD'
+              ? await (async () => {
+                  const lead = await prisma.lead.findUnique({ where: { id: sourceLead.id }, select: { customerId: true } });
+                  return lead?.customerId ? ((await prisma.user.findUnique({ where: { id: lead.customerId }, select: { name: true } }))?.name ?? null) : null;
+                })()
+              : null;
     // Money v1: the terms the booking was made on (frozen at booking time), when this wedding's agreement has them.
     const frozen = found ? await prisma.commercialAgreement.findFirst({ where: { confirmationId: null, quotationId: found.quotation.id } }) : null;
     const money = found && frozen
@@ -660,7 +723,7 @@ export const weddingWorkspaceService = {
           ...(({ advance, balance }) => ({ advance, balance }))(agreementFigures({ total: found.quotation.total, advanceAmount: frozen?.confirmationAmount ?? found.quotation.advanceAmount })),
           terms: found.quotation.terms,
           sellerGstin: found.quotation.sellerGstin ?? null,
-          lines: found.quotation.items.map((i) => ({ description: i.description, category: i.category, quantity: i.quantity, unitPrice: i.unitPrice })),
+          lines: found.quotation.items.map((i) => ({ description: i.description, category: i.category, quantity: i.quantity, unitPrice: i.unitPrice, functionLabel: i.functionLabel })),
           hasBalanceInvoice: financeInvoices.some((i) => i.kind === 'BALANCE'),
           money,
         }
@@ -682,6 +745,23 @@ export const weddingWorkspaceService = {
         outstanding: financeInvoices.reduce((sum, i) => sum + i.outstanding, 0),
       },
       agreement,
+      billTo: {
+        // the newest wedding record; else who the newest invoice is billed to
+        current: currentBillTo(billToRecords, financeInvoices[0] ? (({ source: _s, ...b }) => b)(financeInvoices[0].billTo) : null),
+        history: billToRecords.map((r) => ({
+          id: r.id,
+          invoiceNumber: r.invoiceId ? (invoices.find((i) => i.id === r.invoiceId)?.invoiceNumber ?? null) : null,
+          name: r.name,
+          phone: r.phone,
+          email: r.email,
+          address: r.address,
+          gstin: r.gstin,
+          reason: r.reason,
+          createdAt: r.createdAt,
+          createdByName: r.createdById ? (payerNames.get(r.createdById) ?? null) : null,
+        })),
+      },
+      ...documentIssuer(wedding.businessId, issuerBusiness),
     };
 
     return {
@@ -690,6 +770,7 @@ export const weddingWorkspaceService = {
         ...wedding,
         coordinatorName: wedding.coordinatorId ? (nameById.get(wedding.coordinatorId) ?? null) : null,
         customerName: wedding.customerId ? (nameById.get(wedding.customerId) ?? null) : null,
+        enquiredByName,
       },
       health,
       couple: couple
@@ -729,14 +810,43 @@ export const weddingWorkspaceService = {
       groomPhone?: string;
       preferredLanguage?: string;
       preferences?: string;
-    }
+    },
+    performedById: string | null = null
   ) {
     await findWeddingOrThrow(weddingId);
+    // '' clears a field; a field left out stays as it is.
+    const data = Object.fromEntries(
+      Object.entries(input)
+        .filter(([, v]) => v !== undefined)
+        .map(([k, v]) => [k, typeof v === 'string' && v.trim() === '' ? null : typeof v === 'string' ? v.trim() : v])
+    ) as Record<string, string | null>;
     const existing = await coupleRepository.findByWeddingId(weddingId);
-    if (existing) {
-      return coupleRepository.update(weddingId, input);
+    const before = eventPeopleNames(existing);
+    const saved = existing ? await coupleRepository.update(weddingId, data) : await coupleRepository.create({ wedding: { connect: { id: weddingId } }, ...data });
+    const after = eventPeopleNames(saved);
+    // Every name change is kept on the event's history: who changed it, from what, to what.
+    if (before !== after) {
+      await prisma.activityLog.create({
+        data: { type: ActivityType.NOTE, summary: `Names changed: ${before ?? '(none)'} → ${after ?? '(none)'}`, wedding: { connect: { id: weddingId } }, performedBy: performedById ? { connect: { id: performedById } } : undefined },
+      });
     }
-    return coupleRepository.create({ wedding: { connect: { id: weddingId } }, ...input });
+    return saved;
+  },
+
+  // What is being celebrated (19 Dec 2026): staff correct it here, and every customer document, message and screen follows it
+  // (lib/customer/eventWords.ts). Before this an event made from a plain lead stayed "wedding" for good.
+  async setEventType(weddingId: string, kind: unknown, performedById: string | null) {
+    const wedding = await findWeddingOrThrow(weddingId);
+    const next = typeof kind === 'string' ? EVENT_KINDS.find((k) => k.id === kind.trim().toLowerCase()) : undefined;
+    if (!next) throw new ValidationError('Choose what the event is');
+    if ((wedding.weddingType ?? '').toLowerCase() === next.id) return { weddingType: next.id };
+    await prisma.$transaction(async (tx) => {
+      await tx.wedding.update({ where: { id: weddingId }, data: { weddingType: next.id } });
+      await tx.activityLog.create({
+        data: { type: ActivityType.NOTE, summary: `Event type changed: ${eventLabel(wedding.weddingType)} → ${next.label}`, wedding: { connect: { id: weddingId } }, performedBy: performedById ? { connect: { id: performedById } } : undefined },
+      });
+    });
+    return { weddingType: next.id };
   },
 
   async addNote(weddingId: string, { detail, performedById }: { detail: string; performedById: string | null }) {
@@ -942,7 +1052,8 @@ export const weddingWorkspaceService = {
     weddingId: string,
     // resolvesTaskId: the "Assign a vendor for …" task this booking answers — it closes when the booking is made.
     // weddingEventId null = a service not part of any function (PR A correction, 2 Dec 2026: Assign a vendor works for those too).
-    input: { weddingEventId: string | null; vendorId: string; agreedPrice: number; resolvesTaskId?: string },
+    // venueJob (22 Dec 2026): a venue books a Vivah OS vendor for its own event — what it is and the fixed amount the venue pays.
+    input: { weddingEventId: string | null; vendorId: string; agreedPrice: number; resolvesTaskId?: string; venueJob?: { serviceCategory: string; description: string | null; vendorPrice: number } },
     actorId: string | null
   ) {
     const wedding = await findWeddingOrThrow(weddingId);
@@ -964,11 +1075,15 @@ export const weddingWorkspaceService = {
     if (!vendor) throw new NotFoundError('Vendor', input.vendorId);
 
     // The quoted line this answers keeps what it is — its words, category and day — on the new service (PR A).
-    const service = serviceName ? await quotedLineFacts(wedding.sourceBookingId, serviceName) : undefined;
+    const service = serviceName
+      ? await quotedLineFacts(wedding.sourceBookingId, serviceName)
+      : input.venueJob
+        ? { quotationItemId: null, description: input.venueJob.description, serviceCategory: input.venueJob.serviceCategory, serviceDate: null }
+        : undefined;
 
     return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await auditAs(tx, actorId); // finance audit: who is acting (lib/finance/audit.ts)
-      const vendorBooking = await createVendorBookingInTx(tx, weddingId, { ...input, service }, vendor.name, actorId);
+      const vendorBooking = await createVendorBookingInTx(tx, weddingId, { ...input, service, fixedVendorPrice: input.venueJob?.vendorPrice }, vendor.name, actorId);
       if (input.resolvesTaskId) {
         await tx.task.updateMany({ where: { id: input.resolvesTaskId, status: { in: ['PENDING', 'IN_PROGRESS'] } }, data: { status: 'DONE', completedAt: new Date() } });
       }
@@ -1105,13 +1220,14 @@ export const weddingWorkspaceService = {
 
   // ---------- vendor changes ----------
 
-  async cancelVendorBooking(weddingId: string, vendorBookingId: string, reason: string, actorId: string | null) {
+  // `opts.needsNewVendor: false` — a venue's own job (22 Dec 2026): the venue decides itself whether to book someone else.
+  async cancelVendorBooking(weddingId: string, vendorBookingId: string, reason: string, actorId: string | null, opts: { needsNewVendor?: boolean } = {}) {
     const { booking, vendor } = await loadBookingForChange(weddingId, vendorBookingId);
     if (!canTransitionVendorBooking(booking.status, 'CANCELLED')) throw new InvalidTransitionError(`Cannot cancel a vendor booking that is ${booking.status}`);
     return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await auditAs(tx, actorId, reason); // finance audit: who is acting (lib/finance/audit.ts)
       // A service Shaadi Shopping arranged itself is simply no longer needed: nothing goes back to "assign a vendor" (PR A correction).
-      await cancelVendorBookingInTx(tx, weddingId, booking, vendor, reason.trim(), actorId, { needsNewVendor: !!booking.vendorId });
+      await cancelVendorBookingInTx(tx, weddingId, booking, vendor, reason.trim(), actorId, { needsNewVendor: (opts.needsNewVendor ?? true) && !!booking.vendorId });
       return { id: booking.id };
     });
   },

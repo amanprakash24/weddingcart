@@ -78,7 +78,7 @@ export default function PaymentScheduleEditor({ quotationId, refreshKey }: { quo
       }
       setView(body.data);
       setRows(null);
-      setNotice(parsed.length > 0 ? 'Payment schedule saved. The couple sees it on My Wedding.' : 'Payment schedule cleared.');
+      setNotice(parsed.length > 0 ? 'Payment schedule saved. The customer sees it on My Event.' : 'Payment schedule cleared.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save the schedule');
     } finally {
@@ -138,7 +138,7 @@ export default function PaymentScheduleEditor({ quotationId, refreshKey }: { quo
           {rows.map((r, i) => (
             <div key={i} className="grid grid-cols-1 gap-2 rounded-lg bg-gray-50 p-2 sm:grid-cols-[minmax(0,1fr)_140px_160px_auto] sm:items-end">
               <label className="grid gap-1 text-xs text-gray-500">Name
-                <input aria-label={`Instalment ${i + 1} name`} value={r.label} maxLength={60} onChange={(e) => setRow(i, { label: e.target.value })} placeholder="e.g. Before the wedding" className={field} />
+                <input aria-label={`Instalment ${i + 1} name`} value={r.label} maxLength={60} onChange={(e) => setRow(i, { label: e.target.value })} placeholder="e.g. Before the event" className={field} />
               </label>
               <label className="grid gap-1 text-xs text-gray-500">Amount ₹
                 <input aria-label={`Instalment ${i + 1} amount`} inputMode="numeric" value={r.amount} onChange={(e) => setRow(i, { amount: e.target.value })} className={field} />

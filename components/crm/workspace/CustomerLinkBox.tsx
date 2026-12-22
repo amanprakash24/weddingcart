@@ -10,7 +10,7 @@ import type { WorkspaceQuotation } from './types';
 // stops working (6 Dec 2026): there is no "turn off", and a new link leaves the earlier one working too.
 // Nothing is sent from here: staff copy the link into their own WhatsApp message.
 
-export default function CustomerLinkBox({ quotation, customerName, eventDate, onChanged }: { quotation: WorkspaceQuotation; customerName: string; eventDate: string | null; onChanged: () => void }) {
+export default function CustomerLinkBox({ quotation, customerName, eventDate, eventType, onChanged }: { quotation: WorkspaceQuotation; customerName: string; eventDate: string | null; eventType?: string | null; onChanged: () => void }) {
   const [url, setUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export default function CustomerLinkBox({ quotation, customerName, eventDate, on
   const copy = async (what: 'link' | 'message') => {
     if (!url) return;
     try {
-      await navigator.clipboard.writeText(what === 'link' ? url : buildQuotationShareMessage({ customerName, eventDate, quotationNumber: quotation.quotationNumber, url }));
+      await navigator.clipboard.writeText(what === 'link' ? url : buildQuotationShareMessage({ customerName, eventDate, eventType, quotationNumber: quotation.quotationNumber, url }));
       setCopied(what);
     } catch {
       setCopied(null);

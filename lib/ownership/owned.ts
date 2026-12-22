@@ -27,6 +27,7 @@ export const OWNED_MODELS = [
   'SupplierBill',
   'BillPayment',
   'CostEstimateLine',
+  'InvoiceBillTo', // who a wedding's invoices are billed to (16 Dec 2026)
 ] as const;
 
 export type OwnedModel = (typeof OWNED_MODELS)[number];
@@ -36,7 +37,7 @@ export type OwnedModel = (typeof OWNED_MODELS)[number];
 export const CHILD_MODELS = [
   'ConsultationVendorSelection', 'BookingItem', 'InvoiceItem', 'QuotationItem', 'LeadInsight', 'Couple', 'WeddingEvent', 'Guest',
   'GuestFunctionResponse', 'VendorEnquiry', 'VendorBooking', 'TimelineMilestone', 'Document', 'Task', 'ActivityLog', 'ApprovalRequest',
-  'PaymentLink', 'Payout', 'PaymentSubmission', 'PaymentInstalment', 'CoupleVendor', 'VendorQuoteRequest', 'VendorQuoteFunction', 'WeddingMember', 'CoupleChecklistItem', 'CoupleBudgetCategory', 'CoupleExpense', 'VendorPayment', 'VendorWorkOrder', 'WorkOrderAdjustment', 'CreditNote', 'ConfirmationLine', 'VendorQuoteLine',
+  'PaymentLink', 'Payout', 'PaymentSubmission', 'PaymentInstalment', 'CoupleVendor', 'VendorQuoteRequest', 'VendorQuoteFunction', 'WeddingMember', 'CoupleChecklistItem', 'CoupleBudgetCategory', 'CoupleExpense', 'VendorPayment', 'VendorWorkOrder', 'VendorInvoice', 'WorkOrderAdjustment', 'CreditNote', 'ConfirmationLine', 'VendorQuoteLine',
   'InvoiceCancellation', 'ChangeRequest', 'ChangeRequestApproval', // invoice lifecycle (6 Dec 2026)
   'QuotationEarlierLink', // a shared quotation link kept when another is made (6 Dec 2026)
 ] as const;
@@ -61,6 +62,7 @@ export const PARENT_LINKS: Record<OwnedModel | ChildModel, ParentLink[]> = {
   SupplierBill: [link('supplier', 'Supplier'), link('wedding', 'Wedding')],
   BillPayment: [link('bill', 'SupplierBill')],
   CostEstimateLine: [link('wedding', 'Wedding')],
+  InvoiceBillTo: [link('wedding', 'Wedding'), link('invoice', 'Invoice')],
   Enquiry: [link('consultation', 'Consultation')],
   Quotation: [link('lead', 'Lead'), link('enquiry', 'Enquiry'), link('consultation', 'Consultation'), link('advanceInvoice', 'Invoice')],
   Booking: [link('enquiry', 'Enquiry'), link('consultation', 'Consultation'), link('quotation', 'Quotation')],
@@ -89,6 +91,7 @@ export const PARENT_LINKS: Record<OwnedModel | ChildModel, ParentLink[]> = {
   Payout: [link('vendorBooking', 'VendorBooking')],
   VendorPayment: [link('vendorBooking', 'VendorBooking')],
   VendorWorkOrder: [link('vendorBooking', 'VendorBooking')],
+  VendorInvoice: [link('vendorBooking', 'VendorBooking'), link('workOrder', 'VendorWorkOrder')], // the vendor's invoice for one job (22 Dec 2026)
   WorkOrderAdjustment: [link('workOrder', 'VendorWorkOrder')],
   CreditNote: [link('invoice', 'Invoice')],
   ConfirmationLine: [link('confirmation', 'Confirmation')],
@@ -130,13 +133,14 @@ export const OWNED_RELATIONS: Partial<Record<OwnedModel | ChildModel, string[]>>
   Booking: ['enquiry', 'consultation', 'invoices', 'wedding', 'agreement', 'quotation'],
   CommercialAgreement: ['quotation', 'booking', 'confirmation'],
   Confirmation: ['quotation', 'agreement', 'invoices'],
-  Wedding: ['sourceLead', 'sourceEnquiry', 'sourceConsultation', 'sourceBooking', 'invoices', 'businessExpenses', 'supplierBills', 'costEstimates'],
+  Wedding: ['sourceLead', 'sourceEnquiry', 'sourceConsultation', 'sourceBooking', 'invoices', 'businessExpenses', 'supplierBills', 'costEstimates', 'invoiceBillTo'],
   Supplier: ['expenses', 'bills'],
   Expense: ['supplier', 'wedding'],
   SupplierBill: ['supplier', 'wedding', 'payments'],
   BillPayment: ['bill'],
   CostEstimateLine: ['wedding'],
-  Invoice: ['wedding', 'payments', 'quotation', 'booking', 'advanceForQuotation', 'confirmation'],
+  InvoiceBillTo: ['wedding', 'invoice'],
+  Invoice: ['wedding', 'payments', 'quotation', 'booking', 'advanceForQuotation', 'confirmation', 'billTo'],
   Payment: ['invoice'],
   ConsultationVendorSelection: ['consultation'],
   BookingItem: ['booking'],

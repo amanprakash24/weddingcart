@@ -156,6 +156,7 @@ const QuotationPanel = forwardRef<
     vendorSuggestions: Selections;
     customerName: string;
     eventDate: string | null; // shown under the number, only when it is a real date
+    eventType?: string | null; // the event the customer enquired for — the share message names it
     lineDate?: string | null; // the same date as YYYY-MM-DD — the default day for new lines (PR A)
     guestCount: number | null;
     weddingNumber: string | null;
@@ -163,7 +164,7 @@ const QuotationPanel = forwardRef<
     onChanged: () => void;
   }
 >(function QuotationPanel(
-  { api, current, state, sourceType, sourceId, readOnly, prefill, vendorSuggestions, customerName, eventDate, lineDate = null, guestCount, weddingNumber, closedReason, onChanged },
+  { api, current, state, sourceType, sourceId, readOnly, prefill, vendorSuggestions, customerName, eventDate, eventType = null, lineDate = null, guestCount, weddingNumber, closedReason, onChanged },
   ref
 ) {
   const { quotations, loadError, notice, busyId, load, act } = api;
@@ -388,7 +389,7 @@ const QuotationPanel = forwardRef<
                 <span className="text-xs text-sky-800">Revise the quote to send an updated proposal — nothing was changed automatically.</span>
               </div>
             )}
-            {!readOnly && <CustomerLinkBox quotation={current} customerName={customerName} eventDate={eventDate} onChanged={() => { load(); onChanged(); }} />}
+            {!readOnly && <CustomerLinkBox quotation={current} customerName={customerName} eventDate={eventDate} eventType={eventType} onChanged={() => { load(); onChanged(); }} />}
             {/* Money design v1, PR 8a: confirm chosen services now, the rest later */}
             <ConfirmationsBox quotation={current} readOnly={Boolean(readOnly)} onChanged={() => { load(); onChanged(); }} />
             {!readOnly && current.status === 'DRAFT' && (

@@ -112,7 +112,7 @@ export default function AgreementCard({ money, onRecordPayment, onRefresh, actio
             setRecording(false);
             const c = result && 'confirmation' in result ? result.confirmation : undefined;
             if (result && result.duplicate) setNotice({ ok: true, text: 'That payment was already recorded — nothing was added twice.' });
-            else if (c?.confirmed) setNotice({ ok: true, text: 'Payment recorded. The booking is confirmed and the wedding has been set up.' });
+            else if (c?.confirmed) setNotice({ ok: true, text: 'Payment recorded. The booking is confirmed and the event has been set up.' });
             else if (c?.error) setNotice({ ok: false, text: `Payment recorded, but the booking could not be confirmed yet: ${c.error} Use “Confirm booking” to retry.` });
             else setNotice({ ok: true, text: 'Payment recorded.' });
           }}

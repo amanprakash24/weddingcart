@@ -212,7 +212,7 @@ export interface CustomerProposal {
   // Roadmap 1.4 (§21): only once the wedding made from this proposal is COMPLETED — the vendors they booked, to review.
   reviews: ProposalReviews | null;
   // Who the couple sees (D8): Shaadi Shopping, or the venue whose own quotation this is (lib/ownership/business.ts).
-  brand: { name: string; phone: string | null; isPlatform: boolean; logoUrl?: string | null; gstin?: string | null };
+  brand: { name: string; phone: string | null; isPlatform: boolean; logoUrl?: string | null; gstin?: string | null; address?: string | null; email?: string | null };
   // "Add an event": what the venue offers, function by function — only on a venue's own OPEN proposal, otherwise empty.
   // `id` is the row in the venue's own price list; it only says which ones the couple ticked.
   addable: { function: FunctionType; label: string; items: { id: string; name: string; price: string }[] }[];

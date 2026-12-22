@@ -1,6 +1,7 @@
 // Reviews of Shaadi Shopping itself (24 Nov 2026) — the public /review page. Pure rules shared by the API, the page and the tests.
 
 export const REVIEW_PAGE_PATH = '/review';
+import { SITE_URL } from '@/lib/site/siteUrl';
 export const NAME_MAX = 60;
 export const COMMENT_MAX = 1000;
 // A person may send a few reviews (a typo, a second family member); a script may not send hundreds.
@@ -64,4 +65,4 @@ export function averageRating(ratings: readonly number[]): { average: number; co
 }
 
 // The link the QR and WhatsApp messages carry — always the live site, so a QR printed from any screen works for everyone.
-export const REVIEW_PAGE_URL = `${process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com'}${REVIEW_PAGE_PATH}`;
+export const REVIEW_PAGE_URL = `${SITE_URL}${REVIEW_PAGE_PATH}`;

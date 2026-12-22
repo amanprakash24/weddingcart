@@ -103,7 +103,7 @@ export default function CoupleLoginClient({ redirectPath = '/my-wedding' }: { re
           <div className="lg:hidden"><VivahOsLogo size={40} tone="light" product="CLIENT" /></div>
           <div className="hidden lg:block"><VivahOsLogo size={64} tone="light" product="CLIENT" /></div>
           <div className="mt-8 lg:mt-0">
-            <p className="text-[11px] font-semibold tracking-[0.18em] text-[#C4B5FD]">MY WEDDING</p>
+            <p className="text-[11px] font-semibold tracking-[0.18em] text-[#C4B5FD]">MY EVENT</p>
             <h2 className="mt-2 text-[2rem] font-semibold leading-[1.1] lg:text-[3rem]">Your event,<br />all in one place.</h2>
             <ul className="mt-6 hidden space-y-3 text-[15px] text-white/85 lg:block">
               {POINTS.map((p) => (
@@ -125,7 +125,7 @@ export default function CoupleLoginClient({ redirectPath = '/my-wedding' }: { re
               <h1 className="font-cormorant text-[2.1rem] font-semibold leading-[1.1] lg:text-[2.75rem]">No event on this number</h1>
               <p className="text-[15px] leading-relaxed text-[var(--color-text-muted)]">
                 {notCouple === 'vendor'
-                  ? <>+91 {spaced(phone)} is set up for a business (Venue OS or Vendor OS), not for a wedding. If you meant to open your business, open it here.</>
+                  ? <>+91 {spaced(phone)} is set up for a business (Venue OS or Vendor OS), not for an event. If you meant to open your business, open it here.</>
                   : <>+91 {spaced(phone)} is not set up for My Event.</>}{' '}
                 If you are getting married, message us and we will link your wedding.
               </p>

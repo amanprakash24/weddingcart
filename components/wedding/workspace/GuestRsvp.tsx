@@ -55,7 +55,7 @@ const chip = 'inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.
 
 // readOnly (23 Nov 2026, family access): a family member who can only see the plan — no adding, editing or removing guests.
 // inviteFrom (7 Dec 2026): who the WhatsApp invitation says it is from, e.g. the couple's names.
-export default function GuestRsvp({ weddingId, events, initialGuests, clientMode = false, readOnly = false, inviteFrom = null }: { weddingId: string; events: EventOption[]; initialGuests: Guest[]; clientMode?: boolean; readOnly?: boolean; inviteFrom?: string | null }) {
+export default function GuestRsvp({ weddingId, events, initialGuests, clientMode = false, readOnly = false, inviteFrom = null, eventType = null }: { weddingId: string; events: EventOption[]; initialGuests: Guest[]; clientMode?: boolean; readOnly?: boolean; inviteFrom?: string | null; eventType?: string | null }) {
   const [guests, setGuests] = useState(initialGuests);
   const [side, setSide] = useState<'all' | Side>('all');
   const [query, setQuery] = useState('');
@@ -120,7 +120,7 @@ export default function GuestRsvp({ weddingId, events, initialGuests, clientMode
     if (!number) return;
     const link = `${window.location.origin}/rsvp/${g.rsvpToken}`;
     const remind = !!g.invitedAt && answerOf(g.rsvpStatus) === 'PENDING';
-    window.open(whatsappLink(number, (remind ? reminderMessage : inviteMessage)({ guestName: g.name, from: inviteFrom, link })), '_blank', 'noopener');
+    window.open(whatsappLink(number, (remind ? reminderMessage : inviteMessage)({ guestName: g.name, from: inviteFrom, link, eventType })), '_blank', 'noopener');
     const now = new Date().toISOString();
     setGuests((all) => all.map((x) => (x.id === g.id ? { ...x, invitedAt: now } : x)));
     fetch(`${base}/${g.id}/invited`, { method: 'POST' }).catch(() => { /* the tick is a convenience; WhatsApp already opened */ });

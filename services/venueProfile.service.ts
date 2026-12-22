@@ -5,6 +5,9 @@ import { can } from '@/lib/auth/permissions';
 import { PLATFORM_BUSINESS_ID } from '@/lib/ownership/owned';
 import { isOnboardingVideo } from '@/lib/onboardingUpload';
 import { isOwnUpload, missingProfileSteps, PROFILE_LIMITS, PROFILE_UPLOAD_FOLDER, validateProfile, videoLink, type ProfileErrors, type ProfileStep } from '@/lib/venue/profile';
+import { checkSellerDetails } from '@/lib/invoice/sellerDetails';
+import { checkGstRate } from '@/lib/vendor/vendorInvoice';
+import { vendorInvoiceService } from '@/services/vendorInvoice.service';
 
 // The business profile a vendor completes on first sign-in (6 Oct 2026): name, logo, photos, an optional video and GST number.
 //
@@ -26,6 +29,9 @@ export interface ProfileView {
   name: string;
   logoUrl: string | null;
   gstin: string | null;
+  gstRate: number | null; // added on top of the agreed amount on the invoice the app makes when they accept a booking (22 Dec 2026)
+  address: string | null; // printed under the logo on its invoices (19 Dec 2026)
+  email: string | null;
   video: { url: string; isLink: boolean; status: PhotoStatus } | null;
   photos: { id: string; url: string; status: PhotoStatus }[];
   missing: ProfileStep[]; // empty = the profile is complete
@@ -40,10 +46,12 @@ export interface VenueProfileDeps {
   db: Db;
   cloudName: () => string;
   now: () => Date;
+  // Invoices that waited for the vendor's GST rate are made once it is set (22 Dec 2026).
+  issueWaitingInvoices?: (vendorId: string) => Promise<number>;
 }
-const defaultDeps = (): VenueProfileDeps => ({ db: prisma, cloudName, now: () => new Date() });
+const defaultDeps = (): VenueProfileDeps => ({ db: prisma, cloudName, now: () => new Date(), issueWaitingInvoices: (vendorId) => vendorInvoiceService.issueWaiting(vendorId, null) });
 
-const businessSelect = { id: true, kind: true, name: true, logoUrl: true, gstin: true, videoUrl: true, videoStatus: true, vendorId: true } as const;
+const businessSelect = { id: true, kind: true, name: true, logoUrl: true, gstin: true, gstRate: true, invoiceAddress: true, invoiceEmail: true, videoUrl: true, videoStatus: true, vendorId: true } as const;
 const photoSelect = { id: true, url: true, status: true } as const;
 
 export function createVenueProfileService(deps: VenueProfileDeps = defaultDeps()) {
@@ -65,6 +73,9 @@ export function createVenueProfileService(deps: VenueProfileDeps = defaultDeps()
       name: b.name,
       logoUrl: b.logoUrl,
       gstin: b.gstin,
+      gstRate: b.gstRate,
+      address: b.invoiceAddress,
+      email: b.invoiceEmail,
       // A video carried over from the registration (onboarding folder) is our upload too: it plays, it is not a link.
       video: b.videoUrl ? { url: b.videoUrl, isLink: !ours(b.videoUrl) && !isOnboardingVideo(b.videoUrl, deps.cloudName()), status: b.videoStatus ?? 'PENDING' } : null,
       photos,
@@ -95,8 +106,14 @@ export function createVenueProfileService(deps: VenueProfileDeps = defaultDeps()
     update: (input: Record<string, unknown>) =>
       change(async (b) => {
         const checked = validateProfile({ name: input.name, gstin: input.gstin });
-        if (!checked.ok) return { errors: checked.errors };
-        await deps.db.business.update({ where: { id: b.id }, data: { name: checked.value.name, gstin: checked.value.gstin } });
+        const invoice = checkSellerDetails({ address: input.address, email: input.email });
+        // The GST rate: asked only with a GST number (without one, the app's invoices carry no GST). Kept as it was when not sent.
+        const rate = input.gstRate === undefined ? { ok: true as const, value: b.gstRate } : checkGstRate(input.gstRate);
+        const gstRate = checked.ok && !checked.value.gstin ? null : rate.ok ? rate.value : null;
+        const rateError = !rate.ok ? rate.error : checked.ok && checked.value.gstin && input.gstRate !== undefined && gstRate === null ? 'Choose your GST rate — it is added on top of the agreed amount on your invoices' : null;
+        if (!checked.ok || !invoice.ok || rateError) return { errors: { ...(checked.ok ? {} : checked.errors), ...(invoice.ok ? {} : invoice.errors), ...(rateError ? { gstRate: rateError } : {}) } };
+        await deps.db.business.update({ where: { id: b.id }, data: { name: checked.value.name, gstin: checked.value.gstin, gstRate, invoiceAddress: invoice.value.address, invoiceEmail: invoice.value.email } });
+        if (b.vendorId && (gstRate !== null || !checked.value.gstin) && deps.issueWaitingInvoices) await deps.issueWaitingInvoices(b.vendorId);
       }),
 
     setLogo: (url: unknown) =>

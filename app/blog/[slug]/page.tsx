@@ -7,8 +7,10 @@ import { JsonLd } from '@/components/JsonLd';
 import type { Blog } from '@/generated/prisma/client';
 import { blogCoverImage } from '@/lib/images/workingImage';
 import { Calendar, Clock, ArrowLeft, BookOpen, ChevronRight } from 'lucide-react';
+import { SITE_URL } from '@/lib/site/siteUrl';
+import { withoutSiteName } from '@/lib/site/title';
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com';
+const BASE_URL = SITE_URL;
 
 const CATEGORY_COLOR: Record<string, string> = {
   'Wedding Tips':         '#C5A46D',
@@ -96,7 +98,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const blog = await getBlog(slug);
   if (!blog) return { title: 'Post Not Found' };
 
-  const title = blog.seoTitle || blog.title;
+  const title = withoutSiteName(blog.seoTitle || blog.title);
   const description = blog.seoDescription || blog.excerpt || `Read ${blog.title} on the ShaadiShopping Blog.`;
   const url = `${BASE_URL}/blog/${slug}`;
 

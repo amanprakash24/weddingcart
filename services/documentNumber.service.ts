@@ -16,6 +16,7 @@
 import type { Prisma } from '@/generated/prisma/client';
 import { lockNumberBucket, monthBucket, nextSequenceNumber, yearBucket } from '@/lib/numbering';
 import { currentBusiness, documentPrefix } from '@/lib/ownership/business';
+import { lastVendorBillNumber } from '@/lib/vendor/vendorWorkEntry';
 
 type Tx = Prisma.TransactionClient;
 
@@ -89,4 +90,12 @@ export async function generateChangeRequestNumber(tx: Tx): Promise<string> {
   await lockNumberBucket(tx, bucket);
   const [last] = await tx.changeRequest.findMany({ where: { number: { startsWith: bucket } }, orderBy: { number: 'desc' }, take: 1, select: { number: true } });
   return nextSequenceNumber(bucket, last?.number ?? null);
+}
+
+// <VENDOR PREFIX>-BILL-YYYYMM-NNNN: a vendor's OWN invoice to whoever booked them (22 Dec 2026) — the vendor's series, not the
+// booker's, so it counts across every business that booked the vendor.
+export async function generateVendorBillNumber(tx: Tx, vendorPrefix: string): Promise<string> {
+  const bucket = monthBucket(`${vendorPrefix}-BILL`);
+  await lockNumberBucket(tx, bucket);
+  return nextSequenceNumber(bucket, await lastVendorBillNumber(tx, bucket));
 }

@@ -89,6 +89,7 @@ function ServiceCard({ service, isVenue, onAdvanceVenueStatus, advancing, onAnsw
             {service.startTime ? ` · ${service.startTime}` : ''}
             {service.venueName ? ` · ${service.venueName}` : service.city ? ` · ${service.city}` : ''}
           </p>
+          {service.bookedBy !== 'Shaadi Shopping' && <p className="mt-0.5 text-xs font-medium text-[var(--color-text-secondary)]">Booked by {service.bookedBy}</p>}
         </div>
         <StatusPill status={pill.status}>{pill.label}</StatusPill>
       </div>
@@ -102,8 +103,8 @@ function ServiceCard({ service, isVenue, onAdvanceVenueStatus, advancing, onAnsw
 
       {service.nextAction && service.status !== 'PENDING_VENDOR_CONFIRMATION' && <p className="mt-2 text-sm font-medium text-[var(--color-text-primary)]">{service.nextAction}</p>}
 
-      {service.status === 'PENDING_VENDOR_CONFIRMATION' && <BookingResponse bookingId={service.bookingId} onAnswered={(status) => onAnswered(service.bookingId, status)} />}
-      {service.status === 'DECLINED' && <p className="mt-2 text-sm text-[var(--color-text-secondary)]">Declined — Shaadi Shopping’s team will arrange someone else for this.</p>}
+      {service.status === 'PENDING_VENDOR_CONFIRMATION' && <BookingResponse bookingId={service.bookingId} bookedBy={service.bookedBy} onAnswered={(status) => onAnswered(service.bookingId, status)} />}
+      {service.status === 'DECLINED' && <p className="mt-2 text-sm text-[var(--color-text-secondary)]">Declined — {service.bookedBy === 'Shaadi Shopping' ? 'Shaadi Shopping’s team' : service.bookedBy} will arrange someone else for this.</p>}
 
       {isVenue && service.status !== 'DECLINED' && service.status !== 'CANCELLED' && (
         <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--color-border-subtle)] pt-2">

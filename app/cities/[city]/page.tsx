@@ -7,11 +7,12 @@ import { vendorRepository } from '@/repositories/vendor.repository';
 import { toLegacyVendors } from '@/lib/serializers/vendor';
 import { BIHAR_CITIES } from '@/data/biharCities';
 import type { Vendor } from '@/types';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 3600;
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com';
+const BASE_URL = SITE_URL;
 
 // ── City registry ────────────────────────────────────────────────────────────
 
@@ -150,10 +151,10 @@ export async function generateMetadata({
   const isPatna = city.toLowerCase() === 'patna';
   const isBihar = state === 'Bihar';
   const title = isPatna
-    ? `Wedding Vendors in Patna, Bihar — Venues, Makeup, Catering & More | ShaadiShopping`
+    ? `Wedding Venues & Vendors in Patna, Bihar`
     : isBihar
-      ? `Wedding Vendors in ${name}, Bihar — Venues, Makeup, Catering & More | ShaadiShopping`
-      : `Wedding Vendors in ${name} — Venues, Makeup, Catering & More | ShaadiShopping`;
+      ? `Wedding Venues & Vendors in ${name}, Bihar`
+      : `Wedding Venues & Vendors in ${name}`;
   const description = isPatna
     ? `Plan your shaadi in Patna, Bihar with Patna's trusted wedding planning platform. Compare verified wedding venues, makeup artists, caterers, decorators & photographers, with one dedicated Wedding Expert from booking to vidaai.`
     : isBihar

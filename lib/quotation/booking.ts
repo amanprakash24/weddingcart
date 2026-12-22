@@ -99,11 +99,11 @@ export function planBookingFromQuotation(input: {
   const weddingDate = overrides.weddingDate ?? resolveSourceDate(source.dateText);
   if (!weddingDate) {
     throw new ValidationError(
-      'Add the wedding date — the date on this enquiry is missing or not a clear date, and a booking needs one to become a wedding'
+      'Add the event date — the date on this enquiry is missing or not a clear date, and a booking needs one to become an event'
     );
   }
   if (!isPlausibleDate(weddingDate)) {
-    throw new ValidationError('That wedding date does not look right — please check the year');
+    throw new ValidationError('That event date does not look right — please check the year');
   }
 
   const guestCount = overrides.guestCount ?? source.guestCount;

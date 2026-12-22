@@ -16,6 +16,7 @@ import {
   type ProposalTab,
   type StatusTone,
 } from '@/lib/quotation/proposalView';
+import { documentEventWords } from '@/lib/customer/eventWords';
 import { SHAADI_PHONE, SHAADI_PHONE_DISPLAY } from '@/lib/shaadiContact';
 import PaymentsPanel from '@/components/proposal/PaymentsPanel';
 import ReviewsPanel from '@/components/proposal/ReviewsPanel';
@@ -34,6 +35,7 @@ const subscribeTick = (onChange: () => void) => {
 const tickNow = () => Math.floor(Date.now() / TICK_MS);
 import { coupleBookingWords } from '@/lib/quotation/coupleBooking';
 import { SS_PLANNING, planningScope } from '@/lib/planning/ssPlanning';
+import { printWhenReady } from '@/lib/print/printWhenReady';
 
 // The couple's wedding proposal (docs/wedding-os/08-quotation.md §15–17). One link, two separate experiences
 // (Decision 10): the visual, curated PROPOSAL, and the commercially detailed QUOTATION where the couple accepts.
@@ -365,7 +367,9 @@ export default function ProposalClient({
   // D8: the business whose quotation this is — Shaadi Shopping, or the venue (its own name and number).
   const contact = proposalContact(p.brand, { phone: SHAADI_PHONE, display: SHAADI_PHONE_DISPLAY });
   // On a venue's own link only: Shaadi Shopping's separate offer to help with the rest of the wedding.
-  const shaadi = shaadiSection(p.brand, { phone: SHAADI_PHONE, display: SHAADI_PHONE_DISPLAY });
+  // The event the customer enquired for names everything on this page (lib/customer/eventWords.ts) — never a hard-coded "wedding".
+  const ev = documentEventWords(p.wedding.eventType);
+  const shaadi = shaadiSection(p.brand, { phone: SHAADI_PHONE, display: SHAADI_PHONE_DISPLAY }, p.wedding.eventType);
 
   // The view lives in the URL hash, so "#quotation" opens the detailed quotation directly (the server renders the proposal).
   const tab = tabFromHash(
@@ -626,7 +630,7 @@ export default function ProposalClient({
         />
         <div className="relative mx-auto max-w-3xl">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Eyebrow light>Your wedding proposal</Eyebrow>
+            <Eyebrow light>Your {ev.noun} proposal</Eyebrow>
             <span
               className={`rounded-full border px-3 py-1 text-xs font-semibold ${TONE[status.tone]}`}
             >
@@ -634,7 +638,7 @@ export default function ProposalClient({
             </span>
           </div>
           <h1 className="mt-5 text-4xl leading-tight sm:text-5xl" style={serif}>
-            {p.couple.name ?? 'Your wedding'}
+            {p.couple.name ?? `Your ${ev.noun}`}
           </h1>
           <p className="mt-2 text-2xl italic text-[#E8C98A]" style={script}>
             Curated for your celebration
@@ -698,7 +702,7 @@ export default function ProposalClient({
             role="status"
             className="rounded-2xl border border-[#E8DCC8] bg-white p-4 text-sm leading-relaxed text-[#2A1F1B] print:hidden"
           >
-            {p.yourBooking ? coupleBookingWords(p.yourBooking, contact.name).line : nextStep(p)}
+            {p.yourBooking ? coupleBookingWords(p.yourBooking, contact.name, p.wedding.eventType).line : nextStep(p)}
           </div>
         )}
 
@@ -719,15 +723,15 @@ export default function ProposalClient({
 
         {/* One link per couple (22 Nov 2026): once the booking became a wedding, everything continues in My Wedding. */}
         {p.myWedding && (
-          <section aria-label="My Wedding" className="rounded-2xl border border-[#C5A46D]/50 bg-gradient-to-br from-[#2A0614] to-[#4A0B25] p-5 text-white print:hidden sm:p-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#E8C98A]">Your wedding is booked</p>
+          <section aria-label={ev.pageName} className="rounded-2xl border border-[#C5A46D]/50 bg-gradient-to-br from-[#2A0614] to-[#4A0B25] p-5 text-white print:hidden sm:p-6">
+            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#E8C98A]">Your {ev.noun} is booked</p>
             <p className="mt-2 text-lg" style={serif}>
-              Everything now continues in My Wedding
+              Everything now continues in {ev.pageName}
             </p>
             <p className="mt-1 text-sm text-white/80">Your functions, guests and invitations, payments and receipts, and documents — in one place.</p>
             {p.myWedding.hasCoupleLogin ? (
               <a href="/my-wedding" className="mt-4 inline-flex min-h-12 items-center rounded-full bg-[#E8C98A] px-6 text-sm font-bold text-[#2A0614]">
-                Open My Wedding
+                Open {ev.pageName}
               </a>
             ) : (
               <div className="mt-4 space-y-2">
@@ -751,7 +755,7 @@ export default function ProposalClient({
 
         {tab === 'proposal' ? (
           <div role="tabpanel" aria-label="Your proposal" className="space-y-10">
-            {p.yourBooking && <YourBookingPanel booking={p.yourBooking} businessName={contact.name} />}
+            {p.yourBooking && <YourBookingPanel booking={p.yourBooking} businessName={contact.name} eventType={p.wedding.eventType} />}
             {contact.isPlatform && <PlanningIncludedCard items={p.items} />}
             {groups.map((group, gi) => (
               <section key={group.title ?? gi} className="space-y-5">
@@ -833,7 +837,7 @@ export default function ProposalClient({
         ) : tab === 'reviews' && p.reviews ? (
           <ReviewsPanel token={token} initial={p.reviews} />
         ) : tab === 'payments' && p.payments ? (
-          <PaymentsPanel token={token} number={p.number} coupleName={p.couple.name} weddingDate={p.wedding.date} initial={p.payments} from={{ name: contact.name, phone: contact.phone?.display ?? null, isPlatform: contact.isPlatform, logoUrl: p.brand.logoUrl ?? null, gstin: p.brand.gstin ?? null, whatsApp: contact.isPlatform ? null : (contact.phone?.whatsApp ?? null) }} />
+          <PaymentsPanel token={token} number={p.number} coupleName={p.couple.name} weddingDate={p.wedding.date} eventType={p.wedding.eventType} initial={p.payments} from={{ name: contact.name, phone: contact.phone?.display ?? null, isPlatform: contact.isPlatform, logoUrl: p.brand.logoUrl ?? null, gstin: p.brand.gstin ?? null, address: p.brand.address ?? null, email: p.brand.email ?? null, whatsApp: contact.isPlatform ? null : (contact.phone?.whatsApp ?? null) }} />
         ) : (
           <div role="tabpanel" aria-label="Detailed quotation" className="space-y-6">
             {/* The quotation's letterhead, on screen and on paper (25 Nov 2026: Shaadi Shopping's quotations had no logo and no
@@ -841,7 +845,7 @@ export default function ProposalClient({
                 and who it is prepared for. */}
             <section className="rounded-[24px] bg-white p-5 shadow-[0_20px_60px_rgba(42,6,20,0.06)] ring-1 ring-[#E8DCC8]/70 sm:p-8 print:p-0 print:shadow-none print:ring-0">
               <Letterhead
-                issuer={{ name: contact.name, phone: contact.phone?.display ?? null, isPlatform: contact.isPlatform, logoUrl: p.brand.logoUrl ?? null, gstin: p.brand.gstin ?? null }}
+                issuer={{ name: contact.name, phone: contact.phone?.display ?? null, isPlatform: contact.isPlatform, logoUrl: p.brand.logoUrl ?? null, gstin: p.brand.gstin ?? null, address: p.brand.address ?? null, email: p.brand.email ?? null }}
                 title="QUOTATION"
                 facts={[
                   ['Quotation no.', p.number],
@@ -853,8 +857,8 @@ export default function ProposalClient({
               <div className="mt-6 grid gap-4 border-t border-[#E8DCC8] pt-4 text-sm sm:grid-cols-2">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#8B1A4A]">Prepared for</p>
-                  <p className="mt-1 text-base text-[#2A1F1B]" style={serif}>{p.couple.name ?? 'Your wedding'}</p>
-                  {p.wedding.eventType && <p className="text-[#6B5B4D]">{p.wedding.eventType}</p>}
+                  <p className="mt-1 text-base text-[#2A1F1B]" style={serif}>{p.couple.name ?? `Your ${ev.noun}`}</p>
+                  {p.wedding.eventType && <p className="text-[#6B5B4D]">{ev.label}</p>}
                 </div>
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px] text-[#6B5B4D]">
                   {weddingDate && (<><dt>Date</dt><dd className="text-[#2A1F1B]">{weddingDate}</dd></>)}
@@ -877,7 +881,7 @@ export default function ProposalClient({
                 </div>
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={() => printWhenReady()}
                   className="rounded-full border border-[#E8DCC8] px-4 py-2 text-xs font-semibold text-[#8B1A4A] hover:border-[#C5A46D]"
                 >
                   Download / print
@@ -968,7 +972,7 @@ export default function ProposalClient({
             or{' '}
             <a
               href={contact.phone.whatsApp(
-                `Hi, I have a question about my wedding proposal ${p.number}.`
+                `Hi, I have a question about my ${ev.noun} proposal ${p.number}.`
               )}
               target="_blank"
               rel="noopener noreferrer"
@@ -981,12 +985,12 @@ export default function ProposalClient({
         {/* Below the venue's own "Questions?" line and only on the proposal view — never beside the quotation's numbers. */}
         {shaadi && tab === 'proposal' && (
           <section aria-label="Shaadi Shopping" className="space-y-4 rounded-[24px] border border-[#E8DCC8] bg-white p-6 sm:p-8 print:hidden">
-            <Eyebrow>The rest of your wedding</Eyebrow>
+            <Eyebrow>The rest of your {ev.noun}</Eyebrow>
             <h2 className="text-2xl leading-snug text-[#2A1F1B]" style={serif}>
               Planned around your guests and your budget
             </h2>
             <p className="text-sm leading-relaxed text-[#4A3F38]">
-              Still putting the rest of your wedding together? Shaadi Shopping plans it with you — decoration, photography, mehndi, makeup
+              Still putting the rest of your {ev.noun} together? Shaadi Shopping plans it with you — decoration, photography, mehndi, makeup
               and more — around your guests and what you want to spend.
             </p>
             <div className="flex flex-col gap-3 sm:flex-row">

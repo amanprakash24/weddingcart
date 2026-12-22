@@ -4,7 +4,11 @@ import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
 import { auditAs } from '@/lib/finance/audit';
 import { commissionRateRepository } from '@/repositories/commissionRate.repository';
 import { generateWorkOrderNumber } from '@/services/documentNumber.service';
-import { adjustmentLabel, buildWorkOrder, checkAdjustment, checkPricing, vendorWorkOrderView, type AdjustmentInput, type PricingInput, type VendorWorkOrderView, type WorkOrderScope } from '@/lib/vendor/workOrder';
+import { PLATFORM_BUSINESS_ID } from '@/lib/ownership/owned';
+import { adjustmentLabel, buildWorkOrder, workOrderTerms, checkAdjustment, checkPricing, vendorWorkOrderView, type AdjustmentInput, type PricingInput, type VendorWorkOrderView, type WorkOrderScope } from '@/lib/vendor/workOrder';
+import { eventDisplayName } from '@/lib/wedding/eventNames';
+import { asVendorWorkOrder } from '@/lib/vendor/vendorWorkEntry';
+import { vendorInvoiceService } from '@/services/vendorInvoice.service';
 
 // Vendor work orders and pricing models (money design v1, PR 4, 25 Nov 2026). The rules are in lib/vendor/workOrder.ts; this loads the
 // records and writes. A work order is issued inside the same transaction that confirms the assignment, so it exists exactly when the
@@ -42,6 +46,17 @@ export interface HistoricalRow {
   reason: string | null;
 }
 
+// A venue's letterhead on a work order it issued (22 Dec 2026) — the same shape the receipts use.
+export interface VenueIssuer {
+  name: string;
+  phone: string | null;
+  isPlatform: false;
+  logoUrl: string | null;
+  gstin: string | null;
+  address: string | null;
+  email: string | null;
+}
+
 export interface StaffWorkOrderView extends VendorWorkOrderView {
   pricingModel: 'COMMISSION' | 'FIXED';
   clientPrice: number;
@@ -63,7 +78,7 @@ async function planFor(db: Tx | typeof prisma, vendorBookingId: string) {
       payouts: { select: { status: true, commissionRate: true, commissionAmount: true, netAmount: true } },
       vendorPayments: { select: { amount: true, voidedAt: true } },
       weddingEvent: { select: { type: true, label: true, date: true, startTime: true, venueName: true, venueAddress: true, city: true } },
-      wedding: { select: { id: true, weddingNumber: true, guestCount: true, primaryDate: true, city: true, customer: { select: { name: true } }, couple: { select: { brideName: true, groomName: true } } } },
+      wedding: { select: { id: true, weddingNumber: true, guestCount: true, primaryDate: true, city: true, businessId: true, business: { select: { name: true } }, customer: { select: { name: true } }, couple: { select: { brideName: true, groomName: true } } } },
     },
   });
   if (!b) throw new NotFoundError('VendorBooking', vendorBookingId);
@@ -74,7 +89,7 @@ async function planFor(db: Tx | typeof prisma, vendorBookingId: string) {
   const wedding = { ...b.wedding, id: b.weddingId };
   const scope: Omit<WorkOrderScope, 'terms'> = {
     weddingNumber: wedding.weddingNumber,
-    coupleName: wedding.customer?.name || [wedding.couple?.brideName, wedding.couple?.groomName].filter(Boolean).join(' & ') || null,
+    coupleName: eventDisplayName(wedding.couple, wedding.customer?.name),
     functionName: ev ? ev.label || ev.type.charAt(0) + ev.type.slice(1).toLowerCase().replace(/_/g, ' ') : NO_FUNCTION,
     // The service's own day, category and words when its quotation line gave them (PR A), else the function's / wedding's and the listing's.
     functionDate: indiaDay(b.serviceDate ?? ev?.date ?? wedding.primaryDate),
@@ -90,7 +105,9 @@ async function planFor(db: Tx | typeof prisma, vendorBookingId: string) {
   const payout = b.payouts[0] ?? null;
   const built = buildWorkOrder(
     { id: b.id, status: b.status, venueStatus: b.venueStatus, agreedPrice: b.agreedPrice, currentRate: await rateFor(vendor.categoryId, db as Tx), pricingModel: b.pricingModel, vendorPrice: b.vendorPrice, payout, payments: [] },
-    scope
+    scope,
+    // A venue's own job (22 Dec 2026): the venue pays and checks the work, so its terms name the venue.
+    workOrderTerms(b.wedding.businessId === PLATFORM_BUSINESS_ID ? null : b.wedding.business.name)
   );
   const paid = b.vendorPayments.filter((p) => p.voidedAt === null).reduce((s, p) => s + p.amount, 0) + (payout?.status === 'PAID' ? payout.netAmount : 0);
   return { b, vendor, wedding, scope, built, paid };
@@ -133,6 +150,9 @@ export const vendorWorkOrderService = {
       },
     });
     await tx.activityLog.create({ data: { type: 'STATUS_CHANGED', summary: `Work order ${number} issued to ${vendor.name}: ${inr(v.vendorPayable)} for ${scope.functionName}${opts.historical ? ' (issued later for an earlier confirmation)' : ''}`, wedding: { connect: { id: wedding.id } }, vendorBooking: { connect: { id: b.id } }, ...(actorId ? { performedBy: { connect: { id: actorId } } } : {}) } });
+    // The vendor accepted at the agreed amount: from now on it is an invoice — theirs, from their own profile (22 Dec 2026). Not for a
+    // historical work order: GST on top would change an amount the founder already checked in the preview.
+    if (!opts.historical) await vendorInvoiceService.issueInTx(tx, b.id, actorId);
     return { issued: true as const, workOrder };
   },
 
@@ -195,14 +215,15 @@ export const vendorWorkOrderService = {
       await tx.$queryRaw`SELECT id FROM vendor_bookings WHERE id = ${vendorBookingId} FOR UPDATE`;
       const b = await tx.vendorBooking.findFirst({
         where: { id: vendorBookingId, weddingId },
-        include: { vendor: { select: { name: true } }, workOrder: { include: { adjustments: { select: { payableDelta: true } } } }, vendorPayments: { select: { amount: true, voidedAt: true } }, payouts: { select: { status: true, netAmount: true } } },
+        include: { vendor: { select: { name: true } }, workOrder: { include: { adjustments: { select: { payableDelta: true } } } }, vendorPayments: { select: { amount: true, voidedAt: true } }, payouts: { select: { status: true, netAmount: true } }, vendorInvoice: { select: { status: true, gstRate: true } } },
       });
       if (!b) throw new NotFoundError('VendorBooking', vendorBookingId);
       if (!b.vendor) throw new ConflictError('This service is arranged by Shaadi Shopping — it has no work order to adjust');
       if (!b.workOrder || b.workOrder.status !== 'ISSUED') throw new ConflictError('There is no issued work order for this work — change the price directly while it is not yet confirmed');
       const payableNow = b.workOrder.vendorPayable + b.workOrder.adjustments.reduce((n, x) => n + x.payableDelta, 0);
       const paid = b.vendorPayments.filter((p) => p.voidedAt === null).reduce((n, p) => n + p.amount, 0) + b.payouts.filter((p) => p.status === 'PAID').reduce((n, p) => n + p.netAmount, 0);
-      const c = checkAdjustment(input, payableNow, paid);
+      const gstRate = b.vendorInvoice?.status === 'ISSUED' ? b.vendorInvoice.gstRate : null;
+      const c = checkAdjustment(input, payableNow, paid, gstRate);
       if (!c.ok) throw new ValidationError(c.error);
       await auditAs(tx, actorId, c.value.reason);
       const adj = await tx.workOrderAdjustment.create({ data: { workOrder: { connect: { id: b.workOrder.id } }, kind: c.value.kind, payableDelta: c.value.payableDelta, clientPriceDelta: c.value.clientPriceDelta, reason: c.value.reason, createdById: actorId } });
@@ -224,7 +245,9 @@ export const vendorWorkOrderService = {
   async cancelInTx(tx: Tx, vendorBookingId: string, actorId: string | null, reason: string) {
     const wo = await tx.vendorWorkOrder.findUnique({ where: { vendorBookingId } });
     if (!wo || wo.status !== 'ISSUED') return null;
-    return tx.vendorWorkOrder.update({ where: { id: wo.id }, data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledById: actorId, cancelReason: reason.trim() || 'Assignment cancelled' } });
+    await vendorInvoiceService.cancelInTx(tx, vendorBookingId, actorId, reason); // the vendor's invoice goes with it
+    // awaited here, not returned: a returned query runs lazily, outside the caller's business scope (found 22 Dec 2026 with a venue's job)
+    return await tx.vendorWorkOrder.update({ where: { id: wo.id }, data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledById: actorId, cancelReason: reason.trim() || 'Assignment cancelled' } });
   },
 
   // Founder only (the route checks): commission or a fixed vendor price, before the work order is issued.
@@ -254,10 +277,16 @@ export const vendorWorkOrderService = {
   },
 
   // A vendor's own work order: only theirs, only the vendor-safe view.
-  async forVendor(vendorId: string, workOrderId: string): Promise<VendorWorkOrderView & { vendorName: string }> {
-    const w = await prisma.vendorWorkOrder.findFirst({ where: { id: workOrderId, vendorId }, include: { vendor: { select: { name: true } }, adjustments: { orderBy: { createdAt: 'asc' }, select: { kind: true, payableDelta: true, reason: true, createdAt: true } } } });
-    if (!w) throw new NotFoundError('VendorWorkOrder', workOrderId);
-    return { ...vendorWorkOrderView(w), vendorName: w.vendor.name };
+  // Shaadi Shopping's or a venue's (22 Dec 2026): read as the business that issued it; `issuedBy` names it.
+  // `issuer` is its letterhead: null = Shaadi Shopping's; otherwise the venue's own name, number, logo and GSTIN.
+  async forVendor(vendorId: string, workOrderId: string): Promise<VendorWorkOrderView & { vendorName: string; issuer: VenueIssuer | null }> {
+    return asVendorWorkOrder(workOrderId, vendorId, async (by) => {
+      const w = await prisma.vendorWorkOrder.findFirst({ where: { id: workOrderId, vendorId }, include: { vendor: { select: { name: true } }, adjustments: { orderBy: { createdAt: 'asc' }, select: { kind: true, payableDelta: true, reason: true, createdAt: true } } } });
+      if (!w) throw new NotFoundError('VendorWorkOrder', workOrderId);
+      const b = by.businessId === PLATFORM_BUSINESS_ID ? null : await prisma.business.findUnique({ where: { id: by.businessId }, select: { name: true, contactPhone: true, logoUrl: true, gstin: true, invoiceAddress: true, invoiceEmail: true } });
+      const issuer: VenueIssuer | null = b ? { name: b.name, phone: b.contactPhone, isPlatform: false, logoUrl: b.logoUrl, gstin: b.gstin, address: b.invoiceAddress, email: b.invoiceEmail } : null;
+      return { ...vendorWorkOrderView(w), vendorName: w.vendor.name, issuer };
+    });
   },
 
   // The team's view (full money access on the wedding — the route checks). Commission and margin: founder only.

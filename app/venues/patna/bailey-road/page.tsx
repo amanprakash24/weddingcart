@@ -3,15 +3,16 @@ import { JsonLd } from '@/components/JsonLd';
 import { vendorRepository } from '@/repositories/vendor.repository';
 import { areaVenueRows, toLocalityVenues } from '@/lib/venues/localityVendors';
 import { LocalityVenuesPage } from '@/components/venues/LocalityVenuesPage';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
 const AREA_LABEL = 'Bailey Road';
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com';
+const BASE_URL = SITE_URL;
 const PAGE_URL = `${BASE_URL}/venues/patna/bailey-road`;
 const WHATSAPP_MESSAGE = 'Hi, I am planning a wedding near Bailey Road, Patna. Please recommend verified venues.';
 
 export const metadata: Metadata = {
-  title: 'Wedding Venues Near Bailey Road, Patna — Area Guide',
+  title: 'Banquet Halls near Bailey Road, Patna',
   description:
     'Planning a wedding near Bailey Road, Patna? Get honest budget, capacity, and parking guidance, plus verified wedding venues elsewhere in Patna. Free consultation with a ShaadiShopping Wedding Expert.',
   keywords: [
@@ -22,7 +23,7 @@ export const metadata: Metadata = {
   ],
   alternates: { canonical: PAGE_URL },
   openGraph: {
-    title: 'Wedding Venues Near Bailey Road, Patna — Area Guide',
+    title: 'Banquet Halls near Bailey Road, Patna',
     description: 'Honest budget, capacity, and parking guidance for weddings near Bailey Road, Patna — plus verified venues elsewhere in the city.',
     url: PAGE_URL,
     type: 'website',
@@ -56,9 +57,8 @@ const breadcrumbSchema = {
   '@type': 'BreadcrumbList',
   itemListElement: [
     { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_URL },
-    { '@type': 'ListItem', position: 2, name: 'Venues', item: `${BASE_URL}/venues/patna` },
-    { '@type': 'ListItem', position: 3, name: 'Patna', item: `${BASE_URL}/venues/patna` },
-    { '@type': 'ListItem', position: 4, name: 'Bailey Road', item: PAGE_URL },
+    { '@type': 'ListItem', position: 2, name: 'Venues in Patna', item: `${BASE_URL}/cities/patna/venue` },
+    { '@type': 'ListItem', position: 3, name: 'Bailey Road', item: PAGE_URL },
   ],
 };
 
@@ -81,7 +81,7 @@ function buildLocalBusinessSchema(venue: { name: string; image: string; href: st
 }
 
 const NEARBY_AREAS = [
-  { name: 'All Patna Venues', href: '/venues/patna', desc: 'Compare every verified venue we list across Patna.' },
+  { name: 'All Patna Venues', href: '/cities/patna/venue', desc: 'Compare every verified venue we list across Patna.' },
   { name: 'Danapur', href: '/venues/patna/danapur', desc: 'Large-capacity halls, roughly 20–30 minutes from Bailey Road.' },
   { name: 'Saguna Mor', href: '/venues/patna/saguna-mor', desc: 'Newer venues with in-house DJ and rooftop options.' },
 ];

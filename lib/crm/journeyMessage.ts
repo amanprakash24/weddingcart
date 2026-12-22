@@ -31,6 +31,7 @@ export interface JourneyMessageInput {
   quotation: (QuotationMessageInput & { advanceAmount: number }) | null;
   customerName: string | null;
   eventDate: string | null; // words, already validated — or null
+  eventType?: string | null; // what the customer enquired for (engagement, birthday …); unknown reads as "event"
   sentOn: string | null;
   weddingNumber: string | null;
   // The client link made by "Share on WhatsApp" (only known in this browser tab — the server keeps just its hash).
@@ -49,7 +50,7 @@ export function journeyMessage(state: JourneyState, i: JourneyMessageInput): Jou
       return {
         kind: 'quote',
         label: 'Quote message',
-        text: buildQuotationShareMessage({ customerName: i.customerName, eventDate: i.eventDate, quotationNumber: q.quotationNumber, url: i.shareUrl || LINK_PLACEHOLDER }),
+        text: buildQuotationShareMessage({ customerName: i.customerName, eventDate: i.eventDate, eventType: i.eventType, quotationNumber: q.quotationNumber, url: i.shareUrl || LINK_PLACEHOLDER }),
         cta: state === 'DRAFT' ? 'Share quotation on WhatsApp' : 'Open WhatsApp again (new link)',
         hint:
           state === 'DRAFT'

@@ -37,7 +37,10 @@ describe('your booking, on a business’s own link', () => {
     expect(b).toMatchObject({ confirmed: true, toConfirm: 0, outstanding: 140000 });
     expect(b.wedding).toMatchObject({ number: 'KUS-WED-2026-0001', date: '2026-12-09', state: 'UPCOMING', daysToGo: 60, functions: ['Haldi', 'Wedding', 'Tilak'], planned: false });
     expect(b.wedding?.schedule).toHaveLength(4);
-    expect(coupleBookingWords(b, 'Kush Travel')).toEqual({ heading: 'Your wedding', line: '60 days to go · Your booking with Kush Travel is confirmed.' });
+    expect(coupleBookingWords(b, 'Kush Travel', 'wedding')).toEqual({ heading: 'Your wedding', line: '60 days to go · Your booking with Kush Travel is confirmed.' });
+    // the heading names the event the customer enquired for; unknown is a neutral "event" (18 Dec 2026)
+    expect(coupleBookingWords(b, 'Kush Travel', 'engagement').heading).toBe('Your engagement');
+    expect(coupleBookingWords(b, 'Kush Travel').heading).toBe('Your event');
   });
 
   test('once the business sets a day, a time or a place, the couple sees the schedule', () => {

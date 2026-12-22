@@ -3,15 +3,16 @@ import { JsonLd } from '@/components/JsonLd';
 import { vendorRepository } from '@/repositories/vendor.repository';
 import { areaVenueRows, toLocalityVenues } from '@/lib/venues/localityVendors';
 import { LocalityVenuesPage } from '@/components/venues/LocalityVenuesPage';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
 const AREA_LABEL = 'Saguna Mor';
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com';
+const BASE_URL = SITE_URL;
 const PAGE_URL = `${BASE_URL}/venues/patna/saguna-mor`;
 const WHATSAPP_MESSAGE = 'Hi, I am looking for a wedding venue in Saguna Mor, Patna. Please help.';
 
 export const metadata: Metadata = {
-  title: 'Banquet Halls in Saguna Mor, Patna — Verified Venues & Pricing',
+  title: 'Banquet Halls in Saguna Mor, Patna',
   description:
     'Looking for a banquet hall in Saguna Mor, Patna? Compare verified venues like 7 Vachan — real pricing from ₹1,100/plate, in-house DJ, rooftop option, capacity 500+ guests. Free consultation with a ShaadiShopping Wedding Expert.',
   keywords: [
@@ -24,7 +25,7 @@ export const metadata: Metadata = {
   ],
   alternates: { canonical: PAGE_URL },
   openGraph: {
-    title: 'Banquet Halls in Saguna Mor, Patna — Verified Venues & Pricing',
+    title: 'Banquet Halls in Saguna Mor, Patna',
     description: 'Compare verified Saguna Mor wedding venues — real pricing, capacity, and photos. Get a free quote via ShaadiShopping.',
     url: PAGE_URL,
     type: 'website',
@@ -62,9 +63,8 @@ const breadcrumbSchema = {
   '@type': 'BreadcrumbList',
   itemListElement: [
     { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_URL },
-    { '@type': 'ListItem', position: 2, name: 'Venues', item: `${BASE_URL}/venues/patna` },
-    { '@type': 'ListItem', position: 3, name: 'Patna', item: `${BASE_URL}/venues/patna` },
-    { '@type': 'ListItem', position: 4, name: 'Saguna Mor', item: PAGE_URL },
+    { '@type': 'ListItem', position: 2, name: 'Venues in Patna', item: `${BASE_URL}/cities/patna/venue` },
+    { '@type': 'ListItem', position: 3, name: 'Saguna Mor', item: PAGE_URL },
   ],
 };
 
@@ -88,7 +88,7 @@ function buildLocalBusinessSchema(venue: { name: string; image: string; href: st
 
 const NEARBY_AREAS = [
   { name: 'Danapur', href: '/venues/patna/danapur', desc: "Just up Danapur Khagaul Road — Patna's most active wedding corridor." },
-  { name: 'All Patna Venues', href: '/venues/patna', desc: 'Compare every verified venue we list across Patna.' },
+  { name: 'All Patna Venues', href: '/cities/patna/venue', desc: 'Compare every verified venue we list across Patna.' },
   { name: 'Bailey Road', href: '/venues/patna/bailey-road', desc: "Patna's premier shopping corridor for wedding essentials." },
 ];
 

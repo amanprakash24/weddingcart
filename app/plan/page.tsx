@@ -2,8 +2,9 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import PlanPageClient from '@/components/PlanPageClient';
 import { JsonLd } from '@/components/JsonLd';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com';
+const BASE_URL = SITE_URL;
 
 export const metadata: Metadata = {
   title: 'Plan Your Wedding in Patna — Free Wedding Shortlist',
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
   ],
   alternates: { canonical: `${BASE_URL}/plan` },
   openGraph: {
-    title: 'Plan Your Wedding in Patna — Free Wedding Shortlist | ShaadiShopping',
+    title: 'Plan Your Wedding in Patna — Free Shortlist',
     description:
       'Tell us your date, guest count & budget — get a personalised vendor shortlist and free expert consultation for your dream wedding in India.',
     url: `${BASE_URL}/plan`,
@@ -28,7 +29,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Plan Your Wedding in Patna — Free Wedding Shortlist | ShaadiShopping',
+    title: 'Plan Your Wedding in Patna — Free Shortlist',
     description: 'Tell us your date, guest count & budget — get a personalised vendor shortlist and free expert consultation.',
     images: ['/opengraph-image'],
   },

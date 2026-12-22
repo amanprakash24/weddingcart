@@ -26,6 +26,8 @@ import { QUICK_ADD_EVENT, rsvpSummary, todayInIndia, type QuickAdd } from '@/lib
 import { osFontClasses } from '@/app/fonts/osFonts';
 import { eventWords, GENERAL_PAGE_NAME } from '@/lib/customer/eventWords';
 import { contactPhone, dateRangeWords, daysToGo, daysToGoWords, rupeesShort, serviceStatus, weddingStatusWords, whatsappTo } from '@/lib/customer/myWedding';
+import { printWhenReady } from '@/lib/print/printWhenReady';
+import { eventDisplayName } from '@/lib/wedding/eventNames';
 
 // My Wedding — the couple's own dashboard on Vivah OS (design approved 28 Oct 2026: canvas "My Wedding Couple Dashboard").
 // Everything shown is the couple's real wedding (services/clientPortal.service.ts), whether Shaadi Shopping or a venue on Vivah OS
@@ -215,9 +217,9 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
     if (!printing) return;
     const done = () => setPrinting(null);
     window.addEventListener('afterprint', done);
-    const t = setTimeout(() => window.print(), 50);
+    const cancel = printWhenReady(); // waits for the logo (19 Dec 2026)
     return () => {
-      clearTimeout(t);
+      cancel();
       window.removeEventListener('afterprint', done);
     };
   }, [printing]);
@@ -286,7 +288,7 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
     }
   };
 
-  const names = event.couple && (event.couple.brideName || event.couple.groomName) ? [event.couple.brideName, event.couple.groomName].filter(Boolean).join(' & ') : event.clientName;
+  const names = eventDisplayName(event.couple, event.clientName, 'Client');
   const days = daysToGo(event.primaryDate);
   const m = event.money;
   const paidPercent = m.agreed > 0 ? Math.min(100, Math.round((m.received / m.agreed) * 100)) : 0;
@@ -325,7 +327,7 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
           {remind && <CodeReminder onChoose={chooseCode} />}
           {access.role !== 'OWNER' && (
             <p role="status" className="rounded-[18px] border border-white/70 bg-white/70 px-4 py-3 text-sm text-[var(--color-text-secondary)]">
-              You are viewing {names}’s wedding as family{access.relation ? ` (${access.relation})` : ''} · <b>{FAMILY_ROLE_WORDS[access.role].label}</b> — {FAMILY_ROLE_WORDS[access.role].explains}
+              You are viewing {names}’s {ev.noun} as family{access.relation ? ` (${access.relation})` : ''} · <b>{FAMILY_ROLE_WORDS[access.role].label}</b> — {FAMILY_ROLE_WORDS[access.role].explains}
             </p>
           )}
           {events.length > 1 && (
@@ -363,10 +365,10 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
 
           {/* Status strip */}
           <section aria-label="Where things stand" className="os-glass grid grid-cols-2 overflow-hidden rounded-[22px] border bg-white sm:grid-cols-4">
-            <div className="border-b border-r border-white/70 p-4 sm:border-b-0"><p className="flex items-center gap-2 text-[15px] font-bold text-[#15803D]"><CheckCircle2 className="h-4 w-4" aria-hidden />{weddingStatusWords(event.status)}</p><p className="mt-0.5 text-xs text-[var(--color-text-muted)]">Wedding ID {event.weddingNumber}</p></div>
+            <div className="border-b border-r border-white/70 p-4 sm:border-b-0"><p className="flex items-center gap-2 text-[15px] font-bold text-[#15803D]"><CheckCircle2 className="h-4 w-4" aria-hidden />{weddingStatusWords(event.status)}</p><p className="mt-0.5 text-xs text-[var(--color-text-muted)]">Event ID {event.weddingNumber}</p></div>
             <div className="border-b border-white/70 p-4 sm:border-b-0 sm:border-r"><p className="text-xs text-[var(--color-text-muted)]">{ev.dayLabel}</p><p className="os-display text-[1.7rem] font-semibold leading-tight">{days > 1 ? <>{days} <span className="text-base font-normal text-[var(--color-text-muted)]">days to go</span></> : daysToGoWords(days)}</p></div>
             {access.canMoney ? <div className="border-r border-white/70 p-4"><p className="text-xs text-[var(--color-text-muted)]">Paid so far</p><p className="text-lg font-bold">{rupeesShort(m.received)} <span className="text-sm font-medium text-[var(--color-text-muted)]">of {rupeesShort(m.agreed)}</span></p></div> : <div className="border-r border-white/70 p-4"><p className="text-xs text-[var(--color-text-muted)]">Functions</p><p className="text-lg font-bold">{event.functions.length}</p></div>}
-            <div className="p-4"><p className="text-xs text-[var(--color-text-muted)]">{event.business.isShaadiShopping ? 'Your Wedding Expert' : 'Your venue'}</p><p className="text-lg font-bold">{expert}</p></div>
+            <div className="p-4"><p className="text-xs text-[var(--color-text-muted)]">{event.business.isShaadiShopping ? 'Your Shaadi Shopping expert' : 'Your venue'}</p><p className="text-lg font-bold">{expert}</p></div>
           </section>
 
           {/* To-dos, guests, payments, approvals */}
@@ -423,7 +425,7 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
 
             <aside aria-labelledby="c-expert" className="flex min-w-0 flex-[1_1_280px] flex-col gap-4">
               <section className="os-glass-dark rounded-[22px] border border-white/10 bg-[var(--color-bg-inverse)] p-5 text-white sm:p-6">
-                <h2 id="c-expert" className="text-xs font-bold tracking-[0.16em] text-[#C4B5FD]">{event.business.isShaadiShopping ? 'YOUR WEDDING EXPERT' : 'YOUR VENUE'}</h2>
+                <h2 id="c-expert" className="text-xs font-bold tracking-[0.16em] text-[#C4B5FD]">{event.business.isShaadiShopping ? 'YOUR SHAADI SHOPPING EXPERT' : 'YOUR VENUE'}</h2>
                 <p className="mt-3 text-[1.5rem] font-semibold leading-tight">{expert}</p>
                 <p className="text-sm text-[#CBD5E1]">{event.business.isShaadiShopping ? 'Shaadi Shopping, Patna · Mon–Sat, 10am–7pm' : 'Your venue for this event'}</p>
                 <div className="mt-4 flex gap-2">
@@ -452,7 +454,7 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
           {/* Guests & RSVP (the existing guest list — step 2 redesigns it) */}
           <section id="guests" aria-labelledby="c-guestlist" className="scroll-mt-4">
             <h2 id="c-guestlist" className="sr-only">Guests and RSVP</h2>
-            <GuestRsvp weddingId={event.id} events={event.functions.map((f) => ({ id: f.id, type: f.name, label: f.name, date: f.date }))} initialGuests={event.guests} clientMode readOnly={!access.canPlan} inviteFrom={names} />
+            <GuestRsvp weddingId={event.id} events={event.functions.map((f) => ({ id: f.id, type: f.name, label: f.name, date: f.date }))} initialGuests={event.guests} clientMode readOnly={!access.canPlan} inviteFrom={names} eventType={event.eventType} />
           </section>
 
           {/* Documents */}
@@ -489,21 +491,8 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
                   );
                 })()}
                 {event.finance.invoices.map((inv) => {
-                  const doc: PrintableDocument = {
-                    title: inv.gstAmount > 0 && inv.sellerGstin ? 'TAX INVOICE' : 'INVOICE',
-                    number: inv.number,
-                    date: inv.issuedAt,
-                    subject: `${INVOICE_SUBJECT[inv.kind]}${event.quotation ? ` · quotation ${event.quotation.number}` : ''}`,
-                    lines: inv.lines,
-                    subtotal: inv.subtotal,
-                    discount: inv.discount,
-                    gstAmount: inv.gstAmount,
-                    total: inv.total,
-                    gstin: inv.sellerGstin,
-                    paid: inv.paid,
-                    credited: inv.credited,
-                    terms: null,
-                  };
+                  // the whole printed invoice — billed to, booked services, GST split, how to pay (lib/invoice/document.ts)
+                  const doc: PrintableDocument = inv.printable;
                   return (
                     <li key={inv.id} className="flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-xl border border-white/70 bg-white/55 px-3.5 py-2 text-sm">
                       <span><b>Invoice {inv.number}</b> · {INVOICE_SUBJECT[inv.kind].toLowerCase()} · {inr(inv.total)} · {inv.pending > 0 ? `${inr(inv.pending)} due` : 'paid'}</span>
@@ -552,14 +541,15 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
         <PaymentReceipt
           receipt={printing.receipt}
           issuer={event.issuer}
-          coupleName={names}
+          coupleName={event.money.billedTo ?? names}
           quotationNumber={event.quotation?.number ?? event.weddingNumber}
           weddingDate={event.primaryDate}
+          eventType={event.eventType}
           total={m.agreed}
           history={receiptsUpTo(m.receipts, printing.receipt)}
         />
       )}
-      {printing?.kind === 'doc' && <ClientDocumentPrint doc={printing.doc} issuer={event.issuer} coupleName={names} weddingNumber={event.weddingNumber} weddingDate={event.primaryDate} />}
+      {printing?.kind === 'doc' && <ClientDocumentPrint doc={printing.doc} issuer={event.issuer} coupleName={event.money.billedTo ?? names} weddingNumber={event.weddingNumber} weddingDate={event.primaryDate} eventType={event.eventType} />}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { isOverdue, NEXT_VENUE_STATUS, type VendorBookingRow } from './weddingsV
 
 export interface VendorServiceCard {
   bookingId: string;
+  bookedBy: string; // who booked and pays: "Shaadi Shopping" or a venue (22 Dec 2026)
   weddingName: string;
   weddingReference: string;
   function: string;
@@ -42,10 +43,12 @@ export function buildVendorServicesView(bookings: VendorBookingRow[]): VendorSer
 
     return {
       bookingId: b.id,
+      bookedBy: b.bookedBy,
       weddingName: b.event.name,
       weddingReference: b.event.reference,
       function: b.event.function,
-      serviceName: b.requirements?.name ?? null,
+      // a venue's job has no package: it reads by the service the venue named (22 Dec 2026)
+      serviceName: b.requirements?.name ?? b.event.service ?? null,
       serviceDescription: b.requirements?.description ?? null,
       date: b.event.date,
       startTime: b.event.startTime,

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Check, ImagePlus, Loader2, Trash2, Upload, Video } from 'lucide-react';
 import { PROFILE_LIMITS, PROFILE_STEP_WORDS, type ProfileErrors } from '@/lib/venue/profile';
 import type { ProfileView } from '@/services/venueProfile.service';
+import { GST_RATE_CHOICES } from '@/lib/vendor/vendorInvoice';
 
 // "Your business profile" (6 Oct 2026) — the first thing a vendor completes after signing in: name, logo, photos, and optionally
 // a video and a GST number. It is the letterhead of every quotation and invoice the business sends. Photos and video are usable
@@ -59,7 +60,7 @@ type Busy = 'save' | 'logo' | 'photo' | 'video' | string | null; // a photo id w
 export default function ProfileScreen() {
   const [p, setP] = useState<ProfileView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [form, setForm] = useState({ name: '', gstin: '' });
+  const [form, setForm] = useState({ name: '', gstin: '', gstRate: '', address: '', email: '' });
   const [link, setLink] = useState('');
   const [errors, setErrors] = useState<ProfileErrors>({});
   const [busy, setBusy] = useState<Busy>(null);
@@ -77,7 +78,7 @@ export default function ProfileScreen() {
         if (!live) return;
         if (b.success) {
           setP(b.data);
-          setForm({ name: b.data.name ?? '', gstin: b.data.gstin ?? '' });
+          setForm({ name: b.data.name ?? '', gstin: b.data.gstin ?? '', gstRate: b.data.gstRate == null ? '' : String(b.data.gstRate), address: b.data.address ?? '', email: b.data.email ?? '' });
         } else setLoadError(b.error ?? 'Your profile could not be loaded. Please try again.');
       })
       .catch(() => live && setLoadError('Could not connect — please check your connection.'));
@@ -109,7 +110,7 @@ export default function ProfileScreen() {
     if (busy) return;
     setBusy('save');
     setSaved(false);
-    if (await send('details', '/api/vendor-os/profile', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) })) setSaved(true);
+    if (await send('details', '/api/vendor-os/profile', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, gstRate: form.gstin ? form.gstRate : '' }) })) setSaved(true);
     setBusy(null);
   }
 
@@ -243,10 +244,30 @@ export default function ProfileScreen() {
             <input id="profile-gstin" value={form.gstin} onChange={(e) => { setForm({ ...form, gstin: e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 15) }); setErrors((cur) => ({ ...cur, gstin: undefined })); }} disabled={!p.canEdit} placeholder="15 characters, e.g. 10ABCDE1234F1Z5" className={`${field} tracking-[0.12em] placeholder:tracking-normal`} aria-invalid={Boolean(errors.gstin)} />
             <p className={`mt-1.5 text-xs ${errors.gstin ? 'text-rose-700' : 'text-[#6B5B4D]'}`}>{errors.gstin ?? 'Leave it empty if you are not registered for GST. You can add it later.'}</p>
           </div>
+          {form.gstin && (
+            <div>
+              <label htmlFor="profile-gst-rate" className={label}>Your GST rate</label>
+              <select id="profile-gst-rate" value={form.gstRate} onChange={(e) => { setForm({ ...form, gstRate: e.target.value }); setErrors((cur) => ({ ...cur, gstRate: undefined })); }} disabled={!p.canEdit} className={field} aria-invalid={Boolean(errors.gstRate)}>
+                <option value="">Choose…</option>
+                {GST_RATE_CHOICES.map((r) => <option key={r} value={String(r)}>{r}%</option>)}
+              </select>
+              <p className={`mt-1.5 text-xs ${errors.gstRate ? 'text-rose-700' : 'text-[#6B5B4D]'}`}>{errors.gstRate ?? 'When you accept a booking, your invoice is made for you: the agreed amount plus GST at this rate.'}</p>
+            </div>
+          )}
+          <div>
+            <label htmlFor="profile-address" className={label}>Address on your invoices <span className="font-normal normal-case tracking-normal text-[#6B5B4D]">(optional)</span></label>
+            <textarea id="profile-address" rows={3} value={form.address} onChange={(e) => { setForm({ ...form, address: e.target.value }); setErrors((cur) => ({ ...cur, address: undefined })); }} maxLength={400} disabled={!p.canEdit} placeholder={'e.g. Shop 4, Boring Road\nPatna 800001'} className={`${field} min-h-24 py-3`} aria-invalid={Boolean(errors.address)} />
+            <p className={`mt-1.5 text-xs ${errors.address ? 'text-rose-700' : 'text-[#6B5B4D]'}`}>{errors.address ?? 'Printed under your logo on invoices, receipts and quotations.'}</p>
+          </div>
+          <div>
+            <label htmlFor="profile-email" className={label}>Email on your invoices <span className="font-normal normal-case tracking-normal text-[#6B5B4D]">(optional)</span></label>
+            <input id="profile-email" type="email" inputMode="email" value={form.email} onChange={(e) => { setForm({ ...form, email: e.target.value }); setErrors((cur) => ({ ...cur, email: undefined })); }} maxLength={200} disabled={!p.canEdit} placeholder="e.g. bookings@yourvenue.com" className={field} aria-invalid={Boolean(errors.email)} />
+            {errors.email && <p className="mt-1.5 text-xs text-rose-700">{errors.email}</p>}
+          </div>
           {say('details')}
           {saved && <p role="status" className="text-sm text-emerald-700">Saved.</p>}
           {p.canEdit && (
-            <button type="button" onClick={saveDetails} disabled={busy !== null || (form.name.trim() === p.name && form.gstin === (p.gstin ?? ''))} className={primary}>
+            <button type="button" onClick={saveDetails} disabled={busy !== null || (form.name.trim() === p.name && form.gstin === (p.gstin ?? '') && form.gstRate === (p.gstRate == null ? '' : String(p.gstRate)) && form.address.trim() === (p.address ?? '') && form.email.trim() === (p.email ?? ''))} className={primary}>
               {busy === 'save' ? 'Saving…' : 'Save details'}
             </button>
           )}

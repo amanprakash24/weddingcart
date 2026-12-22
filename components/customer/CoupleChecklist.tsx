@@ -112,7 +112,7 @@ export default function CoupleChecklist({ event, onItems }: { event: ClientPorta
           <div className="min-w-0">
             <p className="font-semibold">{SS_PLANNING.service} <span className="font-normal text-[var(--color-text-muted)]">· {SS_PLANNING.provider}</span></p>
             <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">{SS_PLANNING.covers}</p>
-            <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">{planningScope(event.functions.map(functionDisplayName))}{event.coordinatorName ? ` · Your Wedding Expert: ${event.coordinatorName}` : ''}</p>
+            <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">{planningScope(event.functions.map(functionDisplayName))}{event.coordinatorName ? ` · Your Shaadi Shopping expert: ${event.coordinatorName}` : ''}</p>
           </div>
           <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-[var(--color-primary-text)]">{SS_PLANNING.included}</span>
         </div>

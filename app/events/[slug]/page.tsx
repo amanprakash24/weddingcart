@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import EventPublicClient from '@/components/events/EventPublicClient';
 import { eventService } from '@/services/event.service';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +16,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: `${event.name} | ShaadiShopping Events`,
     description: event.description || `Book passes for ${event.name} at ${event.venueName}.`,
-    alternates: { canonical: `${process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com'}/events/${slug}` },
+    alternates: { canonical: `${SITE_URL}/events/${slug}` },
     robots: { index: true, follow: true },
   };
 }

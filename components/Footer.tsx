@@ -21,7 +21,14 @@ const services = [
 ];
 
 const patnaLinks = [
-  { label: 'Wedding Venues in Patna', href: '/cities/patna/venue' },
+  { label: 'Banquet Halls & Venues in Patna', href: '/cities/patna/venue' },
+  { label: 'Banquet Halls near Boring Road', href: '/venues/patna/boring-road' },
+  { label: 'Banquet Halls in Rajeev Nagar', href: '/venues/patna/rajeev-nagar' },
+  { label: 'Banquet Halls in Patliputra', href: '/venues/patna/patliputra-colony' },
+  { label: 'Wedding Planner in Patna', href: '/wedding-planner-patna' },
+  { label: 'Lawn Wedding Venues Patna', href: '/venues/patna/lawn-wedding-venues' },
+  { label: 'Party & Event Halls Patna', href: '/event-venues-patna' },
+  { label: 'Destination Weddings Bihar', href: '/destination-wedding-bihar' },
   { label: 'Makeup Artists in Patna', href: '/cities/patna/makeup' },
   { label: 'Caterers in Patna', href: '/cities/patna/catering' },
   { label: 'Photographers in Patna', href: '/cities/patna/photo-video' },

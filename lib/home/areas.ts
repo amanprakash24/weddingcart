@@ -4,5 +4,7 @@ export const PATNA_AREAS = [
   { slug: 'boring-road', label: 'Boring Road' },
   { slug: 'danapur', label: 'Danapur' },
   { slug: 'kankarbagh', label: 'Kankarbagh' },
+  { slug: 'patliputra-colony', label: 'Patliputra Colony' },
+  { slug: 'rajeev-nagar', label: 'Rajeev Nagar' },
   { slug: 'saguna-mor', label: 'Saguna Mor' },
 ] as const;

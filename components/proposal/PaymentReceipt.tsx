@@ -1,5 +1,6 @@
 import type { CustomerReceipt } from '@/lib/payments/customerPayment';
 import { rupeesInWords } from '@/lib/payments/amountInWords';
+import { documentEventWords } from '@/lib/customer/eventWords';
 
 // The printed payment receipt on the proposal link (Payments → Download / print). Only rendered while a receipt is being
 // printed; everything else on the page is print:hidden then. A4, its own margins (the @page margin is 0, so the browser has
@@ -17,6 +18,8 @@ export interface ReceiptIssuer {
   isPlatform: boolean;
   logoUrl: string | null;
   gstin: string | null;
+  address?: string | null; // printed under the logo (19 Dec 2026)
+  email?: string | null;
 }
 
 export function Label({ children }: { children: React.ReactNode }) {
@@ -34,7 +37,7 @@ export function PrintPage({ label, children }: { label: string; children: React.
           .receipt-print { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
       `}</style>
-      <div className="mx-auto flex min-h-[285mm] w-[210mm] flex-col px-[16mm] pb-[12mm] pt-[14mm]">{children}</div>
+      <div className="mx-auto flex min-h-[285mm] w-[210mm] flex-col px-[16mm] pb-[10mm] pt-[11mm]">{children}</div>
     </section>
   );
 }
@@ -61,7 +64,10 @@ export function Letterhead({ issuer, title, facts }: { issuer: ReceiptIssuer; ti
               </p>
             </div>
           )}
-          <p className="mt-3 text-[11px] leading-relaxed text-[#6B5B4D]">
+          {issuer.address && <p className="mt-3 whitespace-pre-line text-[11px] leading-relaxed text-[#6B5B4D]">{issuer.address}</p>}
+          <p className={`${issuer.address ? 'mt-0.5' : 'mt-3'} text-[11px] leading-relaxed text-[#6B5B4D]`}>
+            {issuer.email && <>{issuer.email}</>}
+            {issuer.email && (issuer.phone || issuer.gstin) && <> · </>}
             {issuer.phone && <>Phone {issuer.phone}</>}
             {issuer.phone && issuer.gstin && <> · </>}
             {issuer.gstin && <>GSTIN {issuer.gstin}</>}
@@ -92,6 +98,7 @@ export default function PaymentReceipt({
   coupleName,
   quotationNumber,
   weddingDate,
+  eventType,
   total,
   history,
 }: {
@@ -100,6 +107,7 @@ export default function PaymentReceipt({
   coupleName: string | null;
   quotationNumber: string;
   weddingDate: string | null;
+  eventType?: string | null; // what the customer enquired for — "Engagement on …"; unknown = "Event on …"
   total: number;
   // Every receipt up to and including this one, oldest first — so an older receipt still shows the balance as it stood then.
   history: CustomerReceipt[];
@@ -121,7 +129,7 @@ export default function PaymentReceipt({
           <div>
             <Label>Towards</Label>
             <p className="mt-1.5 text-sm font-semibold">Quotation {quotationNumber}</p>
-            {weddingDate && <p className="text-sm text-[#6B5B4D]">Wedding on {formatDate(weddingDate)}</p>}
+            {weddingDate && <p className="text-sm text-[#6B5B4D]">{documentEventWords(eventType).label} on {formatDate(weddingDate)}</p>}
           </div>
         </div>
 

@@ -8,7 +8,8 @@ import { checkBookingResponse, DECLINE_REASON } from '@/lib/vendor/bookingRespon
 // The vendor's answer to Shaadi Shopping's booking request, on a booking that is "Awaiting your response" (lib/vendor/bookingResponse.ts):
 // Confirm, or Can't do it — which asks why before it is sent. Posts to /api/vendor/bookings/[id]/respond; on success the screen
 // is told the new status. A decline is final; the screen says so before it is sent.
-export default function BookingResponse({ bookingId, onAnswered }: { bookingId: string; onAnswered: (status: 'CONFIRMED' | 'DECLINED', declineReason: string | null) => void }) {
+// `bookedBy`: Shaadi Shopping, or the venue that booked them for its own event (22 Dec 2026).
+export default function BookingResponse({ bookingId, bookedBy = 'Shaadi Shopping', onAnswered }: { bookingId: string; bookedBy?: string; onAnswered: (status: 'CONFIRMED' | 'DECLINED', declineReason: string | null) => void }) {
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -34,7 +35,7 @@ export default function BookingResponse({ bookingId, onAnswered }: { bookingId: 
   if (!declining) {
     return (
       <div className="mt-3 border-t border-[var(--color-border-subtle)] pt-3">
-        <p className="mb-2 text-sm text-[var(--color-text-secondary)]">Shaadi Shopping has booked you for this. Can you do it?</p>
+        <p className="mb-2 text-sm text-[var(--color-text-secondary)]">{bookedBy} has booked you for this. Can you do it?</p>
         <div className="grid grid-cols-2 gap-2">
           <Button className="min-h-11" disabled={busy} onClick={() => send('CONFIRM')}>
             {busy ? 'Sending…' : 'Confirm'}
@@ -57,7 +58,7 @@ export default function BookingResponse({ bookingId, onAnswered }: { bookingId: 
         maxLength={DECLINE_REASON.max}
         rows={2}
         placeholder="e.g. Already booked that night"
-        helperText="Shaadi Shopping’s team sees this and finds someone else. You can’t undo it."
+        helperText={`${bookedBy === 'Shaadi Shopping' ? 'Shaadi Shopping’s team' : bookedBy} sees this and finds someone else. You can’t undo it.`}
         error={error ?? undefined}
         className="text-base"
       />

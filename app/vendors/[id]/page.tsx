@@ -7,10 +7,11 @@ import { reviewService } from '@/services/review.service';
 import { JsonLd } from '@/components/JsonLd';
 import { vendorRepository } from '@/repositories/vendor.repository';
 import { categoryRepository } from '@/repositories/category.repository';
+import { SITE_URL } from '@/lib/site/siteUrl';
 
 export const revalidate = 3600;
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.shaadishopping.com';
+const BASE_URL = SITE_URL;
 
 const CATEGORY_LABELS: Record<string, string> = {
   venue: 'Wedding Venue',

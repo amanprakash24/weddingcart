@@ -500,6 +500,7 @@ model Vendor {
   @@index([categoryId, city, status, rating])
   @@index([areaId])
   business Business? // the Vivah OS business behind this public listing, once it uses Vivah OS
+  vendorInvoices VendorInvoice[] // its own invoices to those who booked it (22 Dec 2026)
 
   @@map("vendors")
 }
@@ -1223,6 +1224,7 @@ model Invoice {
   changeRequestId String?              @unique
   changeRequest   ChangeRequest?       @relation(fields: [changeRequestId], references: [id], onDelete: Restrict)
   cancellation    InvoiceCancellation?
+  billTo          InvoiceBillTo[] // corrections of who it is billed to (16 Dec 2026)
   // Old cancellation columns (PR 7). Never written since 6 Dec 2026 — the database refuses it; a cancellation is an InvoiceCancellation.
   voidedAt       DateTime?
   voidedById     String?
@@ -1716,6 +1718,7 @@ model Wedding {
   activities         ActivityLog[]
   documents          Document[]
   invoices           Invoice[]
+  invoiceBillTo      InvoiceBillTo[] // who its invoices are billed to (16 Dec 2026)
   timelineMilestones TimelineMilestone[]
   reviews            Review[]
   aiConversations    AiConversation[]
@@ -2089,6 +2092,7 @@ model VendorBooking {
   quotedPrice     Int? // the line as quoted (unit price × quantity), before its share of any discount
   discountShare   Int? // its share of the quotation's discount; agreedPrice started as quotedPrice − discountShare
   workOrder      VendorWorkOrder?
+  vendorInvoice  VendorInvoice? // the vendor's own invoice for this work, made when they accepted (22 Dec 2026)
   // Completion (money design v1, PR 6): the vendor says the work is done; staff verify it ("Mark completed" sets status COMPLETED).
   vendorDoneAt   DateTime?
   vendorDoneNote String?
@@ -2964,6 +2968,12 @@ model Business {
   // listing (null = no video) — the business's own documents use it straight away.
   logoUrl             String?
   gstin               String?
+  // Printed under the logo on its invoices, receipts and quotations (19 Dec 2026). Both optional; the business types them itself.
+  invoiceAddress      String?
+  invoiceEmail        String?
+  // A vendor's GST rate (0–28 %), set once in their profile (22 Dec 2026): added ON TOP of the agreed amount on the invoice the app
+  // makes for them when they accept a booking. Null = not set — a vendor with a GSTIN gets no invoice until it is.
+  gstRate             Int?
   videoUrl            String?
   videoStatus         BusinessPhotoStatus?
   // The address of its own public enquiry page, /enquire/<enquirySlug> (11 Nov 2026, Vivah OS phase 1). Made from the name the first
@@ -2988,6 +2998,7 @@ model Business {
   confirmations         Confirmation[]
   weddings              Wedding[]
   invoices              Invoice[]
+  invoiceBillTo         InvoiceBillTo[]
   payments              Payment[]
   suppliers             Supplier[] // the venue's own suppliers (Venue OS money-out, 13 Dec 2026)
   expenses              Expense[] // money the business spent (Venue OS money-out, 13 Dec 2026)
@@ -3466,9 +3477,45 @@ model VendorWorkOrder {
   cancelledById    String?
   cancelReason     String?
   adjustments      WorkOrderAdjustment[] // changes after issue — never edits (PR 6)
+  vendorInvoices   VendorInvoice[]
 
   @@index([vendorId])
   @@map("vendor_work_orders")
+}
+
+enum VendorInvoiceStatus {
+  ISSUED
+  CANCELLED
+}
+
+// The VENDOR'S invoice to whoever booked them (22 Dec 2026): made by the app when the vendor accepts a booking, from the vendor's own
+// profile (issuer snapshot: name, address, phone, email, logo, GSTIN), billed to Shaadi Shopping or the venue (billedTo snapshot),
+// numbered in the vendor's own series (<VENDOR PREFIX>-BILL-YYYYMM-NNNN). Its amount is NOT stored: it is the work order's amount
+// with its adjustments (Deductions / Extras), plus GST at gstRate on top. Frozen (database rule); only cancelled, with who and why.
+// Payments are recorded against the work in parts (VendorPayment), as before.
+model VendorInvoice {
+  id                 String              @id @default(uuid())
+  number             String              @unique
+  vendorBookingId    String              @unique
+  vendorBooking      VendorBooking       @relation(fields: [vendorBookingId], references: [id], onDelete: Cascade)
+  workOrderId        String
+  workOrder          VendorWorkOrder     @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  vendorId           String
+  vendor             Vendor              @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  issuerBusinessId   String
+  billedToBusinessId String
+  gstRate            Int // 0 = no GST (no GSTIN)
+  issuer             Json
+  billedTo           Json
+  status             VendorInvoiceStatus @default(ISSUED)
+  issuedAt           DateTime            @default(now())
+  issuedById         String?
+  cancelledAt        DateTime?
+  cancelledById      String?
+  cancelReason       String?
+
+  @@index([vendorId])
+  @@map("vendor_invoices")
 }
 
 enum AdjustmentKind {
@@ -3590,6 +3637,33 @@ model InvoiceCancellation {
   cancelledAt   DateTime @default(now())
 
   @@map("invoice_cancellations")
+}
+
+// Who an invoice is billed to (16 Dec 2026; lib/invoice/billTo.ts). Append-only, like every money record: a change is a new record.
+// invoiceId null = the wedding's billing details for invoices made from then on; set = a correction of that one invoice (never an
+// issued tax invoice — database rule invoice_bill_to_rules). The invoice row itself never changes (invoice_lifecycle_rules).
+model InvoiceBillTo {
+  id          String   @id @default(uuid())
+  weddingId   String
+  wedding     Wedding  @relation(fields: [weddingId], references: [id], onDelete: Restrict)
+  invoiceId   String?
+  invoice     Invoice? @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  name        String
+  phone       String?
+  email       String?
+  address     String?
+  gstin       String?
+  reason      String?
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  businessId String   @default("shaadi-shopping")
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@index([weddingId])
+  @@index([invoiceId])
+  @@index([businessId])
+  @@map("invoice_bill_to")
 }
 
 enum ChangeRequestType {

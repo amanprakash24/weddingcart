@@ -47,7 +47,13 @@ export interface AssignmentFacts {
   vendorDone?: boolean; // the vendor said the work is done (not yet verified)
   payout: { status: string; commissionRate: number; commissionAmount: number; netAmount: number } | null;
   payments: { amount: number; voided: boolean }[];
+  // The vendor's own invoice for this work (22 Dec 2026): GST at this rate is added ON TOP of their amount. null / absent: no invoice
+  // (older work, a vendor not on Vivah OS, or one waiting for their GST rate) — no GST, as before.
+  gstRate?: number | null;
 }
+
+// GST on top of an amount at a whole-number rate, rounded to the rupee — the same rounding the database uses (vendor_job_total).
+export const gstOn = (amount: number, rate: number | null | undefined) => (rate ? Math.round((amount * rate) / 100) : 0);
 
 export interface AssignmentMoney {
   id: string;
@@ -65,7 +71,11 @@ export interface AssignmentMoney {
   remaining: number | null;
   // What the vendor is paid for this work whatever its status — the one amount a vendor ever sees (money design rule 1, 25 Nov 2026).
   // A work still waiting for the vendor's yes shows what they would be paid; null: unknown (no rate, or a fixed price not set).
+  // Since 22 Dec 2026 it includes the GST on their invoice: payable = taxable + gst.
   payable: number | null;
+  taxable: number | null; // their amount before GST (the work order's, with Deductions / Extras)
+  gst: number; // GST on top, at gstRate (0 = none)
+  gstRate: number | null;
 }
 
 // The terms of one work, from the first that applies (25 Nov 2026, money design v1 PR 4):
@@ -102,7 +112,10 @@ export function workStatusOf(status: string, venueStatus: string, vendorDone = f
 export function assignmentMoney(a: AssignmentFacts): AssignmentMoney {
   const owed = a.status === 'CONFIRMED' || a.status === 'COMPLETED';
   const t = assignmentTerms(a);
-  const net = !owed ? 0 : t.payable;
+  const rate = a.gstRate ?? null;
+  const gst = t.payable === null ? 0 : gstOn(t.payable, rate);
+  const total = t.payable === null ? null : t.payable + gst;
+  const net = !owed ? 0 : total;
   const paid = a.payments.filter((p) => !p.voided).reduce((s, p) => s + p.amount, 0) + (a.payout?.status === 'PAID' ? a.payout.netAmount : 0);
   return {
     id: a.id,
@@ -118,7 +131,10 @@ export function assignmentMoney(a: AssignmentFacts): AssignmentMoney {
     net,
     paid,
     remaining: net === null ? null : net - paid,
-    payable: t.payable,
+    payable: total,
+    taxable: t.payable,
+    gst,
+    gstRate: rate,
   };
 }
 

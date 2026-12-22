@@ -1,10 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import AgreementCard, { type PaymentResult, type RecordPaymentInput } from '@/components/money/AgreementCard';
 import { CorrectionButtons, CorrectionForm, useIsFounder, type CorrectionKind } from '@/components/money/PaymentCorrection';
 import type { WorkspaceFinance, WorkspaceInvoice, ManualPaymentMethod } from './types';
 import ExtrasAndChanges from './ExtrasAndChanges';
+import BillToCard from './BillToCard';
+import InvoicePrint from './InvoicePrint';
+import { documentForWorkspaceInvoice } from '@/lib/invoice/document';
 import {
   INVOICE_STATUS_LABELS,
   INVOICE_STATUS_COLORS,
@@ -146,9 +149,11 @@ function InvoiceCard({
   onRecordPayment,
   agreementManaged,
   onChanged,
+  onPrint,
 }: {
   weddingId: string;
   invoice: WorkspaceInvoice;
+  onPrint: () => void; // 16 Dec 2026: the printed invoice (the same page the couple prints)
   onChanged?: () => unknown; // after a credit note or a cancellation (PR 7)
   onGeneratePaymentLink: (invoiceId: string) => Promise<void>;
   onIssueInvoice: (invoiceId: string) => Promise<void>;
@@ -222,7 +227,10 @@ function InvoiceCard({
         <div>
           <span className="font-medium text-gray-900 text-sm">{invoice.invoiceNumber}</span>
           {invoice.kind !== 'OTHER' && <span className="ml-2 rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-600">{INVOICE_KIND_LABELS[invoice.kind]}</span>}
-          <span className="text-gray-400 text-xs ml-2">{invoice.clientName}</span>
+          <span className="text-gray-400 text-xs ml-2">
+            {invoice.billTo.name}
+            {invoice.billTo.source !== 'ORIGINAL' && invoice.billTo.name !== invoice.clientName && <span title={`Made out to ${invoice.clientName}; billing name corrected`}> (billing name changed)</span>}
+          </span>
         </div>
         <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${voided ? 'bg-gray-200 text-gray-700' : INVOICE_STATUS_COLORS[invoice.status]}`}>
           {voided ? 'Cancelled' : invoice.creditedAmount > 0 && invoice.outstanding === 0 && invoice.amountPaid < invoice.total ? 'Settled' : INVOICE_STATUS_LABELS[invoice.status]}
@@ -328,6 +336,9 @@ function InvoiceCard({
 
       {genError && <p className="text-xs text-red-500 mb-1">{genError}</p>}
       <div className="flex flex-wrap items-center gap-3">
+        {!voided && (
+          <button type="button" onClick={onPrint} className="text-xs font-medium text-gray-800 hover:underline">Download / print</button>
+        )}
         {invoice.status === 'DRAFT' && !voided && (
           <button disabled={issuing} onClick={issue} className="text-xs font-medium text-blue-600 hover:underline disabled:opacity-40">
             {issuing ? 'Issuing…' : 'Mark as issued'}
@@ -382,9 +393,11 @@ export default function Finance({
   onRecordPayment,
   onRecordAgreementPayment,
   onMoneyChanged,
+  printFor,
 }: {
   weddingId: string;
   finance: WorkspaceFinance;
+  printFor: { coupleName: string; weddingNumber: string; weddingDate: string; eventType: string | null }; // the printed invoice's "For" block
   functions: { id: string; label: string }[];
   onGeneratePaymentLink: (invoiceId: string) => Promise<void>;
   onIssueInvoice: (invoiceId: string) => Promise<void>;
@@ -394,6 +407,8 @@ export default function Finance({
   onMoneyChanged?: () => Promise<unknown> | void; // a verified "I have paid" claim (Roadmap 1.3) changed the money
 }) {
   const money = finance.agreement?.money ?? null;
+  const [printing, setPrinting] = useState<WorkspaceInvoice | null>(null);
+  const donePrinting = useCallback(() => setPrinting(null), []);
 
   return (
     <div className="space-y-4">
@@ -401,6 +416,7 @@ export default function Finance({
     <div className="bg-white rounded-2xl border border-gray-100 p-5">
       <h2 className="text-sm font-semibold text-gray-900 mb-3">Finance</h2>
       {finance.agreement && <AgreementBlock agreement={finance.agreement} onCreateBalance={onCreateBalanceInvoice} />}
+      <BillToCard weddingId={weddingId} finance={finance} onSaved={onMoneyChanged} />
       <BudgetBlock budget={finance.budget} />
 
       {finance.invoices.length === 0 ? (
@@ -408,13 +424,24 @@ export default function Finance({
       ) : (
         <ul className="space-y-2 mb-2">
           {finance.invoices.map((invoice) => (
-            <InvoiceCard key={invoice.id} weddingId={weddingId} invoice={invoice} onGeneratePaymentLink={onGeneratePaymentLink} onIssueInvoice={onIssueInvoice} onRecordPayment={onRecordPayment} onChanged={onMoneyChanged} agreementManaged={Boolean(money) && invoice.kind !== 'OTHER' && invoice.quotationId === finance.agreement?.quotationId} />
+            <InvoiceCard key={invoice.id} weddingId={weddingId} invoice={invoice} onGeneratePaymentLink={onGeneratePaymentLink} onIssueInvoice={onIssueInvoice} onRecordPayment={onRecordPayment} onChanged={onMoneyChanged} onPrint={() => setPrinting(invoice)} agreementManaged={Boolean(money) && invoice.kind !== 'OTHER' && invoice.quotationId === finance.agreement?.quotationId} />
           ))}
         </ul>
       )}
     </div>
     {/* "+ Create Invoice" is gone (PR #288): an extra is billed only once everyone it affects has approved. */}
     {/* re-read when an invoice is cancelled, so an extra whose invoice was cancelled says so at once */}
+    {printing && (
+      <InvoicePrint
+        doc={documentForWorkspaceInvoice(printing, finance.agreement, finance.payTo)}
+        issuer={finance.issuer}
+        coupleName={printFor.coupleName}
+        weddingNumber={printFor.weddingNumber}
+        weddingDate={printFor.weddingDate}
+        eventType={printFor.eventType}
+        onDone={donePrinting}
+      />
+    )}
     <ExtrasAndChanges key={finance.invoices.filter((i) => i.cancellationNumber || i.voidedAt).length} weddingId={weddingId} functions={functions} onInvoiced={onMoneyChanged} />
     </div>
   );

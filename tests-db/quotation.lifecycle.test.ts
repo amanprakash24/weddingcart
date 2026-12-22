@@ -139,7 +139,7 @@ dbDescribe('quotation lifecycle (real database)', () => {
 
     const error = await errorOf(app.quotationService.createBooking(accepted.id, {}, null));
     expect(error?.name).toBe('ValidationError');
-    expect(error?.message).toContain('Add the wedding date');
+    expect(error?.message).toContain('Add the event date');
     expect(await app.prisma.booking.count({ where: { quotationId: accepted.id } })).toBe(0);
 
     const booking = await app.quotationService.createBooking(accepted.id, { weddingDate: new Date('2026-12-15') }, null);

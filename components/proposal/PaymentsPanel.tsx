@@ -6,6 +6,7 @@ import type { ProposalPayments, CustomerReceipt } from '@/lib/payments/customerP
 import { upiLink } from '@/lib/payments/upi';
 import { couplePaidMessage } from '@/lib/payments/claimMessages';
 import PaymentReceipt from '@/components/proposal/PaymentReceipt';
+import { printWhenReady } from '@/lib/print/printWhenReady';
 
 // Every receipt up to and including this one (receipts come in date order), so an older receipt shows the balance as it
 // stood then.
@@ -64,6 +65,7 @@ export default function PaymentsPanel({
   number,
   coupleName,
   weddingDate,
+  eventType,
   initial,
   from,
 }: {
@@ -71,10 +73,11 @@ export default function PaymentsPanel({
   number: string;
   coupleName: string | null;
   weddingDate: string | null;
+  eventType?: string | null; // the event the customer enquired for (printed on the receipt)
   initial: ProposalPayments;
   // whatsApp: on a business's own link with a number — the couple can tell the business there is a payment to check.
   // isPlatform / logoUrl / gstin: the letterhead on the printed receipt (PaymentReceipt).
-  from: { name: string; phone: string | null; isPlatform: boolean; logoUrl?: string | null; gstin?: string | null; whatsApp?: ((message: string) => string) | null };
+  from: { name: string; phone: string | null; isPlatform: boolean; logoUrl?: string | null; gstin?: string | null; address?: string | null; email?: string | null; whatsApp?: ((message: string) => string) | null };
 }) {
   const callThem = from.phone ? `call ${from.phone}` : `contact ${from.name}`;
   const [m, setM] = useState(initial);
@@ -93,9 +96,9 @@ export default function PaymentsPanel({
     if (!printing) return;
     const done = () => setPrinting(null);
     window.addEventListener('afterprint', done);
-    const t = setTimeout(() => window.print(), 50);
+    const cancel = printWhenReady(); // waits for the logo (19 Dec 2026)
     return () => {
-      clearTimeout(t);
+      cancel();
       window.removeEventListener('afterprint', done);
     };
   }, [printing]);
@@ -347,10 +350,11 @@ export default function PaymentsPanel({
       {printing && (
         <PaymentReceipt
           receipt={printing}
-          issuer={{ name: from.name, phone: from.phone, isPlatform: from.isPlatform, logoUrl: from.logoUrl ?? null, gstin: from.gstin ?? null }}
-          coupleName={coupleName}
+          issuer={{ name: from.name, phone: from.phone, isPlatform: from.isPlatform, logoUrl: from.logoUrl ?? null, gstin: from.gstin ?? null, address: from.address ?? null, email: from.email ?? null }}
+          coupleName={m.billedTo ?? coupleName}
           quotationNumber={number}
           weddingDate={weddingDate}
+          eventType={eventType}
           total={m.total}
           history={receiptsUpTo(m.receipts, printing)}
         />

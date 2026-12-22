@@ -197,3 +197,47 @@ export function checkRecord(
   }
   return { ok: true, value: { party, decision, channel, givenBy, note } };
 }
+
+// ── "Add to the bill" in one step (19 Dec 2026, founder: "if I have to add more items I am not able to") ──────────────────────────
+// Staff type the items and say how the customer agreed; the app then does the four steps above in order (ask → price → Shaadi
+// Shopping's own approval → the venue's, when it touches the venue → the customer's) and the additional invoice is made. Every approval
+// is still recorded with who gave it and how. "Ask the customer" stops before the customer's step: they approve in My Event.
+export interface QuickAdd {
+  title: string;
+  description: string | null;
+  weddingEventId: string | null;
+  lines: unknown;
+  affectsVenue: boolean;
+  venue: { channel: RecordedChannel; givenBy: string } | null;
+  client: { channel: RecordedChannel; givenBy: string } | null; // null = ask the customer in My Event
+}
+
+export function checkQuickAdd(raw: Record<string, unknown>): Result<QuickAdd> {
+  const priced = priceLines(raw.lines);
+  if (!priced.ok) return priced;
+  const first = priced.value.lines[0].description;
+  const title = text(raw.title, 140) || (priced.value.lines.length === 1 ? first : `${first} and ${priced.value.lines.length - 1} more`).slice(0, 140);
+  const affectsVenue = raw.affectsVenue === true;
+  const who = (r: unknown, whose: string): Result<{ channel: RecordedChannel; givenBy: string }> => {
+    const o = (r ?? {}) as Record<string, unknown>;
+    const c = RECORDED_CHANNELS.find((x) => x.id === o.channel);
+    if (!c) return fail(`Say how ${whose} agreed (call, WhatsApp, in person, email)`);
+    const givenBy = text(o.givenBy, 120);
+    if (givenBy.length < 2) return fail(whose === 'the venue' ? 'Name the person at the venue who agreed' : 'Name who agreed for the customer');
+    return { ok: true, value: { channel: c.id, givenBy } };
+  };
+  let venue: QuickAdd['venue'] = null;
+  if (affectsVenue) {
+    const v = who(raw.venue, 'the venue');
+    if (!v.ok) return v;
+    venue = v.value;
+  }
+  let client: QuickAdd['client'] = null;
+  if (raw.clientAgreed === true) {
+    const c = who(raw.client, 'the customer');
+    if (!c.ok) return c;
+    client = c.value;
+  }
+  const weddingEventId = typeof raw.weddingEventId === 'string' && raw.weddingEventId ? raw.weddingEventId : null;
+  return { ok: true, value: { title, description: text(raw.description, 2000) || null, weddingEventId, lines: raw.lines, affectsVenue, venue, client } };
+}

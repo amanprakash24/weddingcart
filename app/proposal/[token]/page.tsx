@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 
 // Deliberately generic: link previews (WhatsApp etc.) show this title, so it must not contain the couple's name.
 export const metadata: Metadata = {
-  title: 'Your wedding proposal',
+  title: 'Your proposal',
   robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
   referrer: 'no-referrer',
 };

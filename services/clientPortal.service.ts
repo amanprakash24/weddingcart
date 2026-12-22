@@ -16,8 +16,10 @@ import { groupReceipts, type CustomerReceipt } from '@/lib/payments/customerPaym
 import { coupleMoneyService } from '@/services/coupleMoney.service';
 import { paymentPlan, type PaymentPlan } from '@/lib/customer/paymentPlan';
 import { indiaToday } from '@/lib/money/schedule';
-import { SHAADI_PHONE_DISPLAY } from '@/lib/shaadiContact';
+import { documentIssuer, ISSUER_BUSINESS_SELECT } from '@/lib/invoice/issuer';
+import { documentForWorkspaceInvoice } from '@/lib/invoice/document';
 import type { ReceiptIssuer } from '@/components/proposal/PaymentReceipt';
+import { eventDisplayName } from '@/lib/wedding/eventNames';
 
 export interface ClientDocumentLine {
   description: string;
@@ -90,6 +92,8 @@ export interface ClientPortalEvent {
       lines: ClientDocumentLine[];
       credited: number; // PR 7: credit notes lower what is due — they are not payments
       creditNotes: { id: string; number: string; amount: number; gstAmount: number; reason: string; issuedAt: string }[];
+      // 16 Dec 2026: the whole printed invoice (lib/invoice/document.ts) — the same one staff print.
+      printable: ReturnType<typeof documentForWorkspaceInvoice>;
     }[];
     payments: { id: string; amount: number; method: string; paidAt: string }[];
   };
@@ -113,6 +117,7 @@ export interface ClientPortalEvent {
     payTo: { upiId: string; payee: string; link: string | null } | null;
     plan: PaymentPlan;
     receipts: CustomerReceipt[]; // each payment received, oldest first (payments made together share one receipt)
+    billedTo: string | null; // the billing name staff set for the event (19 Dec 2026): receipts and the quotation print it
     // "I have paid" from My Wedding (22 Nov 2026): the claims waiting to be checked or that could not be matched, and whether another
     // can be sent. A claim is never counted as money until staff verify it.
     claims: { id: string; amount: number; utr: string; submittedAt: string; status: 'PENDING' | 'REJECTED'; rejectReason: string | null }[];
@@ -161,7 +166,7 @@ export function forRole(event: ClientPortalEvent, role: CoupleRole, relation: st
     access,
     budget: null,
     finance: { total: 0, paid: 0, pending: 0, nextPayment: null, invoices: [], payments: [] },
-    money: { agreed: 0, received: 0, due: 0, next: null, payTo: null, plan: { agreed: 0, received: 0, due: 0, scheduled: false, steps: [], next: null }, receipts: [], claims: [], canClaim: false, inReview: 0 },
+    money: { agreed: 0, received: 0, due: 0, next: null, payTo: null, plan: { agreed: 0, received: 0, due: 0, scheduled: false, steps: [], next: null }, receipts: [], billedTo: null, claims: [], canClaim: false, inReview: 0 },
     quotation: null,
     documents: [],
     approvals: [],
@@ -185,7 +190,7 @@ export const clientPortalService = {
     const [workspace, approvals, biz, look] = await Promise.all([
       weddingWorkspaceService.getWorkspace(weddingId),
       approvalService.listForClient(userId),
-      prisma.business.findUnique({ where: { id: businessId }, select: { name: true, contactPhone: true, upiId: true, upiName: true, logoUrl: true, gstin: true } }),
+      prisma.business.findUnique({ where: { id: businessId }, select: ISSUER_BUSINESS_SELECT }),
       prisma.wedding.findUnique({ where: { id: weddingId }, select: { bannerTheme: true, bannerImageUrl: true } }),
     ]);
     const [ownVendors, quoteRequests] = await Promise.all([
@@ -263,6 +268,7 @@ export const clientPortalService = {
           lines: invoice.items.map((i) => ({ description: i.description, quantity: i.quantity, unitPrice: null, amount: i.amount })),
           credited: invoice.creditedAmount,
           creditNotes: invoice.creditNotes.map((c) => ({ id: c.id, number: c.number, amount: c.amount, gstAmount: c.gstAmount, reason: c.reason, issuedAt: c.issuedAt.toISOString() })),
+          printable: documentForWorkspaceInvoice(invoice, finance.agreement, finance.payTo),
         };
       });
       // Every payment received, as receipts (the same grouping as the proposal link's receipts).
@@ -274,10 +280,7 @@ export const clientPortalService = {
         )
       );
       const isPlatform = businessId === PLATFORM_BUSINESS_ID;
-      const ownPhone = biz?.contactPhone && /^[6-9]\d{9}$/.test(biz.contactPhone) ? `+91 ${biz.contactPhone.slice(0, 5)} ${biz.contactPhone.slice(5)}` : biz?.contactPhone ?? null;
-      const issuer: ReceiptIssuer = isPlatform
-        ? { name: 'Shaadi Shopping', phone: SHAADI_PHONE_DISPLAY, isPlatform: true, logoUrl: null, gstin: biz?.gstin ?? null }
-        : { name: biz?.name ?? 'Your venue', phone: ownPhone, isPlatform: false, logoUrl: biz?.logoUrl ?? null, gstin: biz?.gstin ?? null };
+      const { issuer } = documentIssuer(businessId, biz); // lib/invoice/issuer.ts — the staff screen prints with the same letterhead
       const nextPayment = invoices
         .filter((invoice) => invoice.pending > 0)
         .sort((a, b) => a.pending - b.pending)[0];
@@ -285,7 +288,7 @@ export const clientPortalService = {
       return {
         id: wedding.id,
         weddingNumber: wedding.weddingNumber,
-        clientName: wedding.customerName || [couple?.brideName, couple?.groomName].filter(Boolean).join(' & ') || 'Client',
+        clientName: eventDisplayName(couple, wedding.customerName, 'Client'), // whose event it is first (lib/wedding/eventNames.ts)
         eventType: wedding.weddingType || 'Event',
         primaryDate: wedding.primaryDate.toISOString(),
         city: wedding.city,
@@ -400,6 +403,7 @@ export const clientPortalService = {
             payTo: payee && plan.due > 0 ? { upiId: payee.vpa, payee: payee.payee, link: next ? upiLink(payee, next, `${wedding.weddingNumber} payment`) : null } : null,
             plan,
             receipts,
+            billedTo: finance.billTo.history.some((r) => r.invoiceNumber === null) ? (finance.billTo.current?.name ?? null) : null,
             ...claims,
           };
         })(),

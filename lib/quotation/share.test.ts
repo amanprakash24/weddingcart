@@ -29,7 +29,7 @@ const URL = 'https://www.shaadishopping.com/quotation/AbC_123-xyz';
 const EMOJI = /[\u{10000}-\u{10FFFF}]/u;
 
 describe('buildQuotationShareMessage', () => {
-  const text = buildQuotationShareMessage({ customerName: 'Priya Sharma', eventDate: '26 Nov 2026', quotationNumber: 'QTN-202611-0003', url: URL });
+  const text = buildQuotationShareMessage({ customerName: 'Priya Sharma', eventDate: '26 Nov 2026', eventType: 'wedding', quotationNumber: 'QTN-202611-0003', url: URL });
 
   test('carries the name, wedding date, quotation number and the real link on its own line', () => {
     expect(text.startsWith('Namaste Priya Sharma,')).toBe(true);
@@ -49,7 +49,7 @@ describe('buildQuotationShareMessage', () => {
   test('without a name or date it still reads naturally', () => {
     const bare = buildQuotationShareMessage({ quotationNumber: 'QTN-1', url: URL });
     expect(bare.startsWith('Namaste,')).toBe(true);
-    expect(bare).toContain('for your wedding. Your quotation QTN-1 is ready.');
+    expect(bare).toContain('for your event. Your quotation QTN-1 is ready.');
   });
 });
 

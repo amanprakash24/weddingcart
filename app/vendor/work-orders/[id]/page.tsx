@@ -18,10 +18,11 @@ async function VendorWorkOrderPage({ params }: { params: Promise<{ id: string }>
   if (!wo) notFound();
   return (
     <div className="px-3 py-6 sm:px-6 print:p-0">
-      <WorkOrderDocument wo={wo} vendorName={wo.vendorName} showAmount={who.can('view_financials')} />
+      <WorkOrderDocument wo={wo} vendorName={wo.vendorName} showAmount={who.can('view_financials')} {...(wo.issuer ? { issuer: wo.issuer } : {})} />
     </div>
   );
 }
 
-// Record ownership: this page works as Shaadi Shopping (lib/ownership/entry.ts).
+// Record ownership: this page works as Shaadi Shopping (lib/ownership/entry.ts); a venue's work order is read as that venue
+// (lib/vendor/vendorWorkEntry.ts).
 export default platformScoped(VendorWorkOrderPage);
