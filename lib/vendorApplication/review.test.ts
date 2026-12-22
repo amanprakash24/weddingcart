@@ -64,7 +64,7 @@ describe('the vendor link (PR 7)', () => {
     const [p, sig] = t.split('.');
     const forged = Buffer.from(Buffer.from(p, 'base64url').toString().replace('app-1', 'app-2')).toString('base64url');
     expect(readResumeToken(`${forged}.${sig}`)).toBeNull();
-    expect(readResumeToken(`${p}.${sig.slice(0, -2)}AA`)).toBeNull();
+    expect(readResumeToken(`${p}.${sig.slice(0, -2)}${sig.endsWith('AA') ? 'BB' : 'AA'}`)).toBeNull(); // always a different signature (it ended in AA once: flaky)
     expect(readResumeToken('nonsense')).toBeNull();
     expect(readResumeToken(t, new Date(at.getTime() + 15 * 86_400_000))).toBeNull();
     expect(readResumeToken(t, new Date(at.getTime() + 13 * 86_400_000))).not.toBeNull();

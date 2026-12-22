@@ -128,6 +128,7 @@ export default function WeddingDetail({ id }: { id: string }) {
               <div>
                 <dt className="text-xs text-[var(--color-text-muted)]">Agreed</dt>
                 <dd className="text-base font-semibold text-[var(--color-text-primary)]">{inr(w.money.total)}</dd>
+                {(w.money.extras ?? 0) > 0 && <dd className="text-[11px] text-[var(--color-text-muted)]">incl. extras {inr(w.money.extras ?? 0)}</dd>}
               </div>
               <div>
                 <dt className="text-xs text-[var(--color-text-muted)]">Received</dt>

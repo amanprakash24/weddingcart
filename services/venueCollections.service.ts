@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@/generated/prisma/client';
 import { buildAgreementMoney } from '@/lib/commercial/view';
 import { currentBusiness } from '@/lib/ownership/business';
+import { extrasMoney, extraFacts, EXTRA_INVOICE_SELECT } from '@/lib/venue/extras';
 import { buildCollections, type CollectionRow, type VenueCollections } from '@/lib/venue/collections';
 
 // "Money to collect" (Vendor OS → Payments): every booking the business made with its OWN couples, with what was agreed, what was
@@ -17,7 +18,7 @@ import { buildCollections, type CollectionRow, type VenueCollections } from '@/l
 const istDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
 
 export interface VenueCollectionsDeps {
-  db: { quotation: Pick<typeof prisma.quotation, 'findMany'> };
+  db: { quotation: Pick<typeof prisma.quotation, 'findMany'>; invoice?: Pick<typeof prisma.invoice, 'findMany'> };
   business: typeof currentBusiness;
   now: () => Date;
 }
@@ -55,6 +56,11 @@ export function createVenueCollectionsService(deps: VenueCollectionsDeps = defau
         orderBy: { acceptedAt: 'desc' },
         take: 500,
       });
+      // Extras billed on top (Add to bill, 22 Dec 2026): each its own additional invoice on the event, counted with its booking.
+      const weddingIds = quotations.flatMap((q) => (q.booking?.wedding?.id ? [q.booking.wedding.id] : []));
+      const extraRows = weddingIds.length && deps.db.invoice ? await deps.db.invoice.findMany({ where: { kind: 'ADDITIONAL', weddingId: { in: weddingIds } }, select: { weddingId: true, ...EXTRA_INVOICE_SELECT } }) : [];
+      const extrasBy = new Map<string, ReturnType<typeof extrasMoney>>();
+      for (const id of new Set(extraRows.map((r) => r.weddingId).filter((x): x is string => !!x))) extrasBy.set(id, extrasMoney(extraRows.filter((r) => r.weddingId === id).map(extraFacts)));
       const rows: CollectionRow[] = [];
       for (const q of quotations) {
         const { consultation: c, booking } = q;
@@ -70,6 +76,7 @@ export function createVenueCollectionsService(deps: VenueCollectionsDeps = defau
           weddingId,
           now,
         });
+        const extras = weddingId ? extrasBy.get(weddingId) : undefined;
         rows.push({
           enquiryId: c.id,
           customerName: c.name,
@@ -78,14 +85,14 @@ export function createVenueCollectionsService(deps: VenueCollectionsDeps = defau
           weddingDate: booking?.wedding ? istDay(booking.wedding.primaryDate) : booking?.weddingDate ? istDay(booking.weddingDate) : c.weddingDate || null,
           quotationNumber: q.quotationNumber,
           weddingId,
-          total: money.agreementTotal,
-          received: money.received,
-          outstanding: money.outstanding,
+          total: money.agreementTotal + (extras?.total ?? 0),
+          received: money.received + (extras?.received ?? 0),
+          outstanding: money.outstanding + (extras?.outstanding ?? 0),
           confirmed: money.bookingConfirmed,
           toConfirmRemaining: money.remaining,
           stateLabel: money.stateLabel,
           claimsToCheck: q._count.paymentSubmissions,
-          payments: money.payments.map((p) => ({ amount: p.amount, paidAt: p.paidAt })),
+          payments: [...money.payments.map((p) => ({ amount: p.amount, paidAt: p.paidAt })), ...(extras?.payments ?? [])],
         });
       }
       return rows;

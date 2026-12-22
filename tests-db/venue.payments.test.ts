@@ -89,7 +89,7 @@ dbDescribe('payments on a venue’s own booking (real database)', () => {
     await runAsSystem('test clean-up', async () => {
       // Same order as fixtures.purge(): agreements, invoices (payments cascade), bookings, quotations, then the couple.
       await app.prisma.commercialAgreement.deleteMany({ where: { businessId: { in: ids } } });
-      await deleteTestInvoices(app.prisma, { businessId: { in: ids } });
+      await deleteTestInvoices(app.prisma, { businessId: { in: ids } }, { wedding: { businessId: { in: ids } } }); // + extras still waiting (Add to bill)
       await app.prisma.wedding.deleteMany({ where: { businessId: { in: ids } } }); // cascades its functions, tasks and history
       await app.prisma.booking.deleteMany({ where: { businessId: { in: ids } } });
       await app.prisma.quotation.deleteMany({ where: { businessId: { in: ids } } });
@@ -585,5 +585,51 @@ dbDescribe('payments on a venue’s own booking (real database)', () => {
     // Still nothing for another venue or Shaadi Shopping.
     expect(await inB(() => app.prisma.payment.count({ where: { invoice: { quotationId: claimQuotation } } }))).toBe(0);
     expect(await app.prisma.payment.count({ where: { invoice: { quotationId: claimQuotation } } })).toBe(0);
+  });
+
+  // "Add to bill" in Venue OS (22 Dec 2026): an extra on top of the agreement is its own additional invoice, on the venue's own numbers.
+  test('Add to bill: the customer agreed — an additional invoice at once; GST needs the venue’s GST number; asking waits for them', async () => {
+    const extrasSvc = (await import('@/services/venueExtras.service')).venueExtrasService;
+    const invoicesSvc = (await import('@/services/venueClientInvoice.service')).venueClientInvoiceService;
+    const weddingId = (await runAsSystem('test check', () => app.prisma.wedding.findFirstOrThrow({ where: { sourceBooking: { quotationId } }, select: { id: true } }))).id;
+    const before = await inA(() => extrasSvc.list(weddingId));
+    expect(before).toMatchObject({ canAdd: true, hasAgreement: true });
+    const gstin = (await app.prisma.business.findUniqueOrThrow({ where: { id: scopeA.businessId }, select: { gstin: true } })).gstin;
+    if (!gstin) {
+      const refused = await outcome(inA(() => extrasSvc.add(weddingId, { lines: [{ description: 'Extra 50 plates', quantity: 50, rate: 400, gstPercent: 5 }], clientAgreed: true, client: { channel: 'WHATSAPP', givenBy: 'the bride’s father' } })));
+      expect(refused?.message).toContain('GST number');
+    }
+    expect((await outcome(inA(() => extrasSvc.add(weddingId, { lines: [{ description: 'Extra 50 plates', quantity: 50, rate: 400 }], clientAgreed: true, client: { channel: 'WHATSAPP', givenBy: '' } }))))?.name).toBe('ValidationError');
+    const after = await inA(() => extrasSvc.add(weddingId, { lines: [{ description: 'Extra 50 plates', quantity: 50, rate: 400 }], clientAgreed: true, client: { channel: 'WHATSAPP', givenBy: 'the bride’s father' } }));
+    const billed = after.extras.find((x) => x.title === 'Extra 50 plates');
+    expect(billed).toMatchObject({ status: 'INVOICED', total: 20000, invoice: { number: expect.stringMatching(new RegExp(`^${prefix}-INV-`)) } });
+    expect(billed!.number.startsWith(`${prefix}-CHG-`)).toBe(true);
+    const listed = await inA(() => invoicesSvc.list(weddingId));
+    expect(listed.find((i) => i.id === billed!.invoice!.id)).toMatchObject({ kind: 'ADDITIONAL', total: 20000, due: 20000 });
+    const print = await inA(() => invoicesSvc.printable(weddingId, billed!.invoice!.id));
+    expect(print.doc).toMatchObject({ title: 'INVOICE', total: 20000 });
+    expect(print.issuer.isPlatform).toBe(false);
+    // the extra counts in the event's money and in "Money to collect"
+    const detail = await inA(() => weddings.get(weddingId));
+    expect(detail.money?.extras).toBe(20000);
+    const row = (await inA(() => collections.rows())).find((r) => r.weddingId === weddingId);
+    expect(row?.total).toBe((detail.money?.total ?? 0));
+    expect(row?.outstanding).toBe(detail.money?.outstanding);
+    // the customer pays for the extra on its own invoice — never more than is due; the booking's invoices are paid on the booking
+    expect((await outcome(inA(() => invoicesSvc.recordPayment(weddingId, billed!.invoice!.id, { amount: '25000', method: 'UPI' }))))?.name).toBe('ValidationError');
+    const paidPrint = await inA(() => invoicesSvc.recordPayment(weddingId, billed!.invoice!.id, { amount: '15000', method: 'UPI', reference: 'UTR-DBTEST-X' }));
+    expect(paidPrint).toMatchObject({ due: 5000, canRecordPayment: true });
+    const advance = (await inA(() => invoicesSvc.list(weddingId))).find((i) => i.kind === 'ADVANCE')!;
+    expect((await outcome(inA(() => invoicesSvc.recordPayment(weddingId, advance.id, { amount: '1', method: 'UPI' }))))?.name).toBe('ConflictError');
+    expect((await outcome(inB(() => invoicesSvc.recordPayment(weddingId, billed!.invoice!.id, { amount: '1', method: 'UPI' }))))?.name).toBe('NotFoundError');
+    expect((await inA(() => weddings.get(weddingId))).money).toMatchObject({ received: (detail.money?.received ?? 0) + 15000, outstanding: (detail.money?.outstanding ?? 0) - 15000 });
+    // asking the customer first: nothing is billed until they approve in My Wedding
+    const asked = await inA(() => extrasSvc.add(weddingId, { lines: [{ description: 'Late-night snacks', quantity: 1, rate: 5000 }], clientAgreed: false }));
+    expect(asked.extras.find((x) => x.title === 'Late-night snacks')).toMatchObject({ status: 'AWAITING_APPROVALS', invoice: null });
+    // the same item cannot be billed twice
+    expect((await outcome(inA(() => extrasSvc.add(weddingId, { lines: [{ description: 'Extra 50 plates', quantity: 50, rate: 400 }], clientAgreed: true, client: { channel: 'PHONE', givenBy: 'the bride' } }))))?.message).toBeTruthy();
+    // another venue sees none of it
+    expect((await outcome(inB(() => extrasSvc.list(weddingId))))?.name).toBe('NotFoundError');
+    expect((await outcome(inB(() => extrasSvc.add(weddingId, { lines: [{ description: 'Sneaky', quantity: 1, rate: 1 }], clientAgreed: false }))))?.name).toBe('NotFoundError');
   });
 });
