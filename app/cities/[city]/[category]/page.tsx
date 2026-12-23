@@ -45,7 +45,7 @@ const CATEGORIES: Record<string, { name: string; plural: string; desc: string; p
   dj:           { name: 'Wedding DJ',               plural: 'Wedding DJs',               desc: 'professional DJs with LED rigs & sound systems',            priceNote: 'Packages from ₹15,000' },
   catering:     { name: 'Wedding Caterer',          plural: 'Wedding Caterers',          desc: 'veg, non-veg & multi-cuisine catering services',            priceNote: 'From ₹450/plate' },
   'photo-video':{ name: 'Wedding Photographer',     plural: 'Wedding Photographers',     desc: 'candid, traditional & pre-wedding shoot photographers',      priceNote: 'Packages from ₹50,000' },
-  planning:     { name: 'Wedding Planner',          plural: 'Wedding Planners',          desc: 'full-service, partial & day-of wedding planners',           priceNote: 'From ₹50,000' },
+  planning:     { name: 'Wedding Planner',          plural: 'Wedding Planners',          desc: 'full-service, partial & day-of wedding planners',           priceNote: 'Free first call' },
 };
 
 // Related blog guides per category — shown on Bihar city+category pages
@@ -128,7 +128,7 @@ const PATNA_FAQS: Record<string, { q: string; a: string }[]> = {
     { q: 'Should I hire a DJ or a live band for my Patna wedding?', a: 'Most Patna couples hire both — a baraat band for the groom\'s procession and a DJ for the reception and sangeet night. The DJ provides musical variety and keeps the dance floor energetic throughout the evening.' },
   ],
   planning: [
-    { q: 'How much do wedding planners charge in Patna?', a: 'Wedding planners in Patna charge ₹50,000–₹2 lakh for full-service packages, or 8–12% of the total wedding budget. Day-of coordinators are available from ₹25,000–₹50,000.' },
+    { q: 'How much does wedding planning cost in Patna?', a: 'With Shaadi Shopping your Wedding Expert is free: you pay only for the services you choose — venue, catering, decor and the rest — each priced on its own line of a written quotation for your date and guest count.' },
     { q: 'Do I need a wedding planner for a Patna wedding?', a: 'For weddings with 500+ guests or multi-day celebrations (tilak, mehndi, sangeet, wedding, reception), a full-service planner saves time and money through vendor discounts and seamless coordination.' },
   ],
 };
@@ -349,7 +349,7 @@ export async function generateMetadata({
     },
     planning: {
       title: 'Wedding Planner in Patna, Bihar — Book Top Wedding Planning Services',
-      description: 'Book experienced wedding planners in Patna, Bihar for full-service & day-of coordination. Packages from ₹50,000. Manage vendors, décor, logistics & guest coordination seamlessly.',
+      description: 'Wedding planning in Patna: full planning or day-of coordination — venue, vendors, decor and guests, priced on your date and guest count. Free first call.',
       keywords: [
         'wedding planner in patna', 'wedding planner patna', 'planner in patna',
         'wedding planning patna', 'event planner patna', 'marriage planner patna',
