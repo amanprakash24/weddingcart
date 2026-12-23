@@ -31,13 +31,13 @@ export type LandingPage = {
 
 const PLANNER: LandingPage = {
   path: '/wedding-planner-patna',
-  title: 'Wedding Planner in Patna — Full Planning & Coordination',
+  title: 'Wedding Planning in Patna — Planner & Free First Call',
   description:
-    'Wedding and event planning in Patna by the Shaadi Shopping team: venue, catering, decor, photography, DJ and the day itself, planned around your guests and budget. Free first call.',
-  keywords: ['wedding planner in patna', 'wedding planner patna', 'event planner patna', 'wedding management patna', 'wedding organiser patna', 'shaadi planner patna'],
+    'Wedding planning in Patna: venue, catering, decor, photos, DJ and every function on one quotation, planned around your budget. Talk to a Wedding Expert free.',
+  keywords: ['wedding planning in patna', 'wedding planner in patna', 'wedding planner patna', 'wedding planning services patna', 'wedding management patna', 'wedding organiser patna', 'shaadi planner patna', 'marriage planner patna'],
   breadcrumb: 'Wedding planner in Patna',
   badge: 'Planning & coordination',
-  h1: 'Wedding Planner in Patna',
+  h1: 'Wedding Planning in Patna',
   tagline: 'One team for the venue, the food, the decor and the day itself — planned around your guests, your budget and your family’s way of doing things.',
   service: 'Wedding / event planning',
   eventType: 'wedding',
@@ -66,9 +66,10 @@ const PLANNER: LandingPage = {
     { q: 'Do you handle events other than weddings?', a: 'Yes: engagements, birthdays, anniversaries, griha pravesh, janeu and corporate events are planned the same way.' },
   ],
   related: [
+    { name: 'Wedding planning packages', href: '/wedding-planning-packages-patna', desc: 'Venue only, venue with food and decor, or the full plan.' },
     { name: 'Banquet halls in Patna', href: '/cities/patna/venue', desc: 'Compare the venues we list across Patna.' },
+    { name: 'Event planning in Patna', href: '/event-planner-patna', desc: 'Engagements, birthdays, receptions and office events.' },
     { name: 'Destination weddings', href: '/destination-wedding-bihar', desc: 'Bodh Gaya, Rajgir and other places within reach of Patna.' },
-    { name: 'Lawn weddings in Patna', href: '/venues/patna/lawn-wedding-venues', desc: 'Open-air weddings on a lawn or ground.' },
   ],
   whatsappMessage: 'Hi, I would like help planning a wedding in Patna.',
 };
@@ -77,7 +78,7 @@ const DESTINATION: LandingPage = {
   path: '/destination-wedding-bihar',
   title: 'Destination Wedding in Bihar — Bodh Gaya, Rajgir & More',
   description:
-    'Plan a destination wedding in Bihar or nearby — Bodh Gaya, Rajgir, Vaishali and beyond. Venue, stay, travel, catering and decor planned by the Shaadi Shopping team. Free first call.',
+    'Destination weddings in Bihar and nearby — Bodh Gaya, Rajgir, Vaishali. Venue, rooms, travel, food and decor planned by one team. Free first call.',
   keywords: ['destination wedding bihar', 'destination wedding bodh gaya', 'destination wedding rajgir', 'destination wedding near patna', 'wedding resort bihar', 'destination wedding planner bihar'],
   breadcrumb: 'Destination weddings',
   badge: 'Destination weddings',
@@ -120,7 +121,7 @@ const LAWNS: LandingPage = {
   path: '/venues/patna/lawn-wedding-venues',
   title: 'Lawn & Open-Air Wedding Venues in Patna',
   description:
-    'Looking for a lawn, garden or open ground for a wedding in Patna? Shaadi Shopping helps you find one that fits your guests and budget, with tent, lighting, catering and decor planned. Free call back.',
+    'Lawns and open grounds for weddings in Patna, with tent, lighting, catering and decor planned around your guests and budget. Free call back.',
   keywords: ['lawn for wedding in patna', 'marriage lawn patna', 'wedding lawn patna', 'open ground wedding patna', 'garden wedding venue patna', 'outdoor wedding venue patna', 'field wedding patna'],
   breadcrumb: 'Lawn wedding venues',
   badge: 'Lawns & open grounds',
@@ -163,7 +164,7 @@ const EVENTS: LandingPage = {
   path: '/event-venues-patna',
   title: 'Party Halls in Patna — Birthday, Engagement & Events',
   description:
-    'Find a hall or venue in Patna for a birthday, engagement, anniversary, griha pravesh or corporate event, with catering and decor arranged by Shaadi Shopping. Free call back.',
+    'Party halls in Patna for birthdays, engagements, anniversaries, griha pravesh and office events, with food and decor arranged. Free call back.',
   keywords: ['party hall in patna', 'birthday party hall patna', 'engagement venue patna', 'banquet hall for birthday patna', 'anniversary party venue patna', 'corporate event venue patna', 'event planner patna'],
   breadcrumb: 'Event & party venues',
   badge: 'Birthdays, engagements & more',
@@ -195,11 +196,101 @@ const EVENTS: LandingPage = {
   ],
   related: [
     { name: 'Banquet halls in Patna', href: '/cities/patna/venue', desc: 'Compare the venues we list across Patna.' },
-    { name: 'Wedding planner in Patna', href: '/wedding-planner-patna', desc: 'Full planning for weddings and big events.' },
+    { name: 'Event planning in Patna', href: '/event-planner-patna', desc: 'The whole event planned, not only the hall.' },
     { name: 'Lawn venues in Patna', href: '/venues/patna/lawn-wedding-venues', desc: 'Open-air venues for large gatherings.' },
   ],
   whatsappMessage: 'Hi, I am looking for a venue in Patna for an event.',
 };
 
-export const LANDING_PAGES = { PLANNER, DESTINATION, LAWNS, EVENTS } as const;
+// 23 Dec 2026: families search "wedding planning package" and "event planner" — every one of those searches should reach us.
+// No prices are given here: a package is priced on the date, guest count and choices, on a written quotation.
+const PACKAGES: LandingPage = {
+  path: '/wedding-planning-packages-patna',
+  title: 'Wedding Planning Packages in Patna — Venue, Food & Decor',
+  description:
+    'Wedding packages in Patna: venue only, venue with catering and decor, or the full plan. Priced on your date and guest count, line by line. Free call.',
+  keywords: ['wedding planning package patna', 'wedding package in patna', 'marriage package patna', 'wedding packages patna price', 'all inclusive wedding package patna', 'banquet hall package patna', 'wedding catering and decoration package patna', 'shaadi package patna'],
+  breadcrumb: 'Wedding planning packages',
+  badge: 'Packages',
+  h1: 'Wedding Planning Packages in Patna',
+  tagline: 'Take only the venue, the venue with food and decor, or let one team plan every function — the package is built around your guests, your date and your budget.',
+  service: 'Wedding planning package',
+  eventType: 'wedding',
+  city: 'Patna',
+  placeLabel: 'Area or venue you have in mind (optional)',
+  formHeading: 'Get your package price — free call back',
+  whatWeDoTitle: 'Three ways to plan with us',
+  whatWeDo: [
+    { title: 'Venue', text: 'A hall, lawn or hotel that fits your date and guest count, with the hire, per-plate and timing terms written down before you pay.' },
+    { title: 'Venue + catering + decor', text: 'The venue with the menu, stage, mandap and entry decor — the three things most families want settled together, on one quotation.' },
+    { title: 'Full wedding plan', text: 'Every function from tilak to vidaai: venue, food, decor, photography, music, mehndi, makeup and transport, with a coordinator on the day.' },
+    { title: 'Add only what you need', text: 'Photography, DJ or band, mehndi, makeup, cards, rooms for guests — add them to any package, or leave them out.' },
+    { title: 'Priced line by line', text: 'Each service is its own line on the quotation, so you see what you are paying for and can change one part without starting again.' },
+    { title: 'Your family’s own link', text: 'Payments, functions, guests and the to-do list on one private link, on your phone.' },
+  ],
+  body: [
+    'A “wedding package” means different things to different families. Some only want the hall booked at the right price; some want the venue, food and decor settled in one go; others want one team to plan every function so the family can enjoy the wedding. We plan all three ways in Patna, and you can move from one to the other as the date comes closer.',
+    'There is no fixed price list, because the cost of a wedding in Patna depends on the date, the number of guests, the venue, the menu and the decor you choose. Tell us those, and we share a written quotation with each service on its own line. Nothing is confirmed until you approve it.',
+    'Packages are also available for engagements, receptions, tilak, haldi and other functions on their own.',
+  ],
+  faqs: [
+    { q: 'What does a wedding package in Patna include?', a: 'It depends on what you choose: the venue only; the venue with catering and decor; or the full plan, which also covers photography, music, mehndi, makeup, transport and coordination on the day. Each service is a separate line on the quotation.' },
+    { q: 'How much does a wedding package cost in Patna?', a: 'It depends mainly on the guest count, the date, the venue and the menu, so we give a written quotation for your wedding rather than a fixed price. Our wedding budget guide for Patna explains the usual costs of each part.' },
+    { q: 'Can we change the package later?', a: 'Yes. Because every service is its own line, you can add or remove a service before it is confirmed without redoing the whole quotation.' },
+    { q: 'Do you have packages for smaller functions?', a: 'Yes — engagements, receptions, tilak, haldi, mehndi and sangeet can each be planned on their own, or together with the wedding.' },
+    { q: 'Is the first call free?', a: 'Yes. Tell us the date, guest count and budget, and a Wedding Expert suggests what fits before you commit to anything.' },
+  ],
+  related: [
+    { name: 'Wedding planning in Patna', href: '/wedding-planner-patna', desc: 'Full planning and coordination.' },
+    { name: 'Banquet halls in Patna', href: '/cities/patna/venue', desc: 'Compare the venues we list across Patna.' },
+    { name: 'Wedding budget guide', href: '/blog/wedding-cost-patna-bihar-budget-guide', desc: 'What each part of a wedding in Patna usually costs.' },
+    { name: 'Event planning in Patna', href: '/event-planner-patna', desc: 'Engagements, birthdays and office events.' },
+  ],
+  whatsappMessage: 'Hi, I would like a wedding package price for Patna.',
+};
+
+const EVENT_PLANNER: LandingPage = {
+  path: '/event-planner-patna',
+  title: 'Event Planner in Patna — Engagement, Birthday & More',
+  description:
+    'Event planning in Patna for engagements, receptions, birthdays, griha pravesh and office events — venue, food, decor and music on one quotation. Free call.',
+  keywords: ['event planner in patna', 'event planning patna', 'event management patna', 'event organiser patna', 'engagement planner patna', 'birthday party planner patna', 'reception planner patna', 'corporate event planner patna'],
+  breadcrumb: 'Event planning',
+  badge: 'Event planning',
+  h1: 'Event Planning in Patna',
+  tagline: 'Engagements, receptions, birthdays, anniversaries, griha pravesh, janeu and office events — planned by one team, from the venue to the last guest leaving.',
+  service: 'Event planning',
+  eventType: 'engagement',
+  city: 'Patna',
+  placeLabel: 'Area or venue you have in mind (optional)',
+  formHeading: 'Planning an event? Free call back',
+  whatWeDoTitle: 'What we plan',
+  whatWeDo: [
+    { title: 'Engagement and ring ceremony', text: 'Venue, stage, ring-ceremony decor, menu and photography for the families.' },
+    { title: 'Reception', text: 'A hall or lawn for the reception evening, with food, stage, lighting and music.' },
+    { title: 'Birthdays and anniversaries', text: 'Theme decor, cake, food, an anchor or DJ, and return gifts.' },
+    { title: 'Griha pravesh, janeu and pujas', text: 'Pandit, puja arrangements, tent and catering for the guests at home or at a hall.' },
+    { title: 'Office events', text: 'Annual days, conferences and team dinners, with seating, sound and food planned around the agenda.' },
+    { title: 'One quotation, one person to call', text: 'Every service on one written quotation, and one coordinator for the day.' },
+  ],
+  body: [
+    'Planning an event in Patna usually means calling a hall, a caterer, a decorator and a photographer separately, and hoping they all turn up on time. With Shaadi Shopping, one team plans it with you: the venue, the food, the decor, the photos and the music, on one quotation.',
+    'Tell us the occasion, the date, roughly how many guests and the area you prefer. We suggest what fits your budget and only confirm what you approve. For a small family function we can arrange just the hall and food; for a large reception, everything.',
+  ],
+  faqs: [
+    { q: 'Which events do you plan in Patna?', a: 'Engagements and ring ceremonies, receptions, birthdays, anniversaries, griha pravesh, janeu, baby showers, pujas and office events, as well as weddings.' },
+    { q: 'Can you plan an event at home?', a: 'Yes. For a griha pravesh, janeu or puja at home we arrange the tent, seating, catering, decor and pandit as needed.' },
+    { q: 'How early should we contact you?', a: 'For weekend evenings in the wedding season, as early as possible. For smaller events, a week or two is often enough, depending on the date.' },
+    { q: 'Can we take only some services?', a: 'Yes — only the venue, only catering and decor, or the full plan. Each service is a separate line on the quotation.' },
+  ],
+  related: [
+    { name: 'Party and event venues', href: '/event-venues-patna', desc: 'Halls for birthdays, engagements and more.' },
+    { name: 'Wedding planning in Patna', href: '/wedding-planner-patna', desc: 'Full planning for weddings.' },
+    { name: 'Wedding planning packages', href: '/wedding-planning-packages-patna', desc: 'Venue, food and decor together.' },
+    { name: 'Banquet halls in Patna', href: '/cities/patna/venue', desc: 'Compare the venues we list across Patna.' },
+  ],
+  whatsappMessage: 'Hi, I would like help planning an event in Patna.',
+};
+
+export const LANDING_PAGES = { PLANNER, DESTINATION, LAWNS, EVENTS, PACKAGES, EVENT_PLANNER } as const;
 export const LANDING_PATHS = Object.values(LANDING_PAGES).map((p) => p.path);

@@ -14,6 +14,7 @@ import { BIHAR_CITIES } from '@/data/biharCities';
 import type { Vendor } from '@/types';
 import { listingPath } from '@/lib/listing/href';
 import { SITE_URL } from '@/lib/site/siteUrl';
+import { QuickEnquiryForm } from '@/components/leads/QuickEnquiryForm';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 3600;
@@ -254,8 +255,8 @@ export async function generateMetadata({
   // Per-category Patna SEO — targeted title, description & keyword set
   const PATNA_CATEGORY_SEO: Record<string, { title: string; description: string; keywords: string[] }> = {
     venue: {
-      title: 'Banquet Halls & Wedding Venues in Patna',
-      description: 'Find the best wedding venues in Patna, Bihar — banquet halls, marriage gardens, convention centres & lawn venues. Compare verified venues with real photos, pricing & packages. Venue rental from ₹80,000. Get free quotes.',
+      title: 'Banquet Halls in Patna — Plate Price & Photos',
+      description: 'Compare banquet halls in Patna by price per plate, capacity and area, with real photos. Check your date and get prices free from a Wedding Expert.',
       keywords: [
         'venues in patna', 'venue in patna', 'wedding venues in patna',
         'marriage hall in patna', 'banquet hall patna', 'shaadi hall patna',
@@ -546,7 +547,7 @@ export default async function CityCategoryPage({
 
             <div className="flex flex-wrap gap-3">
               <a
-                href="https://wa.me/917646028228?text=Hi%21+I%27m+looking+for+wedding+vendors+in+${encodeURIComponent(city.name)}+on+ShaadiShopping"
+                href={`https://wa.me/917646028228?text=${encodeURIComponent(`Hi! I'm looking for ${cat.plural.toLowerCase()} in ${city.name} on ShaadiShopping`)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold text-white"
@@ -584,6 +585,17 @@ export default async function CityCategoryPage({
               </div>
             </>
           )}
+        </section>
+
+        {/* Ask us: every family who looks at a category can leave their details, not only those who WhatsApp (23 Dec 2026) */}
+        <section id="ask-us" className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-6 scroll-mt-24" aria-label="Get free quotes">
+          <QuickEnquiryForm
+            page={`/cities/${citySlug}/${catSlug}`}
+            service={`${cat.plural} in ${city.name}`}
+            city={city.name}
+            placeLabel="Area you like (optional)"
+            heading={`Get prices from ${cat.plural.toLowerCase()} in ${city.name} — free`}
+          />
         </section>
 
         {/* Editorial content */}

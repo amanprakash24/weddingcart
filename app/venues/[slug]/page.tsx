@@ -1,3 +1,4 @@
+import { venueSeoDescription, venueSeoTitle } from '@/lib/listing/venueSeo';
 import { notFound } from 'next/navigation';
 import { venuePublicPropertyService } from '@/services/venuePublicProperty.service';
 import type { Metadata } from 'next';
@@ -52,9 +53,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!row) return { title: 'Not Found', robots: { index: false, follow: false } };
   const v = toVenueView(toListing(row));
   const url = `${BASE_URL}/venues/${v.slug}`;
-  const title = `${v.name} — Wedding Venue & Banquet Hall in ${v.place}`;
-  const starting = v.facts.find((f) => f.label === 'Starting price')?.value;
-  const description = `${v.name} in ${v.place}: ${v.about.slice(0, 140)}${v.about.length > 140 ? '…' : ''}${starting && starting !== 'Ask us' ? ` From ${starting}.` : ''} Check your date free with a Wedding Expert.`;
+  // Price, photos and reviews first, short enough not to be cut off in search results (lib/listing/venueSeo.ts, 23 Dec 2026)
+  const title = venueSeoTitle(v);
+  const fact = (label: string) => {
+    const value = v.facts.find((f) => f.label === label)?.value;
+    return value && value !== 'Ask us' ? value : null;
+  };
+  const description = venueSeoDescription({ name: v.name, place: v.place, starting: fact('Starting price'), guests: fact('Guests'), rating: v.onlineRating });
   const image = v.photos[0];
   return {
     title,

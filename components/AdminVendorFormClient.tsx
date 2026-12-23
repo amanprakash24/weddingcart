@@ -524,6 +524,17 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
                 </label>
               ))}
             </div>
+            {/* 23 Dec 2026: a live venue saved as Draft disappears from the site, its pages and search — say so before saving */}
+            {isEdit && vendor?.status === 'PUBLISHED' && form.status !== 'PUBLISHED' && (
+              <p role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800">
+                This listing is live now. Saving it as “{STATUSES.find((x) => x.value === form.status)?.label ?? form.status}” takes it off the site — families will not find it on Google, the city pages or search until it is Published again.
+              </p>
+            )}
+            {isEdit && vendor && vendor.status !== 'PUBLISHED' && (
+              <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                Not on the site right now ({STATUSES.find((x) => x.value === vendor.status)?.label ?? vendor.status}). Choose <strong>Published</strong> and save to put it live.
+              </p>
+            )}
             {isEdit && vendor?.slug && (
               <a href={`/vendors/${vendor.slug}${form.status !== 'PUBLISHED' ? '?preview=1' : ''}`} target="_blank" rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 text-sm text-blue-600 hover:underline mt-4">
