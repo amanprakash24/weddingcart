@@ -10,7 +10,8 @@ import { Calendar, Clock, ArrowLeft, BookOpen, ChevronRight } from 'lucide-react
 import { SITE_URL } from '@/lib/site/siteUrl';
 import { withoutSiteName } from '@/lib/site/title';
 import { QuickEnquiryForm } from '@/components/leads/QuickEnquiryForm';
-import { blogEnquiry } from '@/lib/leads/blogEnquiry';
+import { blogEnquiry, blogNextLinks } from '@/lib/leads/blogEnquiry';
+import { blogQuickAnswers } from '@/lib/blog/quickAnswers';
 
 const BASE_URL = SITE_URL;
 
@@ -146,6 +147,14 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
 
   const categoryColor = CATEGORY_COLOR[blog.category] ?? '#C5A46D';
   const enquiry = blogEnquiry(slug, blog.category);
+  const nextLinks = blogNextLinks(slug, blog.category);
+  // Answer-first: the post's key facts at the top and its common questions below, also as FAQ data (lib/blog/quickAnswers.ts)
+  const quick = blogQuickAnswers(slug);
+  const quickFaqJsonLd = quick && quick.faqs.length > 0 ? {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: quick.faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  } : null;
 
   const articleJsonLd = {
     '@context': 'https://schema.org',
@@ -167,7 +176,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
     url: `${BASE_URL}/blog/${slug}`,
     speakable: {
       '@type': 'SpeakableSpecification',
-      cssSelector: ['h1', '.blog-prose h2', '.blog-prose h3'],
+      cssSelector: ['h1', '.quick-answers', '.blog-prose h2', '.blog-prose h3'],
     },
   };
 
@@ -224,7 +233,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
     <>
       <JsonLd data={articleJsonLd} />
       <JsonLd data={breadcrumbJsonLd} />
-      {COURT_MARRIAGE_FAQS && <JsonLd data={COURT_MARRIAGE_FAQS} />}
+      {COURT_MARRIAGE_FAQS ? <JsonLd data={COURT_MARRIAGE_FAQS} /> : quickFaqJsonLd && <JsonLd data={quickFaqJsonLd} />}
 
       <div className="min-h-screen" style={{ background: '#FFFCF7' }}>
 
@@ -349,16 +358,51 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
               boxShadow: '0 4px_32px rgba(197,164,109,0.06)',
             }}
           >
+            {quick && (
+              <aside aria-label="Quick answers" className="quick-answers mb-8 rounded-xl p-5" style={{ background: 'rgba(197,164,109,0.08)', border: '1px solid rgba(197,164,109,0.35)' }}>
+                <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em]" style={{ color: '#9A7A4A' }}>Quick answers</p>
+                <ul className="list-disc space-y-1.5 pl-5 text-[15px] leading-relaxed" style={{ color: '#2A1F1B' }}>
+                  {quick.summary.map((line) => <li key={line}>{line}</li>)}
+                </ul>
+              </aside>
+            )}
             <div
               className="blog-prose"
               dangerouslySetInnerHTML={{ __html: blog.content }}
             />
+            {quick && quick.faqs.length > 0 && (
+              <section aria-label="Questions families ask" className="mt-10 border-t pt-8" style={{ borderColor: 'rgba(197,164,109,0.3)' }}>
+                <h2 className="mb-4 text-2xl font-bold" style={{ fontFamily: 'var(--font-playfair), serif', color: '#1C0A12' }}>Questions families ask</h2>
+                <div className="space-y-3">
+                  {quick.faqs.map((f) => (
+                    <details key={f.q} className="group rounded-xl border p-4" style={{ borderColor: 'rgba(197,164,109,0.3)' }} open>
+                      <summary className="cursor-pointer font-semibold" style={{ color: '#2A1F1B' }}>{f.q}</summary>
+                      <p className="mt-2 text-[15px] leading-relaxed" style={{ color: '#4A3B30' }}>{f.a}</p>
+                    </details>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
 
           {/* The enquiry form: the blog brings in the most readers from search, so every post asks (23 Dec 2026) */}
           <section id="ask-us" className="mt-10 scroll-mt-24" aria-label="Ask a Wedding Expert">
             <QuickEnquiryForm page={`/blog/${slug}`} service={enquiry.service} city="Patna" defaultEventType={enquiry.eventType} heading={enquiry.heading} />
           </section>
+
+          {/* Where to go next: the pages that turn a reader into an enquiry (23 Dec 2026) */}
+          <nav aria-label="Useful pages" className="mt-8 rounded-2xl p-5" style={{ background: '#FFFFFF', border: '1px solid rgba(232,212,160,0.4)' }}>
+            <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em]" style={{ color: '#9A7A4A' }}>Useful pages</p>
+            <ul className="grid gap-2 sm:grid-cols-3">
+              {nextLinks.map((l) => (
+                <li key={l.href}>
+                  <Link href={l.href} className="flex min-h-11 items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors hover:bg-[#FFF6E8]" style={{ color: '#7A1238', border: '1px solid rgba(197,164,109,0.3)' }}>
+                    {l.name} <ChevronRight className="h-4 w-4 shrink-0" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
 
           {/* Tags */}
           {blog.tags && blog.tags.length > 0 && (

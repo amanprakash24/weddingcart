@@ -21,3 +21,27 @@ export function blogEnquiry(slug: string, category: string | null | undefined): 
   if (has(t, 'court-marriage', 'registration')) return { heading: 'Planning a small wedding or reception? Ask us free', cta: 'Ask a Wedding Expert', service: 'Small wedding / reception (blog)', eventType: 'wedding' };
   return { heading: 'Planning a wedding or event? Talk to a Wedding Expert free', cta: 'Get free planning help', service: 'Wedding / event planning (blog)', eventType: 'wedding' };
 }
+
+// Where a reader of the post goes next (23 Dec 2026): links into the pages that turn a reader into an enquiry, by what the post
+// is about. Also tells Google these are the pages that matter for the topic (the banquet halls page ranked far below the blog).
+export interface BlogNextLink {
+  name: string;
+  href: string;
+}
+
+export function blogNextLinks(slug: string, category: string | null | undefined): BlogNextLink[] {
+  const t = `${slug} ${category ?? ''}`.toLowerCase();
+  const halls = { name: 'Banquet halls in Patna — prices & photos', href: '/cities/patna/venue' };
+  const planning = { name: 'Wedding planning in Patna', href: '/wedding-planner-patna' };
+  const packages = { name: 'Wedding planning packages in Patna', href: '/wedding-planning-packages-patna' };
+  const events = { name: 'Event planning in Patna', href: '/event-planner-patna' };
+  if (has(t, 'engagement', 'ring-ceremony', 'birthday', 'party')) return [events, { name: 'Party & event halls in Patna', href: '/event-venues-patna' }, halls];
+  if (has(t, 'banquet', 'venue', 'hall', 'resort', 'marriage-hall')) return [halls, { name: 'Lawn wedding venues in Patna', href: '/venues/patna/lawn-wedding-venues' }, packages];
+  if (has(t, 'lawn', 'garden', 'outdoor')) return [{ name: 'Lawn wedding venues in Patna', href: '/venues/patna/lawn-wedding-venues' }, halls, packages];
+  if (has(t, 'cost', 'budget', 'price', 'package')) return [packages, halls, planning];
+  if (has(t, 'photo', 'shoot')) return [{ name: 'Wedding photographers in Patna', href: '/cities/patna/photo-video' }, packages, planning];
+  if (has(t, 'band', 'dj', 'baraat')) return [{ name: 'Bands in Patna', href: '/cities/patna/band' }, { name: 'DJs in Patna', href: '/cities/patna/dj' }, packages];
+  if (has(t, 'decor', 'mandap')) return [{ name: 'Wedding decorators in Patna', href: '/cities/patna/decorator' }, packages, halls];
+  if (has(t, 'destination', 'bodh-gaya', 'rajgir')) return [{ name: 'Destination weddings in Bihar', href: '/destination-wedding-bihar' }, planning, halls];
+  return [planning, halls, packages];
+}
