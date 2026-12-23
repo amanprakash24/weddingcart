@@ -33,7 +33,7 @@ describe('service menu links', () => {
     expect(hrefOf('Pandits & Astrologers')).toBe('/categories/astro');
     expect(hrefOf('Accommodation')).toBe('/categories/accommodation');
     expect(hrefOf('Venues in Patna')).toBe('/cities/patna/venue');
-    expect(hrefOf('Wedding Planning in Patna')).toBe('/cities/patna/planning');
+    expect(hrefOf('Wedding Planning in Patna')).toBe('/wedding-planner-patna'); // the planning category forwards there (24 Dec 2026)
     // no choreographer or cake category exists: choreography is arranged through our planning team, cakes through caterers
     expect(hrefOf('Choreographers')).toBe('/categories/planning');
     expect(hrefOf('Wedding Cakes')).toBe('/categories/catering');

@@ -1,5 +1,6 @@
 import { venueSeoDescription, venueSeoTitle } from '@/lib/listing/venueSeo';
 import { notFound } from 'next/navigation';
+import { forwardOldAddress } from '@/lib/listing/oldAddress';
 import { venuePublicPropertyService } from '@/services/venuePublicProperty.service';
 import type { Metadata } from 'next';
 import { JsonLd } from '@/components/JsonLd';
@@ -74,7 +75,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function VenueSlugPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const row = await loadVenue(slug);
-  if (!row) notFound();
+  if (!row) {
+    await forwardOldAddress(slug, 'listing'); // an old address of a listing whose address was changed
+    notFound();
+  }
 
   const view = toVenueView(toListing(row));
   // Only public fields reach the browser: no owner name, phone or email.

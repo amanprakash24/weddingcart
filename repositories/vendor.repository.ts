@@ -73,4 +73,13 @@ export const vendorRepository = {
   async count(where?: Prisma.VendorWhereInput, tx: Tx | typeof prisma = prisma): Promise<number> {
     return tx.vendor.count({ where });
   },
+
+  // Every published listing's city and categories (main and "also offers"), for the sitemap's per-category count (24 Dec 2026).
+  async publishedCategoryRows(categorySlugs: string[]): Promise<{ vendorId: string; city: string; categorySlug: string }[]> {
+    const rows = await prisma.vendorCategory.findMany({
+      where: { vendor: { status: 'PUBLISHED' }, category: { slug: { in: categorySlugs } } },
+      select: { vendorId: true, vendor: { select: { city: true } }, category: { select: { slug: true } } },
+    });
+    return rows.map((r) => ({ vendorId: r.vendorId, city: r.vendor.city, categorySlug: r.category.slug }));
+  },
 };

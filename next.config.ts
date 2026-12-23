@@ -76,6 +76,13 @@ const nextConfig: NextConfig = {
         destination: '/cities/patna/venue',
         permanent: true,
       },
+      // Wedding planning in Patna is Shaadi Shopping's own service: one page with the form and questions answers that search
+      // (24 Dec 2026). The planning category page had no planners listed and was noindex.
+      {
+        source: '/cities/patna/planning',
+        destination: '/wedding-planner-patna',
+        permanent: true,
+      },
       // Venues have one master page at /venues/<slug> (founder-approved design, 19 Nov 2026). The three hand-built
       // venue pages are retired; their old addresses forward to the venue's master page in one hop.
       // (Other /vendors/<venue-slug> links forward from app/vendors/[id]/page.tsx.)

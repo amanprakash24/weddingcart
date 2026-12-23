@@ -38,7 +38,6 @@ const patnaLinks = [
   { label: 'Mehndi Artists in Patna', href: '/cities/patna/mehndi' },
   { label: 'DJ Services in Patna', href: '/cities/patna/dj' },
   { label: 'Bands in Patna', href: '/cities/patna/band' },
-  { label: 'Wedding Planners Patna', href: '/cities/patna/planning' },
 ];
 
 // Patna + the Bihar cities we serve from the Patna network (same order as the homepage grid).

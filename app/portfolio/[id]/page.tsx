@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
+import { forwardOldAddress } from '@/lib/listing/oldAddress';
 import { vendorRepository } from '@/repositories/vendor.repository';
 import { categoryRepository } from '@/repositories/category.repository';
 import { JsonLd } from '@/components/JsonLd';
@@ -93,7 +94,10 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function PortfolioPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const vendor = await getVendor(id);
-  if (!vendor) notFound();
+  if (!vendor) {
+    await forwardOldAddress(id, 'portfolio'); // an old address of a listing whose address was changed
+    notFound();
+  }
 
   const schema = {
     '@context': 'https://schema.org',
