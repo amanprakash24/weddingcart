@@ -9,6 +9,8 @@ import { blogCoverImage } from '@/lib/images/workingImage';
 import { Calendar, Clock, ArrowLeft, BookOpen, ChevronRight } from 'lucide-react';
 import { SITE_URL } from '@/lib/site/siteUrl';
 import { withoutSiteName } from '@/lib/site/title';
+import { QuickEnquiryForm } from '@/components/leads/QuickEnquiryForm';
+import { blogEnquiry } from '@/lib/leads/blogEnquiry';
 
 const BASE_URL = SITE_URL;
 
@@ -143,6 +145,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   const related = await getRelatedPosts(blog.category, slug);
 
   const categoryColor = CATEGORY_COLOR[blog.category] ?? '#C5A46D';
+  const enquiry = blogEnquiry(slug, blog.category);
 
   const articleJsonLd = {
     '@context': 'https://schema.org',
@@ -298,6 +301,10 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                 <Clock className="w-3.5 h-3.5" style={{ color: '#C5A46D' }} />
                 {blog.readTime} min read
               </span>
+              {/* every reader who is planning something is one tap from asking us (23 Dec 2026) */}
+              <a href="#ask-us" className="inline-flex min-h-10 items-center rounded-full px-4 text-sm font-semibold" style={{ background: '#C5A46D', color: '#1C0A12' }}>
+                {enquiry.cta} →
+              </a>
             </div>
           </div>
 
@@ -347,6 +354,11 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
               dangerouslySetInnerHTML={{ __html: blog.content }}
             />
           </div>
+
+          {/* The enquiry form: the blog brings in the most readers from search, so every post asks (23 Dec 2026) */}
+          <section id="ask-us" className="mt-10 scroll-mt-24" aria-label="Ask a Wedding Expert">
+            <QuickEnquiryForm page={`/blog/${slug}`} service={enquiry.service} city="Patna" defaultEventType={enquiry.eventType} heading={enquiry.heading} />
+          </section>
 
           {/* Tags */}
           {blog.tags && blog.tags.length > 0 && (

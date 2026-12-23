@@ -10,7 +10,12 @@ ShaadiShopping is not a listings-only directory — every enquiry is followed up
 
 - [Homepage](https://www.shaadishopping.com/): What ShaadiShopping does, featured vendors, and how the platform works end-to-end.
 - [Plan Your Wedding](https://www.shaadishopping.com/plan): Guided wizard where couples submit city, budget, guest count, and service needs to get matched with vendors and an expert consultant.
-- [Venues in Patna](https://www.shaadishopping.com/venues/patna): Curated directory of top banquet halls and wedding venues in Patna, with real photos and pricing. Locality guides for Danapur, Saguna Mor, Boring Road, Bailey Road, and Kankarbagh.
+- [Wedding planning in Patna](https://www.shaadishopping.com/wedding-planner-patna): Full wedding planning and coordination in Patna — venue, catering, decor, photography, music and every function on one written quotation, with a free first call.
+- [Wedding planning packages in Patna](https://www.shaadishopping.com/wedding-planning-packages-patna): Three ways to plan — venue only, venue with catering and decor, or the full plan. Priced on the date and guest count, each service on its own line; no fixed price list.
+- [Event planning in Patna](https://www.shaadishopping.com/event-planner-patna): Engagements, receptions, birthdays, anniversaries, griha pravesh, janeu and office events, planned by one team.
+- [Party and event venues in Patna](https://www.shaadishopping.com/event-venues-patna): Halls for birthdays, engagements, anniversaries and corporate events.
+- [Destination weddings in Bihar](https://www.shaadishopping.com/destination-wedding-bihar): Bodh Gaya, Rajgir, Vaishali and nearby — venue, rooms, travel and functions planned together.
+- [Venues in Patna](https://www.shaadishopping.com/cities/patna/venue): Curated directory of top banquet halls and wedding venues in Patna, with real photos and pricing. Locality guides for Danapur, Saguna Mor, Boring Road, Bailey Road, and Kankarbagh.
 - [Patna hub](https://www.shaadishopping.com/cities/patna): City landing page linking to every vendor category available in Patna (venues, catering, décor, photography, makeup, mehndi, DJ/band, planning).
 - [Blog](https://www.shaadishopping.com/blog): Wedding planning guides — e.g. court marriage registration in Bihar, best banquet halls in Patna, venue spotlights.
 - [About](https://www.shaadishopping.com/about): ShaadiShopping's mission, team, and why couples choose the platform over generic listing sites.

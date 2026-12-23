@@ -58,10 +58,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Venue landing pages — indexed per robots.ts and each page's own metadata
     // 14 Dec 2026: the four service pages bring in families who search for the service. (/venues/patna is a 308 to
     // /cities/patna/venue, which is listed below, so it is not listed itself.)
-    { url: `${BASE_URL}/wedding-planner-patna`,           lastModified: new Date('2026-12-14'), changeFrequency: 'monthly', priority: 0.9 },
+    { url: `${BASE_URL}/wedding-planner-patna`,           lastModified: new Date('2026-12-23'), changeFrequency: 'monthly', priority: 0.9 },
     { url: `${BASE_URL}/destination-wedding-bihar`,       lastModified: new Date('2026-12-14'), changeFrequency: 'monthly', priority: 0.85 },
     { url: `${BASE_URL}/venues/patna/lawn-wedding-venues`, lastModified: new Date('2026-12-14'), changeFrequency: 'weekly',  priority: 0.85 },
     { url: `${BASE_URL}/event-venues-patna`,              lastModified: new Date('2026-12-14'), changeFrequency: 'weekly',  priority: 0.85 },
+    // 23 Dec 2026: wedding planning packages and event planning
+    { url: `${BASE_URL}/wedding-planning-packages-patna`, lastModified: new Date('2026-12-23'), changeFrequency: 'monthly', priority: 0.9 },
+    { url: `${BASE_URL}/event-planner-patna`,             lastModified: new Date('2026-12-23'), changeFrequency: 'monthly', priority: 0.85 },
     { url: `${BASE_URL}/venues/patna/danapur`,       lastModified: STATIC_LAST_MODIFIED, changeFrequency: 'weekly',  priority: 0.9 },
     { url: `${BASE_URL}/venues/patna/saguna-mor`,    lastModified: STATIC_LAST_MODIFIED, changeFrequency: 'weekly',  priority: 0.9 },
     { url: `${BASE_URL}/venues/patna/boring-road`,   lastModified: STATIC_LAST_MODIFIED, changeFrequency: 'weekly',  priority: 0.85 },
