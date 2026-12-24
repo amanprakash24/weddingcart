@@ -7,6 +7,7 @@ import ListingCategories from '@/components/admin/ListingCategories';
 import ListingPricing from '@/components/admin/ListingPricing';
 import ListingProperty from '@/components/admin/ListingProperty';
 import ListingVersions from '@/components/admin/ListingVersions';
+import ListingWebAddress from '@/components/admin/ListingWebAddress';
 import { UNIT_LABEL } from '@/lib/vendorCategories/pricing';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -542,6 +543,12 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
               </a>
             )}
           </section>
+
+          {/* 24 Dec 2026: the listing's web address; the old one keeps forwarding */}
+          {isEdit && vendorId && vendor?.slug && (
+            <ListingWebAddress vendorId={vendorId} slug={vendor.slug} isVenue={categories.find((c) => c.id === form.category || c.slug === form.category)?.slug === 'venue'}
+              onChanged={(slug) => setVendor((v) => (v ? { ...v, slug } : v))} />
+          )}
 
           {/* Submit */}
           <div className="flex items-center gap-3 pb-4">

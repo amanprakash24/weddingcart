@@ -115,3 +115,8 @@ describe('client invitations (static pages in public/invitations/<slug>/)', () =
     expect(h['x-content-type-options']).toBe('nosniff');
   });
 });
+
+test('the Patna planning category forwards to the wedding planning page (permanent)', async () => {
+  expect(await resolve('/cities/patna/planning')).toEqual({ to: '/wedding-planner-patna', permanent: true });
+  expect(await resolve('/cities/gaya/planning')).toBeNull();
+});

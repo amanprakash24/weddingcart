@@ -501,8 +501,25 @@ model Vendor {
   @@index([areaId])
   business Business? // the Vivah OS business behind this public listing, once it uses Vivah OS
   vendorInvoices VendorInvoice[] // its own invoices to those who booked it (22 Dec 2026)
+  slugRedirects  VendorSlugRedirect[] // its old web addresses, which forward to the current one (24 Dec 2026)
 
   @@map("vendors")
+}
+
+// A listing's old web address (24 Dec 2026). When the team changes a listing's address in the admin, the old one is kept here
+// and its page forwards permanently to the current address, so links and Google rankings are not lost. Append-only in use:
+// a row is removed only when the listing takes that address back.
+model VendorSlugRedirect {
+  id          String   @id @default(uuid())
+  oldSlug     String   @unique
+  vendorId    String
+  vendor      Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  changedById String?
+  changedBy   String? // name of who changed it, for the record
+  createdAt   DateTime @default(now())
+
+  @@index([vendorId])
+  @@map("vendor_slug_redirects")
 }
 
 // docs/wedding-os/11-vivah-os-ux-architecture.md §14-15 — the smallest V1 model that lets a vendor record

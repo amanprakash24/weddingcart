@@ -84,7 +84,7 @@ const MEGA_MENU = [
       { label: 'Wedding Gifts', href: '/categories/gifts' },
       { label: 'Security Guards & Bouncers', href: '/categories/security' },
       { label: 'Pandits & Astrologers', href: '/categories/astro' },
-      { label: 'Wedding Planning in Patna', href: '/cities/patna/planning', tag: 'Bihar' },
+      { label: 'Wedding Planning in Patna', href: '/wedding-planner-patna', tag: 'Bihar' },
     ],
   },
 ];

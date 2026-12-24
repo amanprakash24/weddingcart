@@ -6,6 +6,8 @@ import { BIHAR_CITY_SLUGS } from '@/data/biharCities';
 import { resolveCategorySlugs } from '@/lib/serializers/vendor';
 import { listingPath } from '@/lib/listing/href';
 import { SITE_URL } from '@/lib/site/siteUrl';
+import { BIHAR_CITIES } from '@/data/biharCities';
+import { indexableCityCategories } from '@/lib/seo/categoryIndexing';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,8 +20,18 @@ const CATEGORY_SLUGS = ['venue', 'makeup', 'mehndi', 'decorator', 'band', 'dj', 
 const STATIC_LAST_MODIFIED = new Date('2026-08-03');
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  // Patna city+category combos — primary market, highest priority
-  const cityCategoryRoutes: MetadataRoute.Sitemap = CATEGORY_SLUGS.map((category) => ({
+  // City + category pages are listed only while they are open to Google: 3 or more published listings, the same rule the
+  // page uses for its own noindex (lib/seo/categoryIndexing.ts, 24 Dec 2026). If the count cannot be read, none are listed
+  // rather than all of them (a noindex page in the sitemap is an error in Search Console; a missing one is found by links).
+  let isIndexable: (city: string, categorySlug: string) => boolean = () => false;
+  try {
+    isIndexable = indexableCityCategories(await vendorRepository.publishedCategoryRows(CATEGORY_SLUGS));
+  } catch (err) {
+    console.error('Sitemap: could not count listings per category:', err);
+  }
+
+  // Patna city+category combos — primary market, highest priority. /cities/patna/planning forwards to /wedding-planner-patna.
+  const cityCategoryRoutes: MetadataRoute.Sitemap = CATEGORY_SLUGS.filter((category) => category !== 'planning' && isIndexable('Patna', category)).map((category) => ({
     url: `${BASE_URL}/cities/patna/${category}`,
     lastModified: STATIC_LAST_MODIFIED,
     changeFrequency: 'weekly' as const,
@@ -35,7 +47,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   const biharCityCategoryRoutes: MetadataRoute.Sitemap = BIHAR_CITY_SLUGS.flatMap((city) =>
-    CATEGORY_SLUGS.map((category) => ({
+    CATEGORY_SLUGS.filter((category) => isIndexable(BIHAR_CITIES[city]?.name ?? '', category)).map((category) => ({
       url: `${BASE_URL}/cities/${city}/${category}`,
       lastModified: STATIC_LAST_MODIFIED,
       changeFrequency: 'weekly' as const,

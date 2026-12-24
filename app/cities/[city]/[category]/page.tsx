@@ -15,6 +15,7 @@ import type { Vendor } from '@/types';
 import { listingPath } from '@/lib/listing/href';
 import { SITE_URL } from '@/lib/site/siteUrl';
 import { QuickEnquiryForm } from '@/components/leads/QuickEnquiryForm';
+import { MIN_LISTINGS_TO_INDEX } from '@/lib/seo/categoryIndexing';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 3600;
@@ -209,7 +210,7 @@ export async function generateMetadata({
     status: 'PUBLISHED',
     categories: { some: { category: { slug: catSlug } } }, // primary or "also offers" (PR 3)
   });
-  const indexable = publishedCount >= 3;
+  const indexable = publishedCount >= MIN_LISTINGS_TO_INDEX; // the sitemap uses the same rule (lib/seo/categoryIndexing.ts)
 
   // Non-Bihar cities: noindex until we have real vendor listings there.
   // Bihar cities are indexed — they are genuinely served from the Patna network.

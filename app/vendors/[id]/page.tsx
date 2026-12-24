@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { plainDescription } from '@/lib/vendor/listing';
 import { notFound, permanentRedirect } from 'next/navigation';
+import { forwardOldAddress } from '@/lib/listing/oldAddress';
 import type { Metadata } from 'next';
 import VendorDetailClient from '@/components/VendorDetailClient';
 import { reviewService } from '@/services/review.service';
@@ -179,7 +180,10 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ i
   const { id } = await params;
   const vendor = await getVendorMeta(id);
 
-  if (!vendor) notFound();
+  if (!vendor) {
+    await forwardOldAddress(id, 'listing'); // an old address of a listing whose address was changed
+    notFound();
+  }
   // Venues have one master page at /venues/<slug> (19 Nov 2026); old /vendors/<venue> links forward there permanently.
   if (vendor.category === 'venue') permanentRedirect(`/venues/${vendor.id}`);
   // Roadmap 1.4: published couple reviews only. A failure here never breaks the vendor page.
