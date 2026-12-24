@@ -1,0 +1,89 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Shaadi Shopping app on ECS Express Mode (docs/deployment/aws-migration-plan.md, Phase 2): one Fargate task behind the
+  Express Mode HTTPS load balancer, health check /api/health, every setting read from the shaadishopping/app secret.
+  Create infra/aws/foundation.yml first and pass its outputs here. Until cutover it serves only on its own AWS address.
+
+Parameters:
+  ImageUri:
+    Type: String
+    Description: Full image reference in the shaadishopping ECR repository, e.g. <account>.dkr.ecr.ap-south-1.amazonaws.com/shaadishopping:<git sha>
+  AppSecretsArn:
+    Type: String
+  AppSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+  SubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: The default VPC's public subnets.
+  TaskExecutionRoleArn:
+    Type: String
+  InfrastructureRoleArn:
+    Type: String
+  ClusterName:
+    Type: String
+    Default: shaadishopping
+  NextAuthUrl:
+    Type: String
+    Default: https://www.shaadishopping.com
+    Description: The address people sign in on. Use the service's own AWS address while testing (README step 6), the real one at cutover.
+  MinTasks:
+    Type: Number
+    Default: 1
+    Description: 1 task (decided 24 Dec 2026). 2 = no downtime during a bad deploy, about $16/month more.
+  MaxTasks:
+    Type: Number
+    Default: 2
+
+Resources:
+  App:
+    Type: AWS::ECS::ExpressGatewayService
+    Properties:
+      ServiceName: shaadishopping
+      Cluster: !Ref ClusterName
+      InfrastructureRoleArn: !Ref InfrastructureRoleArn
+      ExecutionRoleArn: !Ref TaskExecutionRoleArn
+      Cpu: '512'
+      Memory: '1024'
+      HealthCheckPath: /api/health
+      NetworkConfiguration:
+        Subnets: !Ref SubnetIds
+        SecurityGroups: [!Ref AppSecurityGroupId]
+      ScalingTarget:
+        MinTaskCount: !Ref MinTasks
+        MaxTaskCount: !Ref MaxTasks
+        AutoScalingMetric: AVERAGE_CPU
+        AutoScalingTargetValue: 60
+      PrimaryContainer:
+        Image: !Ref ImageUri
+        ContainerPort: 3000
+        Environment:
+          - { Name: NODE_ENV, Value: production }
+          - { Name: NEXTAUTH_URL, Value: !Ref NextAuthUrl }
+        Secrets:
+          - { Name: DATABASE_URL, ValueFrom: !Sub '${AppSecretsArn}:DATABASE_URL::' }
+          - { Name: DIRECT_URL, ValueFrom: !Sub '${AppSecretsArn}:DIRECT_URL::' }
+          - { Name: BANK_ACCOUNT_ENCRYPTION_KEY, ValueFrom: !Sub '${AppSecretsArn}:BANK_ACCOUNT_ENCRYPTION_KEY::' }
+          - { Name: VENDOR_RESUME_SECRET, ValueFrom: !Sub '${AppSecretsArn}:VENDOR_RESUME_SECRET::' }
+          - { Name: CLOUDINARY_CLOUD_NAME, ValueFrom: !Sub '${AppSecretsArn}:CLOUDINARY_CLOUD_NAME::' }
+          - { Name: CLOUDINARY_API_KEY, ValueFrom: !Sub '${AppSecretsArn}:CLOUDINARY_API_KEY::' }
+          - { Name: CLOUDINARY_API_SECRET, ValueFrom: !Sub '${AppSecretsArn}:CLOUDINARY_API_SECRET::' }
+          - { Name: WHATSAPP_PHONE_NUMBER_ID, ValueFrom: !Sub '${AppSecretsArn}:WHATSAPP_PHONE_NUMBER_ID::' }
+          - { Name: WHATSAPP_ACCESS_TOKEN, ValueFrom: !Sub '${AppSecretsArn}:WHATSAPP_ACCESS_TOKEN::' }
+          - { Name: WHATSAPP_OTP_TEMPLATE, ValueFrom: !Sub '${AppSecretsArn}:WHATSAPP_OTP_TEMPLATE::' }
+          - { Name: WHATSAPP_OTP_TEMPLATE_LANGUAGE, ValueFrom: !Sub '${AppSecretsArn}:WHATSAPP_OTP_TEMPLATE_LANGUAGE::' }
+          - { Name: WHATSAPP_ADMIN_PHONE, ValueFrom: !Sub '${AppSecretsArn}:WHATSAPP_ADMIN_PHONE::' }
+          - { Name: RAZORPAY_KEY_ID, ValueFrom: !Sub '${AppSecretsArn}:RAZORPAY_KEY_ID::' }
+          - { Name: RAZORPAY_KEY_SECRET, ValueFrom: !Sub '${AppSecretsArn}:RAZORPAY_KEY_SECRET::' }
+          - { Name: RAZORPAY_WEBHOOK_SECRET, ValueFrom: !Sub '${AppSecretsArn}:RAZORPAY_WEBHOOK_SECRET::' }
+          - { Name: SHAADI_UPI_ID, ValueFrom: !Sub '${AppSecretsArn}:SHAADI_UPI_ID::' }
+          - { Name: SHAADI_UPI_NAME, ValueFrom: !Sub '${AppSecretsArn}:SHAADI_UPI_NAME::' }
+          - { Name: EXPERT_NAME, ValueFrom: !Sub '${AppSecretsArn}:EXPERT_NAME::' }
+          - { Name: NEXTAUTH_SECRET, ValueFrom: !Sub '${AppSecretsArn}:NEXTAUTH_SECRET::' }
+      Tags: [{ Key: app, Value: shaadishopping }]
+
+Outputs:
+  ServiceUrl:
+    Description: The service's own HTTPS address (https://<name>.ecs.ap-south-1.on.aws/) — test here before cutover.
+    Value: !GetAtt App.Endpoint
+  ServiceArn:
+    Value: !GetAtt App.ServiceArn

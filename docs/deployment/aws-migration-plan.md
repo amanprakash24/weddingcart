@@ -45,15 +45,16 @@ Unchanged: Cloudinary (images), Razorpay, WhatsApp API, Google Analytics, the do
 | Container readiness | none yet — no `output: 'standalone'`, no Dockerfile, no CI workflow |
 | AWS account | `018157124119` exists; the local CLI user is a Bedrock-only key — **not** to be used for infrastructure |
 
-## Decisions needed before Phase 1
+## Decisions (made 24 Dec 2026)
 
-- [ ] **Who owns the AWS account** and creates an admin IAM Identity Center user for the work
-      (not the root user, not the Bedrock key)
-- [ ] **DNS**: move `shaadishopping.com` DNS to Route 53 (recommended — lets the bare domain
-      point at the load balancer) **or** keep GoDaddy and forward the bare domain to `www`
-- [ ] **Availability**: 1 task (cheapest, ~1 min outage during a bad deploy/restart) or
-      2 tasks across two zones (+~$16/month)
-- [ ] **Monthly budget** ceiling for an AWS Budgets alarm (suggest $80)
+- [x] **Region**: app **and** database in **ap-south-1 (Mumbai)**, together (they must never be split across regions —
+      see the sin1 lesson in PR #200)
+- [x] **DNS**: move `shaadishopping.com` DNS from GoDaddy to **Route 53** (lets the bare domain point at the load balancer)
+- [x] **Availability**: **1 task** to start (cheapest; ~1 min outage during a bad deploy/restart). `MinTasks=2` later is a
+      one-line change (+~$16/month)
+- [x] **Budget alarm**: **$80/month** (email at 80% actual and at 100% forecast)
+- [ ] **AWS admin access**: the account owner creates an IAM Identity Center admin user (not root, not the Bedrock key).
+      This is the only thing blocking Phase 2 — everything else is written: [infra/aws/README.md](../../infra/aws/README.md)
 
 ## Phases
 
@@ -80,6 +81,12 @@ sitemap/image checks and redirects `/admin/*` to login. Still to verify: a real 
 (locally or in the Phase 3 pipeline) and an admin login against the container.
 
 ### Phase 2 — AWS foundation + first deploy on the AWS URL
+**Written, not yet run (24 Dec 2026):** `infra/aws/foundation.yml` + `infra/aws/service.yml` (CloudFormation, pass
+cfn-lint), `infra/aws/copy-data.sh` (tested locally: 104 tables copied, row counts match, Prisma reports all migrations
+applied when connected as the new `shaadi_app` login), step-by-step runbook in `infra/aws/README.md`.
+Change from the sketch below: the first setup uses the account's **default VPC** (Express Mode's default), not new private
+subnets with a NAT gateway (~$35/month saved). The database still has no public address and accepts connections only
+from the app's security group; moving to private subnets later is possible without changing the app.
 - AWS Budgets alarm; CloudTrail on (default)
 - **RDS for PostgreSQL 17**, `db.t4g.micro`, 20 GB gp3, single-AZ, private subnets,
   *public access off*, **deletion protection on**, **automated backups 7 days**, encryption on.
