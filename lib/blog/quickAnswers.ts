@@ -64,6 +64,24 @@ const QUICK_ANSWERS: Record<string, BlogQuickAnswers> = {
       { q: 'How do we confirm our wedding muhurat?', a: 'Consult a trusted Pandit with both partners’ birth date, time and place; avoid Bhadra Kaal, Rahu Kaal and Amavasya; and check venue availability, because popular November–January dates fill up months ahead.' },
     ],
   },
+  // 24 Dec 2026: the Imperial Garden venue guide. Every answer is from the venue's own live listing (no plate price: the listing
+  // gives three that disagree, so the post says per plate on the quotation until the venue confirms one).
+  'imperial-garden-kurji-patna-lawn-banquet-hall': {
+    summary: [
+      'Where: Sadakat Ashram, near HP Petrol Pump, Kurji, Patna.',
+      'Spaces: an indoor AC banquet hall and an open lawn.',
+      'Guests: up to 500 (250 seated).',
+      'Venue: ₹1,00,000 – ₹2,00,000 per event, as listed; food is per plate on the quotation.',
+      '2 deluxe AC rooms free with the wedding · parking for 25 cars · no alcohol.',
+    ],
+    faqs: [
+      { q: 'Where is Imperial Garden in Patna?', a: 'Sadakat Ashram, near the HP petrol pump, Kurji, Patna.' },
+      { q: 'How many guests can Imperial Garden hold?', a: 'Up to 500 guests, with 250 seated, across an indoor AC banquet hall and an open lawn.' },
+      { q: 'What is the price of Imperial Garden, Patna?', a: 'The venue is listed from ₹1,00,000 to ₹2,00,000 per event, including the spaces, basic lighting, power backup, seating, parking and decoration. Food is charged per plate by menu and guest count; a Wedding Expert gives the exact quotation for your date, free.' },
+      { q: 'Can we bring our own caterer or decorator to Imperial Garden?', a: 'Yes. Outside caterers are allowed for a fee charged by the venue, and outside decorators are allowed. The venue also has its own kitchen and decoration team.' },
+      { q: 'Are rooms and parking available at Imperial Garden?', a: 'Yes: 2 deluxe AC rooms are complimentary with the wedding, and there is parking for 25 cars. Alcohol is not permitted.' },
+    ],
+  },
   'pre-wedding-shoot-locations-patna-bihar': {
     summary: [
       'In Patna: Ganga ghats, Eco Park, Sanjay Gandhi Biological Park, Gandhi Maidan and Golghar.',

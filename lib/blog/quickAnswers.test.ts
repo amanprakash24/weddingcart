@@ -10,3 +10,9 @@ test('quick answers exist for the top posts only, each complete', () => {
     expect(f.a.length).toBeGreaterThan(40);
   }
 });
+
+test('the Imperial Garden guide has quick answers with no plate price', () => {
+  const a = blogQuickAnswers('imperial-garden-kurji-patna-lawn-banquet-hall')!;
+  expect(a.faqs.length).toBeGreaterThan(3);
+  expect(JSON.stringify(a)).not.toMatch(/₹\s?(850|950|999)/);
+});
