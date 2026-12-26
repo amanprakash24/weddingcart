@@ -95,7 +95,9 @@ const NOISE = [
   /ChunkLoadError|Loading chunk \S+ failed|Failed to load chunk/i, // an old tab after a deploy; reloading fixes it
   /Non-Error promise rejection captured/i,
 ];
-const NOISE_STACK = /(chrome|moz|safari(-web)?)-extension:\/\//i;
+// iabjs:// = the script Instagram's and Facebook's in-app browser injects into every page on Android (26 Dec 2026: "Error
+// invoking postMessage: Java object is gone" when the visitor closes that browser mid-load). Theirs, not ours.
+const NOISE_STACK = /(chrome|moz|safari(-web)?)-extension:\/\/|iabjs:\/\//i;
 
 export function isNoise(report: Pick<SiteErrorReport, 'message' | 'detail'>): boolean {
   const message = report.message ?? '';

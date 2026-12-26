@@ -37,6 +37,9 @@ describe('noise is ignored', () => {
       expect(isNoise({ message })).toBe(true);
     }
     expect(isNoise({ message: 'TypeError: x is undefined', detail: 'at chrome-extension://abc/content.js:1:1' })).toBe(true);
+    // Instagram/Facebook in-app browser on Android (26 Dec 2026)
+    expect(isNoise({ message: 'Error: Error invoking postMessage: Java object is gone', detail: 'Error: Error invoking postMessage: Java object is gone\n    at sendDataToNative (iabjs://navigation_performance_logger_android:1:11722)' })).toBe(true);
+    expect(cleanSiteError({ source: 'BROWSER', message: 'Error invoking postMessage: Java object is gone', location: '/plan', detail: 'at sendBeforeUnloadMessage (iabjs://navigation_performance_logger_android:1:15376)' })).toBeNull();
   });
   test('a real error is kept', () => {
     expect(isNoise({ message: "TypeError: Cannot read properties of undefined (reading 'price')" })).toBe(false);
