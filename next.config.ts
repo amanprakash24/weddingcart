@@ -12,6 +12,13 @@ const nextConfig: NextConfig = {
   // runs .next/standalone/server.js instead of `next start`, so it needs no node_modules.
   output: 'standalone',
   poweredByHeader: false,
+  // The content agent (27 Dec 2026) draws its posts on the server and reads these from disk at run time, so they are
+  // packed with the routes that draw (lib/content/agent/render.tsx).
+  outputFileTracingIncludes: {
+    '/api/cron/content-agent': ['./node_modules/@fontsource/{playfair-display,dm-sans}/files/*-latin-*.woff', './public/logo.png', './public/brand/vivah-os-logo.png'],
+    '/api/admin/content': ['./node_modules/@fontsource/{playfair-display,dm-sans}/files/*-latin-*.woff', './public/logo.png', './public/brand/vivah-os-logo.png'],
+    '/api/admin/content/\\[id\\]': ['./node_modules/@fontsource/{playfair-display,dm-sans}/files/*-latin-*.woff', './public/logo.png', './public/brand/vivah-os-logo.png'],
+  },
   // Security-hardening audit finding (P2) — no security headers were
   // configured anywhere (this file had no headers() block, proxy.ts only
   // does auth redirects). Applied to every route via the catch-all source,

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { contentDeskService } from '@/services/contentDesk.service';
+import { contentAgentService } from '@/services/contentAgent.service';
 import { contentFounder } from '@/lib/content/founder';
 import { handleApiError } from '@/lib/errors';
 import { platformScoped } from '@/lib/ownership/entry';
@@ -10,6 +11,7 @@ import { readJsonBody } from '@/lib/readJsonBody';
 //      · { action: 'approve-week', weekOf } · { action: 'disconnect', platform }.
 // Founder only (lib/content/founder.ts); services/contentDesk.service.ts has the rules.
 const noStore = { 'Cache-Control': 'no-store' };
+export const maxDuration = 300; // "run-agent" writes and draws a post
 
 async function handleGET() {
   const who = await contentFounder();
@@ -36,6 +38,9 @@ async function handlePOST(req: NextRequest) {
         return NextResponse.json({ success: true }, { headers: noStore });
       case 'approve-week':
         return NextResponse.json({ success: true, data: await contentDeskService.approveWeek(body.weekOf, who.userId) }, { headers: noStore });
+      case 'run-agent':
+        if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ success: false, error: 'The drafting agent is not set up yet.' }, { status: 503 });
+        return NextResponse.json({ success: true, data: await (await contentAgentService()).runDaily() }, { headers: noStore });
       case 'disconnect':
         if (body.platform !== 'INSTAGRAM' && body.platform !== 'FACEBOOK') return NextResponse.json({ success: false, error: 'Unknown account' }, { status: 400 });
         await contentDeskService.disconnect(body.platform);

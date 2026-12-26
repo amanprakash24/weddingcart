@@ -15,6 +15,9 @@
     "db:snapshot": "node scripts/db-snapshot.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@fontsource/dm-sans": "^5.3.1",
+    "@fontsource/playfair-display": "^5.3.1",
     "@prisma/adapter-pg": "^7.8.0",
     "@prisma/client": "^7.8.0",
     "@tiptap/extension-image": "^3.23.6",
