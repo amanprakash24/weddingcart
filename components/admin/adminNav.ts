@@ -1,4 +1,4 @@
-import { MapPin, Star, AlertTriangle, Briefcase, CalendarDays, Handshake, Database, FileText, Heart, KeyRound, LayoutDashboard, ListChecks, Receipt, ShieldCheck, Sparkles, Tag, UserRound, Users, UsersRound } from 'lucide-react';
+import { MapPin, Megaphone, Star, AlertTriangle, Briefcase, CalendarDays, Handshake, Database, FileText, Heart, KeyRound, LayoutDashboard, ListChecks, Receipt, ShieldCheck, Sparkles, Tag, UserRound, Users, UsersRound } from 'lucide-react';
 
 // The one admin navigation. Product structure: Today / Leads & Quotes / Weddings / Vendors / Invoices, with everything
 // else under More. Every /admin page renders inside this shell (app/admin/layout.tsx), so the same sidebar (desktop) or
@@ -99,6 +99,10 @@ export const MONEY_CHECK: NavItem = { key: 'money-check', label: 'Money check', 
 
 // Shaadi Shopping's GST number, address and email on its invoices (19 Dec 2026) — founder only, server-enforced.
 export const INVOICE_DETAILS: NavItem = { key: 'invoice-details', label: 'Invoice details', href: '/admin/invoice-details', icon: Receipt, isActive: ({ pathname }) => pathname.startsWith('/admin/invoice-details') };
+
+// Instagram, Facebook and the blog in one queue (26 Dec 2026, services/contentDesk.service.ts) — founder only, server-enforced:
+// it posts publicly in Shaadi Shopping's name.
+export const CONTENT: NavItem = { key: 'content', label: 'Content', href: '/admin/content', icon: Megaphone, isActive: ({ pathname }) => pathname.startsWith('/admin/content') };
 
 export const OUR_TEAM: NavItem = { key: 'our-team', label: 'Our team', href: '/admin/team', icon: UsersRound, isActive: ({ pathname }) => pathname.startsWith('/admin/team') };
 
