@@ -328,7 +328,7 @@ enum SiteErrorSource {
 
 enum ContentChannel {
   INSTAGRAM
-  FACEBOOK // next update (Facebook Login for Pages)
+  FACEBOOK
   BLOG
 }
 
@@ -339,6 +339,13 @@ enum ContentItemStatus {
   PUBLISHED
   FAILED
   CANCELLED
+  REJECTED // the founder said no, with a reason; "Revise" makes a new draft (revisionOfId) and keeps this one
+}
+
+// Whose post it is (27 Dec 2026): Shaadi Shopping (couples and families) or Vivah OS (venues, vendors, wedding businesses).
+enum ContentBrand {
+  SHAADI_SHOPPING
+  VIVAH_OS
 }
 
 // A connected account (Instagram business account now; Facebook Page next), connected by the founder through the
@@ -381,10 +388,20 @@ model ContentItem {
   permalink    String?
   error        String?
   attempts     Int               @default(0)
+  // the daily drafting agent (27 Dec 2026, services/contentAgent.service.ts)
+  brand        ContentBrand      @default(SHAADI_SHOPPING)
+  brief        Json? // the agent's plan for the post: topic, objective, audience, hook, slide text, Reel script… never published
+  batchId      String? // the Instagram and Facebook versions of one idea share it
+  rejectReason String?
+  rejectedAt   DateTime?
+  revisionOfId String? // the rejected item this draft replaces
+  revisionOf   ContentItem?      @relation("ContentRevision", fields: [revisionOfId], references: [id], onDelete: SetNull)
+  revisions    ContentItem[]     @relation("ContentRevision")
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
 
   @@index([status, scheduledFor])
+  @@index([batchId])
   @@index([channel, status])
   @@map("content_items")
 }

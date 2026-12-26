@@ -41,6 +41,7 @@ function publicItem(i: ContentItemWithBlog) {
     id: i.id, channel: i.channel, caption: i.caption, imageUrls: i.imageUrls, videoUrl: i.videoUrl, status: i.status,
     scheduledFor: i.scheduledFor, note: i.note, createdBy: i.createdBy, approvedAt: i.approvedAt, publishedAt: i.publishedAt,
     permalink: i.permalink, error: i.error, createdAt: i.createdAt,
+    brand: i.brand, brief: i.brief, batchId: i.batchId, rejectReason: i.rejectReason, rejectedAt: i.rejectedAt, revisionOfId: i.revisionOfId,
     needsUpload: i.channel !== 'BLOG' && needsUpload(i),
     blog: i.blog ? { id: i.blog.id, slug: i.blog.slug, title: i.blog.title, status: i.blog.status } : null,
   };
@@ -143,6 +144,7 @@ export function createContentDeskService(deps: ContentDeskDeps) {
         instagram: { configured: !!deps.instagramConfig(), account: ig ? { name: ig.name, connectedAt: ig.connectedAt, tokenExpiresAt: ig.tokenExpiresAt } : null },
         facebook: { configured: !!deps.facebookConfig(), account: page ? { name: page.name, connectedAt: page.connectedAt } : null },
         blogDrafts: await deps.repo.unscheduledBlogDrafts(),
+        agent: { configured: !!process.env.ANTHROPIC_API_KEY },
       };
     },
 
@@ -288,6 +290,13 @@ export function createContentDeskService(deps: ContentDeskDeps) {
 
     async unapprove(id: string): Promise<void> {
       if (!(await deps.repo.updateIf(id, ['APPROVED'], { status: 'DRAFT', approvedAt: null, approvedById: null }))) throw new ValidationError('This item is not waiting to be published.');
+    },
+
+    /** "Reject": the founder says no, with a reason (the agent uses it to write a new version). */
+    async reject(id: string, reason: unknown): Promise<void> {
+      const r = typeof reason === 'string' ? reason.trim().slice(0, 500) : '';
+      if (r.length < 3) throw new ValidationError('Say what is wrong, so the next version can fix it.');
+      if (!(await deps.repo.updateIf(id, ['DRAFT', 'APPROVED', 'FAILED'], { status: 'REJECTED', rejectReason: r, rejectedAt: deps.now(), approvedAt: null, approvedById: null }))) throw new ValidationError('This item can no longer be rejected.');
     },
 
     async cancel(id: string): Promise<void> {

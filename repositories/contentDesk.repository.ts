@@ -47,7 +47,7 @@ export const contentDeskRepository = {
 
   async listItems(): Promise<ContentItemWithBlog[]> {
     const open = await prisma.contentItem.findMany({ where: { status: { in: ['DRAFT', 'APPROVED', 'PUBLISHING', 'FAILED'] } }, include: withBlog, orderBy: [{ scheduledFor: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }], take: 300 });
-    const done = await prisma.contentItem.findMany({ where: { status: { in: ['PUBLISHED', 'CANCELLED'] } }, include: withBlog, orderBy: { updatedAt: 'desc' }, take: 40 });
+    const done = await prisma.contentItem.findMany({ where: { status: { in: ['PUBLISHED', 'CANCELLED', 'REJECTED'] } }, include: withBlog, orderBy: { updatedAt: 'desc' }, take: 40 });
     return [...open, ...done] as ContentItemWithBlog[];
   },
 
@@ -84,6 +84,46 @@ export const contentDeskRepository = {
 
   async publishedSince(channel: ContentChannel, since: Date): Promise<number> {
     return prisma.contentItem.count({ where: { channel, status: 'PUBLISHED', publishedAt: { gte: since } } });
+  },
+
+  // ---- the daily drafting agent (27 Dec 2026, services/contentAgent.service.ts) ----
+
+  /** The agent's most recent drafts (to vary the topic, palette and layout, and not repeat a title). */
+  async recentAgentItems(createdBy: string, take: number): Promise<{ brief: Prisma.JsonValue; createdAt: Date; batchId: string | null }[]> {
+    return prisma.contentItem.findMany({ where: { createdBy, channel: 'INSTAGRAM' }, select: { brief: true, createdAt: true, batchId: true }, orderBy: { createdAt: 'desc' }, take });
+  },
+
+  async createdSince(createdBy: string, since: Date): Promise<number> {
+    return prisma.contentItem.count({ where: { createdBy, createdAt: { gte: since }, revisionOfId: null } });
+  },
+
+  async batchItems(batchId: string): Promise<ContentItemWithBlog[]> {
+    return prisma.contentItem.findMany({ where: { batchId }, include: withBlog }) as Promise<ContentItemWithBlog[]>;
+  },
+
+  /** Every venue and vendor name we list, so a draft never names one. */
+  async listedNames(): Promise<string[]> {
+    const rows = await prisma.vendor.findMany({ select: { name: true }, take: 5000 });
+    return [...new Set(rows.map((r) => r.name).filter(Boolean))];
+  },
+
+  async founderIds(): Promise<string[]> {
+    const rows = await prisma.userRole.findMany({ where: { role: 'SUPER_ADMIN' }, select: { userId: true } });
+    return [...new Set(rows.map((r) => r.userId))];
+  },
+
+  /** An in-app notification (the admin bell) for each founder. Titles start with "Content:" so the bell can find them. */
+  async notify(userIds: string[], title: string, body: string): Promise<void> {
+    if (userIds.length === 0) return;
+    await prisma.notification.createMany({ data: userIds.map((userId) => ({ userId, channel: 'IN_APP' as const, title: `Content: ${title}`, body, status: 'SENT' as const, sentAt: new Date() })) });
+  },
+
+  async unreadContentNotifications(userId: string): Promise<{ id: string; title: string; body: string; createdAt: Date }[]> {
+    return prisma.notification.findMany({ where: { userId, channel: 'IN_APP', readAt: null, title: { startsWith: 'Content:' } }, select: { id: true, title: true, body: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 20 });
+  },
+
+  async markContentNotificationsRead(userId: string): Promise<void> {
+    await prisma.notification.updateMany({ where: { userId, channel: 'IN_APP', readAt: null, title: { startsWith: 'Content:' } }, data: { readAt: new Date(), status: 'READ' } });
   },
 
   /** An item stuck in PUBLISHING (the run stopped half way) for 30 minutes or more is marked FAILED to be looked at. */
