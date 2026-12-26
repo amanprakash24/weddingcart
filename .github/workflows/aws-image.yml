@@ -1,0 +1,43 @@
+# Builds the production image and pushes it to the shaadishopping ECR repository in Mumbai (infra/aws/README.md step 5).
+# Started by hand only (Actions → "AWS image" → Run workflow); nothing here deploys or touches the live Vercel site.
+# AWS access is short-lived (GitHub OIDC → the shaadishopping-github-deploy role): no AWS keys are stored in GitHub.
+# Needs, in the repo's "aws-production" environment: variable AWS_DEPLOY_ROLE_ARN (foundation output GitHubDeployRoleArn),
+# variable ECR_REPOSITORY_URI (output ImageRepositoryUri), and secret BUILD_DATABASE_URL (the build prerenders venue and
+# category pages from real data, as the Vercel build does today; until cutover that is today's live database), plus the
+# public analytics IDs as variables NEXT_PUBLIC_GA_MEASUREMENT_ID / NEXT_PUBLIC_GOOGLE_ADS_CONVERSION_ID / _LABEL
+# (same values as in Vercel; they are public, built into the page).
+name: AWS image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # for the OIDC token only
+
+jobs:
+  push:
+    name: Build and push to ECR
+    runs-on: ubuntu-latest
+    environment: aws-production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+      - uses: aws-actions/amazon-ecr-login@v2
+      - name: Build and push (tag = commit)
+        env:
+          DATABASE_URL: ${{ secrets.BUILD_DATABASE_URL }}
+          IMAGE: ${{ vars.ECR_REPOSITORY_URI }}:${{ github.sha }}
+        run: |
+          DOCKER_BUILDKIT=1 docker build --secret id=database_url,env=DATABASE_URL \
+            --build-arg NEXT_PUBLIC_SITE_URL=https://www.shaadishopping.com \
+            --build-arg NEXT_PUBLIC_GA_MEASUREMENT_ID="${{ vars.NEXT_PUBLIC_GA_MEASUREMENT_ID }}" \
+            --build-arg NEXT_PUBLIC_GOOGLE_ADS_CONVERSION_ID="${{ vars.NEXT_PUBLIC_GOOGLE_ADS_CONVERSION_ID }}" \
+            --build-arg NEXT_PUBLIC_GOOGLE_ADS_CONVERSION_LABEL="${{ vars.NEXT_PUBLIC_GOOGLE_ADS_CONVERSION_LABEL }}" \
+            -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "### Pushed \`$IMAGE\`" >> "$GITHUB_STEP_SUMMARY"

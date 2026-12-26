@@ -1,0 +1,249 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Shaadi Shopping on AWS, Phase 2 foundation (docs/deployment/aws-migration-plan.md): budget alarm, private PostgreSQL 17
+  (deletion protection, 7-day backups, encrypted), container registry, app secrets, the roles ECS Express Mode needs, and a
+  GitHub deploy role with no long-lived keys. Region: ap-south-1 (Mumbai). Creates nothing the live site uses until cutover.
+
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: The account's default VPC (Express Mode puts its load balancer in the default VPC's public subnets).
+  VpcCidr:
+    Type: String
+    Default: 172.31.0.0/16
+    Description: The default VPC's CIDR. The app accepts traffic only from inside the VPC (its load balancer).
+  SubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: At least two default-VPC subnets in different zones (for the database subnet group).
+  BudgetEmail:
+    Type: String
+    Description: Who gets the budget alarm email. Entered when the stack is created; not stored in the repo.
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 80
+  GitHubRepo:
+    Type: String
+    Default: amanprakash24/weddingcart
+  CreateGitHubOidcProvider:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+    Description: 'false if this account already has the token.actions.githubusercontent.com identity provider.'
+
+Conditions:
+  MakeOidcProvider: !Equals [!Ref CreateGitHubOidcProvider, 'true']
+
+Resources:
+  # ---- Cost ----
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: shaadishopping-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref MonthlyBudgetUsd, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref BudgetEmail }]
+        - Notification: { NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref BudgetEmail }]
+
+  # ---- Network rules ----
+  AppSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Shaadi Shopping app tasks. Port 3000 only from inside the VPC (the Express Mode load balancer).
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 3000, ToPort: 3000, CidrIp: !Ref VpcCidr, Description: load balancer to app }
+      Tags: [{ Key: Name, Value: shaadishopping-app }]
+
+  DatabaseSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Shaadi Shopping database. PostgreSQL only from the app tasks; never from the internet.
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref AppSecurityGroup, Description: app to database }
+      Tags: [{ Key: Name, Value: shaadishopping-db }]
+
+  # ---- Database ----
+  DatabaseSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Shaadi Shopping database subnets
+      SubnetIds: !Ref SubnetIds
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    # The Supabase production project was lost to a deletion (27 Sep 2026): this database can only be removed on purpose,
+    # and even then CloudFormation keeps a final snapshot.
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      DBInstanceIdentifier: shaadishopping
+      Engine: postgres
+      EngineVersion: '17'
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: '20'
+      MaxAllocatedStorage: 100
+      StorageType: gp3
+      StorageEncrypted: true
+      MultiAZ: false
+      PubliclyAccessible: false
+      DeletionProtection: true
+      BackupRetentionPeriod: 7
+      PreferredBackupWindow: '20:30-21:00' # 02:00–02:30 IST
+      PreferredMaintenanceWindow: 'sun:21:30-sun:22:00' # Mon 03:00 IST
+      CopyTagsToSnapshot: true
+      AutoMinorVersionUpgrade: true
+      DBName: shaadishopping
+      MasterUsername: shaadi_admin
+      ManageMasterUserPassword: true # RDS keeps the password in Secrets Manager and rotates it; nobody types it
+      DBSubnetGroupName: !Ref DatabaseSubnetGroup
+      VPCSecurityGroups: [!Ref DatabaseSecurityGroup]
+      EnableCloudwatchLogsExports: [postgresql]
+      Tags: [{ Key: app, Value: shaadishopping }]
+
+  # The app's own database login (shaadi_app), created by infra/aws/copy-data.sh. RDS rotates the master password, so the app
+  # never uses it. No punctuation, so the password can sit in DATABASE_URL as is.
+  DatabaseAppLogin:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: shaadishopping/db-app
+      Description: Password of the shaadi_app database login (copy it into DATABASE_URL and DIRECT_URL in shaadishopping/app).
+      GenerateSecretString:
+        SecretStringTemplate: '{"username":"shaadi_app"}'
+        GenerateStringKey: password
+        PasswordLength: 40
+        ExcludePunctuation: true
+
+  Cluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: shaadishopping
+      ClusterSettings: [{ Name: containerInsights, Value: disabled }]
+
+  CopyDataLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /shaadishopping/copy-data
+      RetentionInDays: 30
+
+  # ---- Images ----
+  ImageRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: shaadishopping
+      ImageScanningConfiguration: { ScanOnPush: true }
+      ImageTagMutability: IMMUTABLE
+      EncryptionConfiguration: { EncryptionType: AES256 }
+      LifecyclePolicy:
+        LifecyclePolicyText: |
+          {"rules":[{"rulePriority":1,"description":"keep the last 20 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":20},"action":{"type":"expire"}}]}
+
+  # ---- App secrets ----
+  # Values are put in by the account owner in the Secrets Manager console (never in chat, the repo or a command line).
+  # NEXTAUTH_SECRET is generated here. BANK_ACCOUNT_ENCRYPTION_KEY must be the SAME value as today, or stored bank details
+  # cannot be read. DATABASE_URL is written once the database exists (infra/aws/README.md, step 3).
+  AppSecrets:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: shaadishopping/app
+      Description: >-
+        Shaadi Shopping runtime settings, one JSON key per environment variable (infra/aws/service.yml reads each key).
+        Replace every FILL_ME with today's value from Vercel before the first deploy; BANK_ACCOUNT_ENCRYPTION_KEY must match.
+      GenerateSecretString:
+        SecretStringTemplate: '{"DATABASE_URL":"FILL_ME","DIRECT_URL":"FILL_ME","BANK_ACCOUNT_ENCRYPTION_KEY":"FILL_ME","VENDOR_RESUME_SECRET":"FILL_ME","CLOUDINARY_CLOUD_NAME":"FILL_ME","CLOUDINARY_API_KEY":"FILL_ME","CLOUDINARY_API_SECRET":"FILL_ME","WHATSAPP_PHONE_NUMBER_ID":"FILL_ME","WHATSAPP_ACCESS_TOKEN":"FILL_ME","WHATSAPP_OTP_TEMPLATE":"FILL_ME","WHATSAPP_OTP_TEMPLATE_LANGUAGE":"FILL_ME","WHATSAPP_ADMIN_PHONE":"FILL_ME","RAZORPAY_KEY_ID":"FILL_ME","RAZORPAY_KEY_SECRET":"FILL_ME","RAZORPAY_WEBHOOK_SECRET":"FILL_ME","SHAADI_UPI_ID":"FILL_ME","SHAADI_UPI_NAME":"FILL_ME","EXPERT_NAME":"FILL_ME","SOURCE_DATABASE_URL":"FILL_ME"}'
+        GenerateStringKey: NEXTAUTH_SECRET
+        PasswordLength: 48
+        ExcludePunctuation: true
+
+  # ---- Roles for ECS Express Mode ----
+  TaskExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: shaadishopping-task-execution
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{ Effect: Allow, Principal: { Service: ecs-tasks.amazonaws.com }, Action: sts:AssumeRole }]
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy]
+      Policies:
+        - PolicyName: read-app-secrets
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                # the app reads its settings; the one-off copy task (infra/aws/run-copy.sh) also reads the two database logins
+                Resource: [!Ref AppSecrets, !Ref DatabaseAppLogin, !GetAtt Database.MasterUserSecret.SecretArn]
+
+  InfrastructureRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: shaadishopping-express-infrastructure
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - { Sid: AllowAccessInfrastructureForECSExpressServices, Effect: Allow, Principal: { Service: ecs.amazonaws.com }, Action: sts:AssumeRole }
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/service-role/AmazonECSInfrastructureRoleforExpressGatewayServices]
+
+  # ---- GitHub deploys without stored keys (Phase 3 uses this; Phase 2 only pushes images) ----
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: MakeOidcProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  GitHubDeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: shaadishopping-github-deploy
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: !Sub 'arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com' }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              StringLike:
+                # only workflows running on main (or the aws-deploy environment), never pull requests
+                token.actions.githubusercontent.com:sub:
+                  - !Sub 'repo:${GitHubRepo}:ref:refs/heads/main'
+                  - !Sub 'repo:${GitHubRepo}:environment:aws-production'
+      Policies:
+        - PolicyName: push-images
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - { Effect: Allow, Action: ecr:GetAuthorizationToken, Resource: '*' }
+              - Effect: Allow
+                Action: [ecr:BatchCheckLayerAvailability, ecr:CompleteLayerUpload, ecr:InitiateLayerUpload, ecr:PutImage, ecr:UploadLayerPart, ecr:BatchGetImage, ecr:DescribeImages]
+                Resource: !GetAtt ImageRepository.Arn
+
+Outputs:
+  ClusterName:
+    Value: !Ref Cluster
+  DatabaseAppLoginArn:
+    Value: !Ref DatabaseAppLogin
+  DatabaseEndpoint:
+    Value: !GetAtt Database.Endpoint.Address
+  DatabaseMasterSecretArn:
+    Description: RDS-managed secret with the database username and password (used once to write DATABASE_URL).
+    Value: !GetAtt Database.MasterUserSecret.SecretArn
+  ImageRepositoryUri:
+    Value: !GetAtt ImageRepository.RepositoryUri
+  AppSecretsArn:
+    Value: !Ref AppSecrets
+  AppSecurityGroupId:
+    Value: !Ref AppSecurityGroup
+  TaskExecutionRoleArn:
+    Value: !GetAtt TaskExecutionRole.Arn
+  InfrastructureRoleArn:
+    Value: !GetAtt InfrastructureRole.Arn
+  GitHubDeployRoleArn:
+    Value: !GetAtt GitHubDeployRole.Arn
