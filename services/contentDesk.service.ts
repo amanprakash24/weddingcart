@@ -2,6 +2,7 @@ import { contentDeskRepository, type ContentItemWithBlog } from '@/repositories/
 import { blogService } from '@/services/blog.service';
 import { encryptField, decryptField } from '@/lib/crypto/encryption';
 import * as ig from '@/lib/instagram/api';
+import * as fb from '@/lib/facebook/api';
 import { checkPost, fromIndiaLocal, instagramPhotoUrl, needsUpload, parsePastedPosts, readChannels, reelVideoUrl, type SocialChannel } from '@/lib/content/post';
 import { ValidationError } from '@/lib/errors';
 import { SITE_URL } from '@/lib/site/siteUrl';
@@ -10,8 +11,8 @@ import type { ContentChannel, SocialAccount } from '@/generated/prisma/client';
 // The content desk (26 Dec 2026), founder only (/admin/content): one queue for Instagram, Facebook and the blog.
 //
 //  - Accounts: the founder connects each one on the platform's own sign-in page; tokens are stored encrypted and never
-//    sent to a browser. Instagram now; Facebook Page in the next update (its items can be drafted and approved already,
-//    and wait until it is connected).
+//    sent to a browser. Instagram (26 Dec) and the Facebook Page (27 Dec); approved items for an account that is not
+//    connected wait until it is.
 //  - Items are DRAFTs until the founder approves them — one at a time or the whole week at once (decision of 26 Dec).
 //    A social post with no photo or video yet "needs your upload" and cannot be approved.
 //  - Publishing: approved items whose time has come go out on the scheduled run (GET /api/cron/content, every 15
@@ -20,6 +21,8 @@ import type { ContentChannel, SocialAccount } from '@/generated/prisma/client';
 
 export type ContentDeskDeps = {
   instagramConfig: () => ig.InstagramConfig | null;
+  facebookConfig: () => fb.FacebookConfig | null;
+  facebook: { pagesFromCode: typeof fb.pagesFromCode; publishPost: typeof fb.publishPost };
   cloudName: () => string | null;
   now: () => Date;
   instagram: { exchangeCode: typeof ig.exchangeCode; refreshToken: typeof ig.refreshToken; whoAmI: typeof ig.whoAmI; publishPost: typeof ig.publishPost };
@@ -31,7 +34,7 @@ export type ContentDeskDeps = {
 
 const REFRESH_AFTER_DAYS = 7;
 const CHANNEL_NAMES: Record<ContentChannel, string> = { INSTAGRAM: 'Instagram', FACEBOOK: 'Facebook', BLOG: 'Blog' };
-const PUBLISHABLE: ContentChannel[] = ['INSTAGRAM', 'BLOG']; // Facebook: next update
+const PUBLISHABLE: ContentChannel[] = ['INSTAGRAM', 'FACEBOOK', 'BLOG'];
 
 function publicItem(i: ContentItemWithBlog) {
   return {
@@ -102,8 +105,18 @@ export function createContentDeskService(deps: ContentDeskDeps) {
           }
           throw err;
         }
+      } else if (item.channel === 'FACEBOOK') {
+        const account = await deps.repo.connectedAccount('FACEBOOK');
+        if (!account?.accessTokenEnc) throw new ValidationError('Connect Facebook first.');
+        const cloud = deps.cloudName();
+        const photoUrls = item.imageUrls.map((u) => instagramPhotoUrl(u, cloud)).filter((u): u is string => !!u);
+        const videoUrl = item.videoUrl ? reelVideoUrl(item.videoUrl, cloud) : null;
+        if (photoUrls.length !== item.imageUrls.length || (item.videoUrl && !videoUrl)) throw new ValidationError('A photo or video is not one of our uploads.');
+        const r = await deps.facebook.publishPost({ pageId: account.externalId, token: deps.decrypt(account.accessTokenEnc), photoUrls, videoUrl, caption: item.caption });
+        externalId = r.postId;
+        permalink = r.permalink;
       } else {
-        throw new ValidationError(`${CHANNEL_NAMES[item.channel]} posting comes in the next update.`);
+        throw new ValidationError(`${CHANNEL_NAMES[item.channel]} cannot be posted yet.`);
       }
       await deps.repo.updateIf(item.id, ['PUBLISHING'], { status: 'PUBLISHED', publishedAt: deps.now(), externalId, permalink, error: null });
       return { ok: true, permalink };
@@ -125,9 +138,10 @@ export function createContentDeskService(deps: ContentDeskDeps) {
     async status() {
       const accounts = await deps.repo.connectedAccounts();
       const ig = accounts.find((a) => a.platform === 'INSTAGRAM');
+      const page = accounts.find((a) => a.platform === 'FACEBOOK');
       return {
         instagram: { configured: !!deps.instagramConfig(), account: ig ? { name: ig.name, connectedAt: ig.connectedAt, tokenExpiresAt: ig.tokenExpiresAt } : null },
-        facebook: { available: false as const },
+        facebook: { configured: !!deps.facebookConfig(), account: page ? { name: page.name, connectedAt: page.connectedAt } : null },
         blogDrafts: await deps.repo.unscheduledBlogDrafts(),
       };
     },
@@ -146,6 +160,21 @@ export function createContentDeskService(deps: ContentDeskDeps) {
       const me = await deps.instagram.whoAmI(t.token);
       await deps.repo.saveConnection({ platform: 'INSTAGRAM', externalId: me.igUserId || t.igUserId, name: `@${me.username}`, accessTokenEnc: deps.encrypt(t.token), tokenExpiresAt: t.expiresAt, connectedById: founderId });
       return { name: `@${me.username}` };
+    },
+
+    facebookAuthorizeUrl(state: string): string {
+      const config = deps.facebookConfig();
+      if (!config) throw new ValidationError('Facebook is not set up on the server yet (FACEBOOK_APP_ID / FACEBOOK_APP_SECRET).');
+      return fb.authorizeUrl(config, state);
+    },
+
+    /** The Page the founder allowed becomes the one we post to; its Page token is stored encrypted (it does not expire). */
+    async connectFacebook(code: string, founderId: string | null): Promise<{ name: string }> {
+      const config = deps.facebookConfig();
+      if (!config) throw new ValidationError('Facebook is not set up on the server yet.');
+      const page = fb.pickPage(await deps.facebook.pagesFromCode(config, code));
+      await deps.repo.saveConnection({ platform: 'FACEBOOK', externalId: page.id, name: page.name, accessTokenEnc: deps.encrypt(page.token), tokenExpiresAt: null, connectedById: founderId });
+      return { name: page.name };
     },
 
     async disconnect(platform: ContentChannel): Promise<void> {
@@ -269,7 +298,7 @@ export function createContentDeskService(deps: ContentDeskDeps) {
     async publishNow(id: string): Promise<{ permalink: string | null; waiting: boolean }> {
       const item = await deps.repo.findItem(id);
       if (!item || item.status !== 'APPROVED') throw new ValidationError('Approve it first.');
-      if (!PUBLISHABLE.includes(item.channel)) throw new ValidationError(`${CHANNEL_NAMES[item.channel]} posting comes in the next update. This post stays approved and goes out once it is connected.`);
+      if (!PUBLISHABLE.includes(item.channel)) throw new ValidationError(`${CHANNEL_NAMES[item.channel]} cannot be posted yet.`);
       if (item.channel === 'INSTAGRAM' && (await deps.repo.publishedSince('INSTAGRAM', new Date(deps.now().getTime() - 86_400_000))) >= ig.DAILY_POST_LIMIT) {
         throw new ValidationError('Instagram allows 50 posts a day from the API. Try tomorrow.');
       }
@@ -283,7 +312,9 @@ export function createContentDeskService(deps: ContentDeskDeps) {
     async runDue(): Promise<{ published: number; failed: number; waiting: number }> {
       await deps.repo.releaseStuck(new Date(deps.now().getTime() - 30 * 60_000));
       const igAccount = await deps.repo.connectedAccount('INSTAGRAM');
-      const channels = PUBLISHABLE.filter((c) => c !== 'INSTAGRAM' || igAccount);
+      const fbAccount = await deps.repo.connectedAccount('FACEBOOK');
+      // approved items for an account that is not connected stay approved and wait
+      const channels = PUBLISHABLE.filter((c) => (c !== 'INSTAGRAM' || igAccount) && (c !== 'FACEBOOK' || fbAccount));
       const due = await deps.repo.dueItems(deps.now(), channels, 4);
       let published = 0;
       let failed = 0;
@@ -310,8 +341,18 @@ function instagramConfig(): ig.InstagramConfig | null {
   return { appId, appSecret, redirectUri: `${SITE_URL.replace(/\/$/, '')}/api/admin/content/instagram/callback` };
 }
 
+function facebookConfig(): fb.FacebookConfig | null {
+  const appId = process.env.FACEBOOK_APP_ID;
+  const appSecret = process.env.FACEBOOK_APP_SECRET;
+  if (!appId || !appSecret) return null;
+  // must match, exactly, a "Valid OAuth Redirect URI" in the Meta app's Facebook Login for Business settings
+  return { appId, appSecret, redirectUri: `${SITE_URL.replace(/\/$/, '')}/api/admin/content/facebook/callback` };
+}
+
 export const contentDeskService = createContentDeskService({
   instagramConfig,
+  facebookConfig,
+  facebook: { pagesFromCode: fb.pagesFromCode, publishPost: fb.publishPost },
   cloudName: () => process.env.CLOUDINARY_CLOUD_NAME || null,
   now: () => new Date(),
   instagram: { exchangeCode: ig.exchangeCode, refreshToken: ig.refreshToken, whoAmI: ig.whoAmI, publishPost: ig.publishPost },

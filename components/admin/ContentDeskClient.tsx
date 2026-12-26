@@ -19,7 +19,7 @@ interface Item {
 }
 interface DeskData {
   instagram: { configured: boolean; account: { name: string; connectedAt: string; tokenExpiresAt: string | null } | null };
-  facebook: { available: false };
+  facebook: { configured: boolean; account: { name: string; connectedAt: string } | null };
   blogDrafts: { id: string; title: string; slug: string }[];
   items: Item[];
 }
@@ -395,9 +395,9 @@ export default function ContentDeskClient({ notice }: { notice: { connected?: st
       setWeekBusy(false);
     }
   };
-  const disconnect = async () => {
-    if (!window.confirm('Disconnect Instagram? Approved posts wait until it is connected again.')) return;
-    await call('/api/admin/content', 'POST', { action: 'disconnect', platform: 'INSTAGRAM' }).catch(() => undefined);
+  const disconnect = async (platform: 'INSTAGRAM' | 'FACEBOOK') => {
+    if (!window.confirm(`Disconnect ${platform === 'INSTAGRAM' ? 'Instagram' : 'the Facebook Page'}? Approved posts wait until it is connected again.`)) return;
+    await call('/api/admin/content', 'POST', { action: 'disconnect', platform }).catch(() => undefined);
     await load();
   };
 
@@ -419,7 +419,7 @@ export default function ContentDeskClient({ notice }: { notice: { connected?: st
             <>
               <p className="mt-1 text-sm font-semibold text-gray-900">{ig.account.name}</p>
               <p className="text-xs text-gray-500">Connected. It stays connected on its own.</p>
-              <button type="button" onClick={disconnect} className="mt-2 text-xs font-semibold text-red-700">Disconnect</button>
+              <button type="button" onClick={() => disconnect('INSTAGRAM')} className="mt-2 text-xs font-semibold text-red-700">Disconnect</button>
             </>
           ) : ig?.configured ? (
             // a full page visit (not a client-side link): the server sends the browser on to Instagram's own sign-in page
@@ -430,7 +430,18 @@ export default function ContentDeskClient({ notice }: { notice: { connected?: st
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Facebook Page</p>
-          <p className="mt-1 text-xs text-gray-600">Coming in the next update. You can already draft and approve Facebook posts; they go out once the Page is connected.</p>
+          {!data ? <p className="mt-1 text-sm text-gray-400">Loading…</p> : data.facebook.account ? (
+            <>
+              <p className="mt-1 text-sm font-semibold text-gray-900">{data.facebook.account.name}</p>
+              <p className="text-xs text-gray-500">Connected. Approved Facebook posts go out at their time.</p>
+              <button type="button" onClick={() => disconnect('FACEBOOK')} className="mt-2 text-xs font-semibold text-red-700">Disconnect</button>
+            </>
+          ) : data.facebook.configured ? (
+            // a full page visit: the server sends the browser on to Facebook's own sign-in page
+            <button type="button" onClick={() => window.location.assign('/api/admin/content/facebook/connect')} className="mt-2 inline-flex rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white">Connect Facebook Page</button>
+          ) : (
+            <p className="mt-1 text-xs text-gray-600">Waiting for Facebook to be set up on the server. Approved Facebook posts wait until the Page is connected.</p>
+          )}
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Blog</p>

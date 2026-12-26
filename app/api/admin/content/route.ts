@@ -37,8 +37,8 @@ async function handlePOST(req: NextRequest) {
       case 'approve-week':
         return NextResponse.json({ success: true, data: await contentDeskService.approveWeek(body.weekOf, who.userId) }, { headers: noStore });
       case 'disconnect':
-        if (body.platform !== 'INSTAGRAM') return NextResponse.json({ success: false, error: 'Unknown account' }, { status: 400 });
-        await contentDeskService.disconnect('INSTAGRAM');
+        if (body.platform !== 'INSTAGRAM' && body.platform !== 'FACEBOOK') return NextResponse.json({ success: false, error: 'Unknown account' }, { status: 400 });
+        await contentDeskService.disconnect(body.platform);
         return NextResponse.json({ success: true }, { headers: noStore });
       default:
         return NextResponse.json({ success: false, error: 'Unknown action' }, { status: 400 });

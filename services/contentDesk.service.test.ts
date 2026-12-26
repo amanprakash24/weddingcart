@@ -11,7 +11,7 @@ const VIDEO = 'https://res.cloudinary.com/ourcloud/video/upload/v1/content/lawn.
 function fakeRepo() {
   const items = new Map<string, ContentItemWithBlog>();
   const blogs = new Map([['b1', { id: 'b1', title: 'Venue guide', slug: 'venue-guide', coverImage: '', status: 'DRAFT' as 'DRAFT' | 'PUBLISHED' }]]);
-  let ig: SocialAccount | null = null;
+  const acc = new Map<string, SocialAccount>();
   let n = 0;
   const savedTokens: string[] = [];
   const blogOf = (id: string | null) => {
@@ -19,11 +19,11 @@ function fakeRepo() {
     return b ? { id: b.id, slug: b.slug, title: b.title, status: b.status } : null;
   };
   const repo = {
-    async connectedAccount(p: string) { return p === 'INSTAGRAM' && ig && !ig.disconnectedAt && ig.accessTokenEnc ? ig : null; },
-    async connectedAccounts() { return ig && !ig.disconnectedAt ? [ig] : []; },
-    async saveConnection(d: Record<string, unknown>) { ig = { id: 'acc', tokenSavedAt: NOW, connectedAt: NOW, disconnectedAt: null, updatedAt: NOW, ...d } as SocialAccount; return ig; },
-    async saveToken(_id: string, enc: string, exp: Date) { savedTokens.push(enc); if (ig) ig = { ...ig, accessTokenEnc: enc, tokenExpiresAt: exp, tokenSavedAt: NOW }; },
-    async disconnect() { if (ig) ig = { ...ig, disconnectedAt: NOW, accessTokenEnc: null }; return 1; },
+    async connectedAccount(p: string) { const a = acc.get(p); return a && !a.disconnectedAt && a.accessTokenEnc ? a : null; },
+    async connectedAccounts() { return [...acc.values()].filter((a) => !a.disconnectedAt); },
+    async saveConnection(d: Record<string, unknown>) { const a = { id: `acc-${d.platform}`, tokenSavedAt: NOW, connectedAt: NOW, disconnectedAt: null, updatedAt: NOW, ...d } as SocialAccount; acc.set(a.platform, a); return a; },
+    async saveToken(id: string, enc: string, exp: Date) { savedTokens.push(enc); for (const [k, a] of acc) if (a.id === id) acc.set(k, { ...a, accessTokenEnc: enc, tokenExpiresAt: exp, tokenSavedAt: NOW }); },
+    async disconnect(p: string) { const a = acc.get(p); if (a) acc.set(p, { ...a, disconnectedAt: NOW, accessTokenEnc: null }); return 1; },
     async createItems(rows: Record<string, unknown>[]) {
       for (const r of rows) {
         const id = `i${++n}`;
@@ -50,7 +50,9 @@ function fakeRepo() {
   };
   return {
     repo, items, blogs, savedTokens,
-    connect: (a: Partial<SocialAccount> = {}) => { ig = { id: 'acc', platform: 'INSTAGRAM', externalId: '17841', name: '@shaadishopping', accessTokenEnc: 'enc:tok', tokenExpiresAt: new Date('2027-02-01'), tokenSavedAt: NOW, connectedById: null, connectedAt: NOW, disconnectedAt: null, updatedAt: NOW, ...a } as SocialAccount; },
+    accounts: acc,
+    connectPage: () => { acc.set('FACEBOOK', { id: 'acc-FACEBOOK', platform: 'FACEBOOK', externalId: 'page1', name: 'Shaadi Shopping', accessTokenEnc: 'enc:ptok', tokenExpiresAt: null, tokenSavedAt: NOW, connectedById: null, connectedAt: NOW, disconnectedAt: null, updatedAt: NOW } as SocialAccount); },
+    connect: (a: Partial<SocialAccount> = {}) => { acc.set('INSTAGRAM', { id: 'acc', platform: 'INSTAGRAM', externalId: '17841', name: '@shaadishopping', accessTokenEnc: 'enc:tok', tokenExpiresAt: new Date('2027-02-01'), tokenSavedAt: NOW, connectedById: null, connectedAt: NOW, disconnectedAt: null, updatedAt: NOW, ...a } as SocialAccount); },
   };
 }
 
@@ -58,8 +60,14 @@ function setup(over: Partial<ContentDeskDeps['instagram']> = {}) {
   const f = fakeRepo();
   const posted: { photoUrls: string[]; videoUrl?: string | null; caption: string; containerId?: string | null }[] = [];
   const publishedBlogs: string[] = [];
+  const fbPosted: { pageId: string; token: string; photoUrls: string[]; videoUrl?: string | null; caption: string }[] = [];
   const deps: ContentDeskDeps = {
     instagramConfig: () => ({ appId: 'app', appSecret: 'secret', redirectUri: 'https://x.test/cb' }),
+    facebookConfig: () => ({ appId: 'fbapp', appSecret: 'fbsecret', redirectUri: 'https://x.test/fbcb' }),
+    facebook: {
+      pagesFromCode: async () => [{ id: 'old', name: 'Someone else', token: 'x', canPost: false }, { id: 'page1', name: 'Shaadi Shopping', token: 'ptok', canPost: true }],
+      publishPost: async (i) => { fbPosted.push(i); return { postId: 'page1_99', permalink: 'https://www.facebook.com/page1/posts/99' }; },
+    },
     cloudName: () => 'ourcloud',
     now: () => NOW,
     instagram: {
@@ -74,7 +82,7 @@ function setup(over: Partial<ContentDeskDeps['instagram']> = {}) {
     encrypt: (s) => `enc:${s}`,
     decrypt: (s) => s.replace(/^enc:/, ''),
   };
-  return { svc: createContentDeskService(deps), ...f, posted, publishedBlogs };
+  return { svc: createContentDeskService(deps), ...f, posted, publishedBlogs, fbPosted };
 }
 const team = { id: null, name: 'Team' };
 
@@ -164,15 +172,31 @@ describe('approving and publishing', () => {
     expect(items.get('i1')?.permalink).toMatch(/\/blog\/venue-guide$/);
   });
 
-  test('Facebook items wait (approved) until Facebook is added; Post now explains', async () => {
-    const { svc, connect, items } = setup();
+  test('Facebook items wait (approved) until the Page is connected, then go out on the next run', async () => {
+    const { svc, connect, connectPage, items, fbPosted } = setup();
     connect();
     await svc.addPosts({ posts: [{ caption: 'Hi', imageUrls: [PHOTO], channels: ['FACEBOOK'] }] }, team);
     await svc.approve('i1', null);
     await svc.runDue();
     expect(items.get('i1')?.status).toBe('APPROVED');
-    await expect(svc.publishNow('i1')).rejects.toThrow(/next update/);
-    expect(items.get('i1')?.status).toBe('APPROVED');
+    await expect(svc.publishNow('i1')).rejects.toThrow(/Connect Facebook first/);
+    expect(items.get('i1')?.status).toBe('FAILED');
+    await svc.approve('i1', null);
+    connectPage();
+    expect(await svc.runDue()).toEqual({ published: 1, failed: 0, waiting: 0 });
+    expect(items.get('i1')?.status).toBe('PUBLISHED');
+    expect(items.get('i1')?.permalink).toBe('https://www.facebook.com/page1/posts/99');
+    expect(fbPosted[0].pageId).toBe('page1');
+    expect(fbPosted[0].token).toBe('ptok');
+    expect(fbPosted[0].photoUrls[0]).toContain('/image/upload/f_jpg');
+  });
+
+  test('connect Facebook picks the Page that can be posted on and stores its token encrypted', async () => {
+    const { svc, accounts } = setup();
+    expect(await svc.connectFacebook('code', 'founder')).toEqual({ name: 'Shaadi Shopping' });
+    expect(accounts.get('FACEBOOK')?.externalId).toBe('page1');
+    expect(accounts.get('FACEBOOK')?.accessTokenEnc).toBe('enc:ptok');
+    expect((await svc.status()).facebook.account?.name).toBe('Shaadi Shopping');
   });
 
   test('a video Instagram is still preparing waits, and the next run reuses the same upload', async () => {
