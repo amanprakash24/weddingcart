@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { isPrivateLinkPath, PRIVATE_LINK_PATTERN } from '@/lib/proposalPath';
 
 // Google Analytics for the public site. Never loaded on a page whose address carries a private link (proposal, quotation,
-// vendor quote, guest RSVP invitation — lib/proposalPath.ts isPrivateLinkPath): gtag would report the address, token and all.
+// vendor quote, guest RSVP invitation, vendor registration resume — lib/proposalPath.ts isPrivateLinkPath): gtag would report the address, token and all.
 //
 // Loaded once, it stays in the tab. So the start-up script also switches Google Analytics off (Google's own
 // window['ga-disable-<id>'] flag) whenever the address becomes a private link inside the tab — Back from a public page to an RSVP
