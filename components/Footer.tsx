@@ -58,7 +58,7 @@ const company = [
   { label: 'Growth Partner', href: '/growth-partner' },
   { label: 'Review us', href: '/review' },
   { label: 'Vendor Sign-in', href: '/vendor/login' },
-  { label: 'Privacy Policy', href: '#' },
+  { label: 'Privacy Policy', href: '/privacy' },
   { label: 'Terms of Service', href: '#' },
 ];
 
