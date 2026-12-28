@@ -28,3 +28,26 @@ describe('isVendorOsPath', () => {
     for (const p of ['/vendors', '/vendors/swayamvar-hall-patna', '/vendor-onboarding', '/', null, undefined]) expect(isVendorOsPath(p)).toBe(false);
   });
 });
+
+describe('isPrivateLinkPath (Google Analytics never sees these, 28 Dec 2026)', () => {
+  const token = 'x'.repeat(43);
+  test('guest RSVP invitations: every variant', async () => {
+    const { isPrivateLinkPath } = await import('./proposalPath');
+    for (const p of ['/rsvp', '/rsvp/', `/rsvp/${token}`, `/rsvp/${token}/`, `/RSVP/${token}`, `/Rsvp/${token}`, `/rsvp/${token}/anything`]) expect(isPrivateLinkPath(p)).toBe(true);
+  });
+  test('the private links already excluded before stay excluded', async () => {
+    const { isPrivateLinkPath, isProposalPath } = await import('./proposalPath');
+    for (const p of ['/proposal', `/proposal/${token}`, '/quotation', `/quotation/${token}`, `/vendor-quote/${token}`]) {
+      expect(isProposalPath(p)).toBe(true);
+      expect(isPrivateLinkPath(p)).toBe(true);
+    }
+  });
+  test('ordinary public pages are not private', async () => {
+    const { isPrivateLinkPath } = await import('./proposalPath');
+    for (const p of ['/', '/rsvps', '/rsvp-ideas', '/blog/rsvp-etiquette', '/venues/patna', '/plan', '/privacy', '/proposals', '/quotations-guide', '/vendor-quote', '/my-wedding', '/growth-partner', null, undefined, '']) expect(isPrivateLinkPath(p)).toBe(false);
+  });
+  test('isProposalPath itself is unchanged (it also hides the navbar, footer and cart, which RSVP pages keep)', async () => {
+    const { isProposalPath } = await import('./proposalPath');
+    expect(isProposalPath(`/rsvp/${token}`)).toBe(false);
+  });
+});
