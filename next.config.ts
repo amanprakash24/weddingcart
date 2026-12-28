@@ -53,7 +53,8 @@ const nextConfig: NextConfig = {
   // (index.html + assets/). This lets the short address /invitations/<slug> open that page.
   async rewrites() {
     return [
-      // Short, shareable address for the K & B engagement invitation (fresh link for WhatsApp previews).
+      // Short, shareable address for the Imperial Garden engagement invitation; the older kb-engagement link keeps working.
+      { source: '/invitations/braj-aakriti', destination: '/invitations/imperial-garden-engagement/index.html' },
       { source: '/invitations/kb-engagement', destination: '/invitations/imperial-garden-engagement/index.html' },
       { source: '/invitations/:slug', destination: '/invitations/:slug/index.html' },
       // Client brochures work the same way: public/brochures/<slug>/index.html opens at /brochures/<slug>.

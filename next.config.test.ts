@@ -94,6 +94,8 @@ describe('client invitations (static pages in public/invitations/<slug>/)', () =
 
   test('the short address opens the invitation page', async () => {
     expect(await rewriteFor('/invitations/sudhanshu-shreya')).toBe('/invitations/sudhanshu-shreya/index.html');
+    expect(await rewriteFor('/invitations/braj-aakriti')).toBe('/invitations/imperial-garden-engagement/index.html');
+    expect(await rewriteFor('/invitations/kb-engagement')).toBe('/invitations/imperial-garden-engagement/index.html');
   });
 
   test('the page\'s own files are served as they are, not rewritten', async () => {
