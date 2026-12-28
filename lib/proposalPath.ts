@@ -25,7 +25,9 @@ export function isVendorOsPath(pathname: string | null | undefined): boolean {
 // loaded on them, and if it is already loaded in the tab (Back from a public page), it is switched off before it can report the
 // address. Case-insensitive, so a mistyped /RSVP/<token> (a 404 page, still in the root layout) is covered too. The pattern is a
 // string because the same rule also runs in the browser, inside the Google Analytics start-up script.
-export const PRIVATE_LINK_PATTERN = '^/(?:proposal|quotation|rsvp)(?:/|$)|^/vendor-quote/';
+// A venue or vendor's own "add your details" link (/vendor-registration/resume/<token>) is one too (28 Dec 2026); the public
+// /vendor-registration form is not.
+export const PRIVATE_LINK_PATTERN = '^/(?:proposal|quotation|rsvp)(?:/|$)|^/vendor-quote/|^/vendor-registration/resume(?:/|$)';
 const PRIVATE_LINK_RE = new RegExp(PRIVATE_LINK_PATTERN, 'i');
 
 export function isPrivateLinkPath(pathname: string | null | undefined): boolean {

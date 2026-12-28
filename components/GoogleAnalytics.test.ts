@@ -52,7 +52,7 @@ describe('Google Analytics start-up script', () => {
   });
 
   test('in-app navigation to a private link switches it off, every variant', () => {
-    for (const path of ['/rsvp/secret-token', '/rsvp/secret-token/', '/RSVP/secret-token', '/rsvp', '/proposal/secret', '/quotation/secret', '/vendor-quote/secret']) {
+    for (const path of ['/rsvp/secret-token', '/rsvp/secret-token/', '/RSVP/secret-token', '/rsvp', '/proposal/secret', '/quotation/secret', '/vendor-quote/secret', '/vendor-registration/resume/secret']) {
       const b = browserAt('/');
       b.history.pushState(null, '', path);
       expect(b.window[OFF]).toBe(true);
@@ -61,7 +61,7 @@ describe('Google Analytics start-up script', () => {
 
   test('public-to-public navigation leaves it on', () => {
     const b = browserAt('/');
-    for (const path of ['/venues/patna', '/blog/rsvp-etiquette', '/rsvps', '/plan']) {
+    for (const path of ['/venues/patna', '/blog/rsvp-etiquette', '/rsvps', '/plan', '/vendor-registration']) {
       b.history.pushState(null, '', path);
       expect(b.window[OFF]).toBe(false);
     }

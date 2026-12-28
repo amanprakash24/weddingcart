@@ -42,6 +42,12 @@ describe('isPrivateLinkPath (Google Analytics never sees these, 28 Dec 2026)', (
       expect(isPrivateLinkPath(p)).toBe(true);
     }
   });
+  test("a venue or vendor's resume link is private; the public registration form is not", async () => {
+    const { isPrivateLinkPath } = await import('./proposalPath');
+    for (const p of [`/vendor-registration/resume/${token}`, `/vendor-registration/resume/${token}/`, `/Vendor-Registration/Resume/${token}`, '/vendor-registration/resume', '/vendor-registration/resume/']) expect(isPrivateLinkPath(p)).toBe(true);
+    for (const p of ['/vendor-registration', '/vendor-registration/', '/vendor-registration/resumes', '/vendor-onboarding']) expect(isPrivateLinkPath(p)).toBe(false);
+  });
+
   test('ordinary public pages are not private', async () => {
     const { isPrivateLinkPath } = await import('./proposalPath');
     for (const p of ['/', '/rsvps', '/rsvp-ideas', '/blog/rsvp-etiquette', '/venues/patna', '/plan', '/privacy', '/proposals', '/quotations-guide', '/vendor-quote', '/my-wedding', '/growth-partner', null, undefined, '']) expect(isPrivateLinkPath(p)).toBe(false);
