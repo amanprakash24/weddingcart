@@ -10,7 +10,9 @@ import { isPrivateLinkPath, PRIVATE_LINK_PATTERN } from '@/lib/proposalPath';
 // Loaded once, it stays in the tab. So the start-up script also switches Google Analytics off (Google's own
 // window['ga-disable-<id>'] flag) whenever the address becomes a private link inside the tab — Back from a public page to an RSVP
 // page, for example — and on again on a public page. It wraps history.pushState/replaceState and listens for popstate BEFORE
-// gtag.js loads, so it runs first, before gtag's own page-view tracking reads the new address. Public pages are unchanged.
+// gtag.js loads, so it runs first, before gtag's own page-view tracking reads the new address. Leaving a private link for a public
+// page in that tab reloads the page with Google Analytics still off: otherwise gtag's next page view would carry the private
+// address as its referrer (seen on the 28 Dec 2026 check). Public-to-public navigation is unchanged.
 export function gaBootScript(id: string): string {
   return `
           window.dataLayer = window.dataLayer || [];
@@ -18,7 +20,13 @@ export function gaBootScript(id: string): string {
           (function () {
             var privateLink = new RegExp(${JSON.stringify(PRIVATE_LINK_PATTERN)}, 'i');
             var off = ${JSON.stringify(`ga-disable-${id}`)};
-            function guard() { window[off] = privateLink.test(location.pathname); }
+            var wasPrivate = privateLink.test(location.pathname);
+            function guard() {
+              var isPrivate = privateLink.test(location.pathname);
+              if (wasPrivate && !isPrivate) { window[off] = true; location.reload(); return; }
+              window[off] = isPrivate;
+              wasPrivate = isPrivate;
+            }
             ['pushState', 'replaceState'].forEach(function (name) {
               var original = history[name];
               history[name] = function () { var result = original.apply(this, arguments); guard(); return result; };

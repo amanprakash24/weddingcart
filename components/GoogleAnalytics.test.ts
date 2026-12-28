@@ -9,7 +9,7 @@ const OFF = `ga-disable-${ID}`;
 
 function browserAt(path: string) {
   const listeners: Record<string, Array<() => void>> = {};
-  const location = { pathname: path };
+  const location = { pathname: path, reloads: 0, reload() { this.reloads++; } };
   const window: Record<string, unknown> & { addEventListener: (t: string, f: () => void) => void } = {
     addEventListener: (t, f) => void (listeners[t] ??= []).push(f),
   };
@@ -20,7 +20,7 @@ function browserAt(path: string) {
   const dataLayer: unknown[] = [];
   new Function('window', 'location', 'history', 'dataLayer', gaBootScript(ID))(window, location, history, dataLayer);
   const back = (to: string) => { location.pathname = to; listeners.popstate?.forEach((f) => f()); };
-  return { window, history, back, dataLayer };
+  return { window, history, back, dataLayer, location };
 }
 
 describe('Google Analytics start-up script', () => {
@@ -31,12 +31,24 @@ describe('Google Analytics start-up script', () => {
     expect(Array.from(b.dataLayer[1] as ArrayLike<unknown>)).toEqual(['config', ID]);
   });
 
-  test('Back (or Forward) to an RSVP invitation switches it off before anything is reported; a public page switches it on', () => {
+  test('Back (or Forward) to an RSVP invitation switches it off before anything is reported', () => {
     const b = browserAt('/');
     b.back('/rsvp/secret-token');
     expect(b.window[OFF]).toBe(true);
+    expect(b.location.reloads).toBe(0);
+  });
+
+  test('leaving a private link for a public page keeps it off and reloads, so the private address is never the next referrer', () => {
+    const b = browserAt('/');
+    b.back('/rsvp/secret-token');
     b.back('/');
-    expect(b.window[OFF]).toBe(false);
+    expect(b.window[OFF]).toBe(true);
+    expect(b.location.reloads).toBe(1);
+    const c = browserAt('/');
+    c.history.pushState(null, '', '/proposal/secret');
+    c.history.pushState(null, '', '/venues/patna');
+    expect(c.window[OFF]).toBe(true);
+    expect(c.location.reloads).toBe(1);
   });
 
   test('in-app navigation to a private link switches it off, every variant', () => {
@@ -44,8 +56,6 @@ describe('Google Analytics start-up script', () => {
       const b = browserAt('/');
       b.history.pushState(null, '', path);
       expect(b.window[OFF]).toBe(true);
-      b.history.replaceState(null, '', '/plan');
-      expect(b.window[OFF]).toBe(false);
     }
   });
 
@@ -55,6 +65,7 @@ describe('Google Analytics start-up script', () => {
       b.history.pushState(null, '', path);
       expect(b.window[OFF]).toBe(false);
     }
+    expect(b.location.reloads).toBe(0);
   });
 
   test('the measurement id is written as a string literal, never as code', () => {
