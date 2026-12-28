@@ -19,3 +19,15 @@ export function isCouplePromptPath(pathname: string | null | undefined): boolean
 export function isVendorOsPath(pathname: string | null | undefined): boolean {
   return pathname === '/vendor' || !!pathname?.startsWith('/vendor/') || pathname === '/workspace' || pathname === '/my-wedding' || !!pathname?.startsWith('/my-wedding/') || pathname === '/customer/login' || !!pathname?.startsWith('/enquire/');
 }
+
+// Pages whose address carries a private link token: the couple's proposal / quotation link, a vendor's quote link, and a guest's
+// RSVP invitation (/rsvp/<token>, 28 Dec 2026). Google Analytics never sees these (components/GoogleAnalytics.tsx): it is not
+// loaded on them, and if it is already loaded in the tab (Back from a public page), it is switched off before it can report the
+// address. Case-insensitive, so a mistyped /RSVP/<token> (a 404 page, still in the root layout) is covered too. The pattern is a
+// string because the same rule also runs in the browser, inside the Google Analytics start-up script.
+export const PRIVATE_LINK_PATTERN = '^/(?:proposal|quotation|rsvp)(?:/|$)|^/vendor-quote/';
+const PRIVATE_LINK_RE = new RegExp(PRIVATE_LINK_PATTERN, 'i');
+
+export function isPrivateLinkPath(pathname: string | null | undefined): boolean {
+  return !!pathname && PRIVATE_LINK_RE.test(pathname);
+}
