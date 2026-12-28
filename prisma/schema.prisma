@@ -954,6 +954,7 @@ model Lead {
   holdReason       String?
   tasks            Task[]
   activities       ActivityLog[]
+  touches          EnquiryTouch[] // where the website visit came from (Phase 1a, 28 Dec 2026)
   quotations       Quotation[]
   vendorEnquiries  VendorEnquiry[]
   insights         LeadInsight[]
@@ -1014,6 +1015,7 @@ model Enquiry {
   holdReason       String?
   tasks            Task[]
   activities       ActivityLog[]
+  touches          EnquiryTouch[] // where the website visit came from (Phase 1a, 28 Dec 2026)
   quotations       Quotation[]
   vendorEnquiries  VendorEnquiry[]
   insights         LeadInsight[]
@@ -1112,6 +1114,7 @@ model Consultation {
   holdReason       String?
   tasks            Task[]
   activities       ActivityLog[]
+  touches          EnquiryTouch[] // where the website visit came from (Phase 1a, 28 Dec 2026)
   quotations       Quotation[]
   insights         LeadInsight[]
   wedding          Wedding?
@@ -2987,6 +2990,7 @@ model GrowthPartner {
   updatedAt     DateTime            @updatedAt
 
   referrals PartnerReferral[]
+  touches   EnquiryTouch[] // website visits that carried this partner's code: seen, never verified
 
   @@index([status])
   @@index([city])
@@ -4017,4 +4021,56 @@ model CostEstimateLine {
   @@unique([weddingId, category])
   @@index([businessId])
   @@map("booking_cost_estimates")
+}
+
+// ---- Enquiry source tracking (Phase 1a, 28 Dec 2026; lib/attribution) ----
+// Where the website visit behind a new Lead, Consultation or Enquiry came from, read from the first-party cookie ss_src and checked
+// on the server. Up to two rows per record: FIRST (first visit in the cookie's fixed 90 days) and LAST_NON_DIRECT (latest visit that
+// came from somewhere). Marketing data only: a partner code here is "seen, not verified" and never makes a referral, a verification
+// or any commission right. A child of its record (lib/ownership/owned.ts), so it belongs to that record's business.
+enum EnquiryTouchKind {
+  FIRST
+  LAST_NON_DIRECT
+}
+
+enum EnquiryChannel {
+  PARTNER
+  CAMPAIGN
+  SOCIAL
+  ORGANIC_SEARCH
+  REFERRAL
+  DIRECT
+}
+
+model EnquiryTouch {
+  id              String           @id @default(uuid())
+  kind            EnquiryTouchKind
+  leadId          String?
+  lead            Lead?            @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  consultationId  String?
+  consultation    Consultation?    @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+  enquiryId       String?
+  enquiry         Enquiry?         @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  channel         EnquiryChannel
+  ruleVersion     Int
+  landingPath     String?
+  utmSource       String?
+  utmMedium       String?
+  utmCampaign     String?
+  utmContent      String?
+  hasGclid        Boolean          @default(false) // a Google Ads click id was present; the id itself is not kept
+  referrerHost    String?
+  partnerCode     String? // shown as "seen, not verified"
+  growthPartnerId String?
+  growthPartner   GrowthPartner?   @relation(fields: [growthPartnerId], references: [id], onDelete: SetNull)
+  touchedAt       DateTime // when the visit happened
+  createdAt       DateTime         @default(now())
+
+  @@unique([leadId, kind])
+  @@unique([consultationId, kind])
+  @@unique([enquiryId, kind])
+  @@index([channel, createdAt])
+  @@index([utmCampaign])
+  @@index([growthPartnerId])
+  @@map("enquiry_touches")
 }

@@ -566,7 +566,7 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
 
         <div className="flex flex-col gap-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <div className="order-2 lg:order-1">
-            <ClientCard customer={customer} details={weddingDetails} sourceType={sourceType} />
+            <ClientCard customer={customer} details={weddingDetails} sourceType={sourceType} source={workspace.source} />
           </div>
           <div className="order-1 lg:order-2">
             <WhatsAppCard message={message} customerName={customerName} phone={customer.phone} canOpen={canOpenWhatsApp} busy={busy} onSend={sendJourneyMessage} onCopy={copyMessage} />

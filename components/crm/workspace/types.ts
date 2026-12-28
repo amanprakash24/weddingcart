@@ -3,6 +3,7 @@
 // components/crm/types.ts's LeadInboxItem vs. the service's Date fields.
 import type { PipelineStage, SourceType } from '@/components/crm/types';
 import type { LostReason } from '@/lib/crm/pipeline';
+import type { SourceView } from '@/lib/attribution/view';
 
 export interface WorkspaceActivity {
   id: string;
@@ -53,6 +54,7 @@ export interface LeadWorkspace {
     wedding: { id: string; weddingNumber: string } | null;
     hasAcceptedQuotation: boolean;
   };
+  source: SourceView; // where the website visit came from (Phase 1a); both null = Unrecorded
   customer: { name: string | null; phone: string; email: string | null; city: string | null };
   weddingDetails: {
     date: string | null;

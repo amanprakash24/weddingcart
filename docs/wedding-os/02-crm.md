@@ -184,3 +184,30 @@ Keeping this separate from the capture entities gives versioning (multiple insig
 - AI-generated follow-up message drafts (WhatsApp/email), not just nudges to follow up
 - Automatic lead-to-rep assignment (round robin / city-based / workload-based)
 - Predictive win-probability scoring replacing the simple v1 priority signal
+
+## Enquiry source (Phase 1a, 28 Dec 2026)
+
+Where the website visit behind a new Lead, Consultation or Enquiry came from. Code: `lib/attribution/` (rules, cookie, server
+reader), `components/analytics/SourceCapture.tsx` (browser), table `enquiry_touches` (migration `20261228100000_enquiry_touches`).
+
+- **Two touches per record.** FIRST = the first visit in the cookie's life (Direct counts; never replaced). LAST_NON_DIRECT = the
+  latest visit that came from somewhere (a UTM tag, a Google Ads click, a partner code, an outside site); a Direct visit never
+  replaces it. The CRM shows the last non-direct touch, with the first beside it ("Visit source" on the lead page). No rows =
+  Unrecorded (cookies off, staff-entered, or before 28 Dec 2026). Older records are not backfilled.
+- **Cookie `ss_src`.** First-party, `SameSite=Lax`, no personal data. A FIXED 90 days from the first touch (absolute, not sliding:
+  later visits never extend it; after it runs out the next visit starts a new first touch). Field limits keep it under ~1.1 KB; if
+  it is ever longer, the last touch is trimmed in a fixed order (content tag, landing page, referrer, then the whole touch). The
+  first touch is never dropped. Staff screens (`/admin`) do not write it.
+- **Untrusted.** The browser writes it, so it is not signed: signing would only prove our server saw a visit, and anyone can make a
+  tagged visit by typing a link. The server re-reads it with a strict schema (unknown keys dropped, every value length- and
+  charset-checked, times within 90 days and not in the future) and always works the channel out itself. A bad cookie means no
+  touch; the enquiry is never refused for it.
+- **Channels** (first match wins, `RULE_VERSION` stored on each row): Partner (code of an APPROVED Growth Partner) → Campaign
+  (`utm_campaign` or `gclid`) → Social (Instagram, Facebook, YouTube, X, LinkedIn, Pinterest, Threads, WhatsApp by referrer or
+  `utm_source`) → Organic search (Google, Bing, DuckDuckGo, Yahoo, Yandex, Ecosia referrer) → Referral (any other outside site or
+  untagged `utm_source`) → Direct. An untagged WhatsApp share arrives with no referrer, so links we post must carry UTM tags.
+- **Marketing data only.** A partner code on a touch is "seen, not verified": it never creates a PartnerReferral, never verifies
+  anything and never gives a commission or payout right (14-growth-partner.md).
+- **Ownership.** `EnquiryTouch` is a child of its record (`lib/ownership/owned.ts`); it is read only through a record of the
+  caller's business. Scope: the three public routes (`/api/leads`, `/api/consultations`, `/api/enquiries`). A venue's own enquiry
+  page keeps its own `?src=` channel and writes no touches.

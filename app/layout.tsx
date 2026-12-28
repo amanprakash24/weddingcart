@@ -12,6 +12,7 @@ import ContactBanner from '@/components/ContactBanner';
 import ScrollToTop from '@/components/ScrollToTop';
 import LeadCapturePopup from '@/components/LeadCapturePopup';
 import GoogleAnalytics from '@/components/GoogleAnalytics';
+import SourceCapture from '@/components/analytics/SourceCapture';
 import SiteErrorReporter from '@/components/SiteErrorReporter';
 import { SITE_URL } from '@/lib/site/siteUrl';
 
@@ -121,6 +122,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <CartFAB />
             <ContactBanner />
             <Suspense><LeadCapturePopup /></Suspense>
+            <SourceCapture />
           </CartProvider>
         </AuthSessionProvider>
       </body>

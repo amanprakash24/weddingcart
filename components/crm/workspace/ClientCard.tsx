@@ -3,6 +3,7 @@ import { SOURCE_LABELS, type SourceType } from '@/components/crm/types';
 import { whatsappUrl } from '@/lib/crm/journeyMessage';
 import { BUDGET_LABELS } from '@/lib/planPreview';
 import type { LeadWorkspace } from './types';
+import type { SourceView, TouchView } from '@/lib/attribution/view';
 
 // Client and event facts in one card (it replaces the separate Customer and Wedding Details cards).
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -14,7 +15,41 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-export default function ClientCard({ customer, details, sourceType }: { customer: LeadWorkspace['customer']; details: LeadWorkspace['weddingDetails']; sourceType: SourceType }) {
+const day = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+
+function TouchLine({ t }: { t: TouchView }) {
+  return (
+    <>
+      {t.label}
+      {t.detail && <span className="font-normal text-gray-600"> · {t.detail}</span>}
+      {t.partnerCode && <span className="block text-xs font-semibold text-amber-700">Partner code {t.partnerCode} seen (not verified)</span>}
+    </>
+  );
+}
+
+// Where the website visit came from (Phase 1a, lib/attribution). Marketing data only: never proof of a referral.
+function VisitSource({ source }: { source: SourceView }) {
+  const main = source.last ?? source.first;
+  if (!main) return <span className="font-normal text-gray-500">Not recorded</span>;
+  const showFirst = source.first && source.last;
+  return (
+    <span className="block break-words">
+      <TouchLine t={main} />
+      <span className="block text-xs font-normal text-gray-500">
+        {day(main.touchedAt)}
+        {main.landingPath && <> · landed on {main.landingPath}</>}
+      </span>
+      {showFirst && source.first && (
+        <span className="mt-1 block text-xs font-normal text-gray-600">
+          First visit: {source.first.label}
+          {source.first.detail && <> · {source.first.detail}</>} · {day(source.first.touchedAt)}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export default function ClientCard({ customer, details, sourceType, source }: { customer: LeadWorkspace['customer']; details: LeadWorkspace['weddingDetails']; sourceType: SourceType; source?: SourceView }) {
   const digits = customer.phone.replace(/\D/g, '');
   const chat = whatsappUrl(customer.phone, '');
   const money = (n: number | null) => (n != null ? `₹${n.toLocaleString('en-IN')}` : null);
@@ -26,6 +61,7 @@ export default function ClientCard({ customer, details, sourceType }: { customer
         <Row label="Phone">{customer.phone}</Row>
         {customer.email && <Row label="Email">{customer.email}</Row>}
         <Row label="Came from">{SOURCE_LABELS[sourceType]}</Row>
+        {source && <Row label="Visit source"><VisitSource source={source} /></Row>}
         <Row label="City">{customer.city ?? '—'}</Row>
         <Row label="Event date">{details.date ?? '—'}</Row>
         {details.type && <Row label="Type">{details.type}</Row>}

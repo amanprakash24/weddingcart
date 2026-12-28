@@ -3,6 +3,7 @@ import { leadService } from '@/services/lead.service';
 import { requireAdmin } from '@/lib/adminAuth';
 import type { Lead } from '@/generated/prisma/client';
 import { platformScoped } from '@/lib/ownership/entry';
+import { touchRowsFromRequest, touchesCreate } from '@/lib/attribution/server';
 
 // Admin UI still expects an `_id` field (Prisma's is `id`). Shaping happens
 // here at the route boundary, not in the repository/service.
@@ -29,7 +30,8 @@ async function handlePOST(req: NextRequest) {
     if (typeof phone !== 'string' || phone.replace(/\D/g, '').length < 10) {
       return NextResponse.json({ success: false, error: 'Valid phone number required' }, { status: 400 });
     }
-    await leadService.create({ phone, whatsapp: !!whatsapp });
+    // Where the visit came from (lib/attribution): 0–2 touches saved with the lead; never blocks it.
+    await leadService.create({ phone, whatsapp: !!whatsapp, ...touchesCreate(await touchRowsFromRequest(req)) });
     return NextResponse.json({ success: true }, { status: 201 });
   } catch (err) {
     console.error('POST /api/leads failed:', err);
