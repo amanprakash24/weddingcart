@@ -2,6 +2,7 @@ import { enquiryRepository } from '@/repositories/enquiry.repository';
 import { vendorRepository } from '@/repositories/vendor.repository';
 import { NotFoundError } from '@/lib/errors';
 import type { Prisma, EnquiryStatus } from '@/generated/prisma/client';
+import { touchesCreate, type TouchRow } from '@/lib/attribution/server';
 
 export interface EnquiryCreateData {
   vendorId: string; // legacy naming from Mongo — actually the vendor's slug, not its id
@@ -34,7 +35,8 @@ export const enquiryService = {
   // pattern as the Vendor.category fix (PR #37). vendorName/vendorCategory
   // are preserved as submitted, not derived from the Vendor/Category
   // relations — this migration doesn't change that.
-  async create(data: EnquiryCreateData) {
+  // `touches`: where the website visit came from (lib/attribution/server.ts), saved in the same create.
+  async create(data: EnquiryCreateData, touches: TouchRow[] = []) {
     const vendor = await vendorRepository.findBySlug(data.vendorId);
     if (!vendor) throw new NotFoundError('Vendor', data.vendorId);
 
@@ -54,6 +56,7 @@ export const enquiryService = {
       // scalar), same pattern as bookingService.create()'s enquiryId/
       // consultationId handling.
       consultation: data.consultationId ? { connect: { id: data.consultationId } } : undefined,
+      ...touchesCreate(touches),
     });
   },
 

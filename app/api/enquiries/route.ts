@@ -8,6 +8,7 @@ import { enquiryCreateSchema } from './schema';
 import type { Enquiry, EnquiryStatus } from '@/generated/prisma/client';
 import { platformScoped } from '@/lib/ownership/entry';
 import { readJsonBody } from '@/lib/readJsonBody';
+import { touchRowsFromRequest } from '@/lib/attribution/server';
 
 // Public, unauthenticated POST — previously had neither validation nor rate
 // limiting (production-readiness audit finding), unlike its sibling routes
@@ -70,7 +71,8 @@ async function handlePOST(req: NextRequest) {
     await recordRequest(rateLimitId);
 
     const data = enquiryCreateSchema.parse(await readJsonBody(req));
-    const enquiry = await enquiryService.create(data);
+    // Where the visit came from (lib/attribution): 0–2 touches saved with the enquiry; never blocks it.
+    const enquiry = await enquiryService.create(data, await touchRowsFromRequest(req));
     // The venue on Vivah OS gets it at once, in its own Enquiries (services/platformHandoff.service.ts). Never fails the couple's
     // enquiry — it is already saved here.
     await platformHandoffService.sendListingEnquiry(enquiry.id);

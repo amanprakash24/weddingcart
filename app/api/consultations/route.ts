@@ -9,6 +9,7 @@ import type { Consultation, ConsultationStatus } from '@/generated/prisma/client
 import { SERVICE_LABELS } from '@/lib/serviceLabels';
 import { platformScoped } from '@/lib/ownership/entry';
 import { readJsonBody } from '@/lib/readJsonBody';
+import { touchRowsFromRequest, touchesCreate } from '@/lib/attribution/server';
 
 // Public, unauthenticated POST that sends a WhatsApp message to the admin's
 // own phone on every submission — unthrottled, this is spammable for real
@@ -185,7 +186,8 @@ async function handlePOST(req: NextRequest) {
     // is validated and persisted separately from totalBudget.
     const data = consultationCreateSchema.parse(body);
 
-    const consultation = await consultationService.create(data);
+    // Where the visit came from (lib/attribution): 0–2 touches saved with the consultation; never blocks it.
+    const consultation = await consultationService.create({ ...data, ...touchesCreate(await touchRowsFromRequest(req)) });
 
     const ADMIN_PHONE = process.env.WHATSAPP_ADMIN_PHONE || '917646028228';
     const expertName = process.env.EXPERT_NAME || 'Priya Mishra';

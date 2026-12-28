@@ -56,3 +56,9 @@ with a link. Sending twice changes nothing. Event referrals stay on the list (no
 payout are still set by hand — linking does not change them. Columns `partner_referrals.consultationId / vendorProspectId`
 (unique). Code: `lib/growthPartner/crmLink.ts`, `services/referralLink.service.ts`,
 `POST /api/admin/growth-partner-referrals/[id]/crm`.
+
+## Partner codes on website links (Phase 1a, 28 Dec 2026)
+
+A `?gp=GP-1001` link records the code on the enquiry's source touch (02-crm.md, "Enquiry source") only when an APPROVED partner
+holds it. It is shown as "seen (not verified)" and is never a referral, a verification or a commission right: those still come only
+from a referral that staff verify by hand.

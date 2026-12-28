@@ -6,6 +6,8 @@ import { consultationRepository } from '@/repositories/consultation.repository';
 import { taskRepository } from '@/repositories/task.repository';
 import { activityLogRepository } from '@/repositories/activityLog.repository';
 import { leadInsightRepository } from '@/repositories/leadInsight.repository';
+import { enquiryTouchRepository } from '@/repositories/enquiryTouch.repository';
+import { toSourceView, type SourceView } from '@/lib/attribution/view';
 import { subjectWhere, subjectCreateData } from '@/lib/crm/subject';
 import { canTransition, isSystemOnlyStage } from '@/lib/crm/pipeline';
 import { quotationRepository } from '@/repositories/quotation.repository';
@@ -65,6 +67,8 @@ export interface LeadWorkspace {
     // Display hint for the stage control (offers Won from Quotation Sent); the server re-checks on every move.
     hasAcceptedQuotation: boolean;
   };
+  // Where the website visit came from (Phase 1a). Null touches = Unrecorded (cookies off, staff-entered, or before 28 Dec 2026).
+  source: SourceView;
   customer: {
     name: string | null;
     phone: string;
@@ -302,6 +306,7 @@ export const leadWorkspaceService = {
       wedding,
       acceptedQuotations,
       consultationSelections,
+      touches,
     ] = await Promise.all([
       taskRepository.findMany({
         where,
@@ -326,6 +331,8 @@ export const leadWorkspaceService = {
       sourceType === 'CONSULTATION'
         ? consultationVendorSelectionRepository.findMany(id)
         : Promise.resolve([]),
+
+      enquiryTouchRepository.forSubject(where),
     ]);
 
     const nameById = await resolveUserNames([
@@ -366,6 +373,8 @@ export const leadWorkspaceService = {
           : null,
         hasAcceptedQuotation: acceptedQuotations > 0,
       },
+
+      source: toSourceView(touches),
 
       customer: toCustomer(sourceType, subject),
 
