@@ -175,25 +175,81 @@ export interface NewQuoteLine {
   ourRate: number | null;
 }
 
-// The vendor's lines on the couple's current quotation. A rate staff already typed for the same line (same words, function, day and
-// count — the couple's quotation may have been revised since) is kept.
-export function linesFromQuotation(vendorId: string, items: CoupleLine[], previous: { description: string; functionLabel: string | null; eventDate: Date | null; quantity: number; ourRate: number | null }[] = []): NewQuoteLine[] {
-  const key = (l: { description: string; functionLabel: string | null; eventDate: Date | null; quantity: number }) =>
-    [l.description.trim().toLowerCase(), (l.functionLabel ?? '').trim().toLowerCase(), l.eventDate ? l.eventDate.toISOString().slice(0, 10) : '', l.quantity].join('|');
-  const kept = new Map(previous.filter((p) => p.ourRate != null).map((p) => [key(p), p.ourRate]));
-  return items
-    .filter((i) => i.vendorId === vendorId)
-    .sort((a, b) => a.sortOrder - b.sortOrder)
-    .map((i, position) => ({
+// A vendor quotation line as it stands, for comparing with the couple's current quotation.
+export interface PreviousLine extends QuoteLine {
+  description: string;
+  functionLabel: string | null;
+  eventDate: Date | null;
+}
+
+// One difference between the vendor quotation and the couple's current quotation, for staff to read.
+export interface LineDifference {
+  kind: 'added' | 'changed' | 'removed';
+  description: string;
+  functionLabel: string | null;
+  text: string; // "300 → 250" / "new, × 100" / "no longer on the quotation"
+}
+
+export interface LinePlan {
+  keep: { id: string; quotationItemId: string; position: number; category: string | null }[]; // same question: every rate and answer stays
+  create: (NewQuoteLine & { vendorRate: number | null })[]; // new, or its count or day changed: the vendor is asked (again)
+  remove: string[]; // the lines replaced or no longer quoted
+  differences: LineDifference[]; // empty = the vendor quotation is up to date
+}
+
+const dayKey = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : '');
+const dayText = (d: Date | null) => (d ? d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : 'no date');
+
+// Bring a vendor's lines in step with the couple's current quotation (founder, 29 Dec 2026: the vendor quotation must always show what
+// the latest quotation says). A line that still asks the same thing — words, function, day and count — keeps its rates and answer, agreed
+// included. A line whose count or day changed is asked again, starting from the rate already agreed (or offered). The rest is added or removed.
+export function planLines(vendorId: string, items: CoupleLine[], previous: PreviousLine[]): LinePlan {
+  const words = (l: { description: string; functionLabel: string | null }) => `${l.description.trim().toLowerCase()}|${(l.functionLabel ?? '').trim().toLowerCase()}`;
+  const exact = (l: { description: string; functionLabel: string | null; eventDate: Date | null; quantity: number }) => `${words(l)}|${dayKey(l.eventDate)}|${l.quantity}`;
+  const mine = items.filter((i) => i.vendorId === vendorId).sort((a, b) => a.sortOrder - b.sortOrder);
+  const left = [...previous];
+  const take = (match: (p: PreviousLine) => boolean) => {
+    const at = left.findIndex(match);
+    return at < 0 ? null : left.splice(at, 1)[0];
+  };
+  // exact matches first, so a changed line never takes the row of an unchanged one with the same words
+  const same = mine.map((i) => take((p) => exact(p) === exact(i)));
+  const plan: LinePlan = { keep: [], create: [], remove: [], differences: [] };
+  mine.forEach((i, position) => {
+    const category = i.category?.trim() || null;
+    const kept = same[position];
+    if (kept) {
+      plan.keep.push({ id: kept.id, quotationItemId: i.id, position, category });
+      return;
+    }
+    const was = take((p) => words(p) === words(i));
+    const functionLabel = i.functionLabel?.trim() || null;
+    plan.create.push({
       quotationItemId: i.id,
       position,
-      functionLabel: i.functionLabel?.trim() || null,
+      functionLabel,
       eventDate: i.eventDate,
-      category: i.category?.trim() || null,
+      category,
       description: i.description,
       quantity: i.quantity,
-      ourRate: kept.get(key(i)) ?? null,
-    }));
+      ourRate: was ? (was.agreedRate ?? was.ourRate) : null,
+      vendorRate: was?.vendorRate ?? null,
+    });
+    if (was) plan.remove.push(was.id);
+    plan.differences.push({
+      kind: was ? 'changed' : 'added',
+      description: i.description,
+      functionLabel,
+      text: was
+        ? [was.quantity !== i.quantity ? `${was.quantity} → ${i.quantity}` : null, dayKey(was.eventDate) !== dayKey(i.eventDate) ? `${dayText(was.eventDate)} → ${dayText(i.eventDate)}` : null].filter(Boolean).join(', ')
+        : i.quantity > 1 ? `new, × ${i.quantity}` : 'new',
+    });
+  });
+  for (const p of left) {
+    plan.remove.push(p.id);
+    plan.differences.push({ kind: 'removed', description: p.description, functionLabel: p.functionLabel, text: 'no longer on the quotation' });
+  }
+  return plan;
 }
 
 // ---- what the vendor may see on the link (explicit allow-list) ------------------------------------------------------------------

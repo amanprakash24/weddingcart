@@ -4,6 +4,7 @@ import { ADMIN_ROLES } from '@/lib/auth/roles';
 import { handleApiError } from '@/lib/errors';
 import { quotationUrl } from '@/lib/quotation/proposal';
 import { quotationService } from '@/services/quotation.service';
+import { afterVendorLinkChange, sourceOfQuotation } from '@/lib/vendorEnquiry/hook';
 import { platformScoped } from '@/lib/ownership/entry';
 
 const unauthorized = () => NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -17,6 +18,9 @@ async function handlePOST(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!session) return unauthorized();
   try {
     const { quotation, token } = await quotationService.prepareShare((await params).id, session.user.id ?? null);
+    // Vendor quotations follow what the customer is being sent — best-effort, never fails the share.
+    const source = sourceOfQuotation(quotation);
+    if (source) await afterVendorLinkChange(source.sourceType, source.sourceId, session.user.id ?? null);
     // The host staff are on (production, preview or local), so the link always points at the same site.
     return NextResponse.json({ success: true, data: quotation, url: quotationUrl(req.nextUrl.origin, token) }, { headers: NO_STORE });
   } catch (err) {

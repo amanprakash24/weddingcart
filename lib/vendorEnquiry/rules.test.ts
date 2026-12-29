@@ -58,15 +58,19 @@ describe('planSync — create, refresh, reopen, withdraw; answers are never over
   const ex = (id: string, vendorId: string, status: ExistingEnquiry['status'], over = {}): ExistingEnquiry => ({ id, vendorId, status, ...base, ...over });
 
   test('a newly linked vendor is asked; an unchanged pending one is left alone', () => {
-    expect(planSync([{ vendorId: 'v1', ...base }, { vendorId: 'v2', ...base }], [ex('e1', 'v1', 'PENDING')])).toEqual({ create: [{ vendorId: 'v2', ...base }], refresh: [], reopen: [], withdraw: [] });
+    expect(planSync([{ vendorId: 'v1', ...base }, { vendorId: 'v2', ...base }], [ex('e1', 'v1', 'PENDING')])).toEqual({ create: [{ vendorId: 'v2', ...base }], refresh: [], relink: [], reopen: [], withdraw: [] });
   });
   test('a pending enquiry whose question changed (e.g. guests) is refreshed — no duplicate', () => {
     const plan = planSync([{ vendorId: 'v1', ...base, guestCount: 400 }], [ex('e1', 'v1', 'PENDING')]);
     expect(plan.create).toEqual([]);
     expect(plan.refresh).toEqual([{ id: 'e1', details: { ...base, guestCount: 400 } }]);
   });
-  test('an answered enquiry is not changed by a later save', () => {
-    expect(planSync([{ vendorId: 'v1', ...base, guestCount: 400 }], [ex('e1', 'v1', 'AVAILABLE')])).toEqual({ create: [], refresh: [], reopen: [], withdraw: [] });
+  test('an answered enquiry keeps its answer but follows the current quotation (29 Dec 2026: it stayed on the old one)', () => {
+    expect(planSync([{ vendorId: 'v1', ...base, services: 'Venue, Breakfast', guestCount: 250, quotationId: 'q2' }], [ex('e1', 'v1', 'AVAILABLE')])).toEqual({
+      create: [], refresh: [], reopen: [], withdraw: [],
+      relink: [{ id: 'e1', details: { quotationId: 'q2', services: 'Venue, Breakfast', functions: null, guestCount: 250 } }],
+    });
+    expect(planSync([{ vendorId: 'v1', ...base }], [ex('e1', 'v1', 'AVAILABLE')]).relink).toEqual([]);
   });
   test('a vendor no longer linked is withdrawn (answered or not); already-withdrawn ones stay as they are', () => {
     expect(planSync([], [ex('e1', 'v1', 'PENDING'), ex('e2', 'v2', 'AVAILABLE'), ex('e3', 'v3', 'WITHDRAWN')]).withdraw).toEqual(['e1', 'e2']);
