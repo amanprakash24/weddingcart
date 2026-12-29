@@ -72,6 +72,26 @@ export default function VendorQuotationEditor({ enquiryId, readOnly, onChanged }
         </p>
       </div>
 
+      {view.lines.length > 0 && view.differences.length > 0 && (
+        <div role="alert" className="grid gap-1 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-sm text-amber-900">
+          <p className="font-semibold">
+            Not the same as the customer’s quotation {view.quotationNumber}
+            {view.quotationIsDraft ? ' (still a draft — the vendor’s lines update by themselves when you send it)' : ''}
+          </p>
+          <ul className="list-disc pl-5 text-xs">
+            {view.differences.map((d, i) => (
+              <li key={i}>{[d.description, d.functionLabel].filter(Boolean).join(' · ')}: <b>{d.text}</b></li>
+            ))}
+          </ul>
+          <p className="text-xs">Lines that did not change keep their rates and answers. The vendor is asked again only for the changed ones.</p>
+          {view.canPrepare && !readOnly && (
+            <button type="button" disabled={busy} onClick={() => run(() => call(`${base}/prepare`, 'POST'))} className="mt-1 w-fit rounded-lg bg-amber-500 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
+              Update to the latest quotation
+            </button>
+          )}
+        </div>
+      )}
+
       {view.lines.length === 0 ? (
         <p className="text-sm text-gray-600">{view.onWedding ? 'No lines yet. Prepare them from this vendor’s services on the event — the customer’s price is never sent.' : 'No lines yet. Prepare them from this customer’s quotation — only this vendor’s lines are copied, never the customer’s price.'}</p>
       ) : (
@@ -147,9 +167,9 @@ export default function VendorQuotationEditor({ enquiryId, readOnly, onChanged }
 
       {!readOnly && (
         <div className="flex flex-wrap gap-2">
-          {view.canPrepare && (view.quotationChanged || view.lines.length === 0) && (
+          {view.canPrepare && (view.lines.length === 0 || (view.onWedding && view.quotationChanged)) && (
             <button type="button" disabled={busy} onClick={() => run(() => call(`${base}/prepare`, 'POST'))} className="rounded-lg bg-amber-500 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
-              {view.onWedding ? (view.lines.length === 0 ? 'Prepare from this vendor’s services' : 'Services changed — prepare again') : view.lines.length === 0 ? 'Prepare from the quotation' : 'Quotation changed — prepare again'}
+              {!view.onWedding ? 'Prepare from the quotation' : view.lines.length === 0 ? 'Prepare from this vendor’s services' : 'Services changed — prepare again'}
             </button>
           )}
           {view.lines.length > 0 && (

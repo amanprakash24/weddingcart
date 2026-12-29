@@ -1,4 +1,4 @@
-// Called by routes after a vendor link may have changed (a quote saved / revised / discarded, a consultation vendor
+// Called by routes after a vendor link may have changed (a quote saved / revised / shared / sent / discarded, a consultation vendor
 // chosen or removed). Keeps the vendor enquiries in step (04-vendor-os.md §9) — best-effort by design: vendor
 // enquiries never block sales (blueprint Decision 8), so any failure, including loading the service, is only logged.
 // The service is loaded on use, so importing this hook never opens a database connection.
@@ -8,6 +8,9 @@ export async function afterVendorLinkChange(sourceType: SourceType, sourceId: st
   try {
     const { vendorEnquiryService } = await import('@/services/vendorEnquiry.service');
     await vendorEnquiryService.syncForSource(sourceType, sourceId, actorId);
+    // Vendor quotations already prepared follow the customer's quotation once it is no longer a draft (29 Dec 2026).
+    const { vendorQuotationService } = await import('@/services/vendorQuotation.service');
+    await vendorQuotationService.followQuotation(sourceType, sourceId, actorId);
   } catch (err) {
     console.error('afterVendorLinkChange: vendor enquiries not updated:', err);
   }

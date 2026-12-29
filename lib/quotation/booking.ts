@@ -11,6 +11,7 @@ import { UNASSIGNED_VENDOR_NAME } from '@/lib/booking/unassigned';
 
 export interface BookingSource {
   name: string;
+  quotationName?: string | null; // whose name the quotation carries when it is not the contact's (a parent)
   phone: string;
   city: string | null;
   // Both Enquiry.eventDate and Consultation.weddingDate are free text; only a strict, plausible

@@ -8,7 +8,7 @@
 import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@/generated/prisma/client';
 import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
-import { subjectCreateData } from '@/lib/crm/subject';
+import { subjectCreateData, subjectWhere } from '@/lib/crm/subject';
 import { auditAs } from '@/lib/finance/audit';
 import { activityLogRepository } from '@/repositories/activityLog.repository';
 import { hashCustomerToken, isPreviewBot, isWellFormedToken, newCustomerToken } from '@/lib/quotation/proposal';
@@ -18,11 +18,11 @@ import {
   enquiryAnswer,
   lineAmount,
   latestRate,
-  linesFromQuotation,
   linesFromServices,
   servicePricing,
   LINE_STATUS_LABEL,
   noteOf,
+  planLines,
   rateOf,
   staffApprove,
   staffCounter,
@@ -33,6 +33,7 @@ import {
   vendorAnswer,
   parseVendorAnswers,
   type LineChange,
+  type LineDifference,
   type LineStatus,
   type VendorQuoteView,
 } from '@/lib/vendorQuote/rules';
@@ -117,6 +118,9 @@ export interface StaffQuoteView {
   viewedAt: string | null;
   // the couple's quotation (or, on a wedding, the vendor's services) changed since these lines were prepared, or there are none yet
   quotationChanged: boolean;
+  differences: LineDifference[]; // what changed on the couple's quotation, line by line (empty on a wedding)
+  quotationNumber: string | null; // the couple's quotation these lines should follow, and whether it is still being written
+  quotationIsDraft: boolean;
   canPrepare: boolean;
   onWedding: boolean; // prepared from the wedding's services rather than the customer's quotation (PR B part 2)
 }
@@ -133,11 +137,26 @@ async function loadEnquiry(enquiryId: string) {
   return e;
 }
 
+// The couple's quotation a vendor quotation follows: the accepted one, else the newest open one — looked up every time, never a stored
+// pointer, so a revision can never be missed. null once it is on a wedding (that follows the services) or when none is open.
+async function currentQuotation(db: Prisma.TransactionClient | typeof prisma, e: { sourceKey: string; weddingId: string | null }) {
+  if (e.weddingId || e.sourceKey.startsWith('WEDDING:')) return null;
+  const { sourceType, sourceId } = parseSourceKey(e.sourceKey);
+  const where = subjectWhere(sourceType, sourceId);
+  return (
+    (await db.quotation.findFirst({ where: { ...where, status: 'ACCEPTED' }, include: { items: true } })) ??
+    (await db.quotation.findFirst({ where: { ...where, status: { in: ['DRAFT', 'READY_TO_SHARE', 'SENT'] } }, orderBy: { createdAt: 'desc' }, include: { items: true } }))
+  );
+}
+
 export const vendorQuotationService = {
   async staffView(enquiryId: string): Promise<StaffQuoteView> {
     const e = await loadEnquiry(enquiryId);
     const t = totals(e.quoteLines);
-    const preparedFrom = new Set(e.quoteLines.map((l) => l.quotationItem?.quotationId ?? null));
+    const quote = await currentQuotation(prisma, e);
+    const plan = quote ? planLines(e.vendorId, quote.items, e.quoteLines) : null;
+    // the couple's price now, for a line that is still on their current quotation
+    const nowPrice = new Map((plan?.keep ?? []).map((k) => [k.id, quote!.items.find((i) => i.id === k.quotationItemId)?.unitPrice ?? null]));
     // on a wedding: the vendor's services that can still be priced, against what the lines price
     const eligible = e.weddingId ? (await servicesToQuote(prisma, e.weddingId, e.vendorId)).map((x) => x.id).sort().join() : null;
     const priced = e.quoteLines.map((l) => l.vendorBookingId ?? '').sort().join();
@@ -154,7 +173,7 @@ export const vendorQuotationService = {
         description: l.description,
         quantity: l.quantity,
         // on a wedding: what the couple pays for the service after any discount (the figure the price check uses), per unit
-        couplePrice: l.vendorBooking ? Math.round(l.vendorBooking.agreedPrice / l.quantity) : (l.quotationItem?.unitPrice ?? null),
+        couplePrice: l.vendorBooking ? Math.round(l.vendorBooking.agreedPrice / l.quantity) : (nowPrice.get(l.id) ?? l.quotationItem?.unitPrice ?? null),
         ourRate: l.ourRate,
         vendorRate: l.vendorRate,
         agreedRate: l.agreedRate,
@@ -171,36 +190,75 @@ export const vendorQuotationService = {
       viewedAt: e.quoteViewedAt?.toISOString() ?? null,
       quotationChanged: e.weddingId
         ? e.quoteLines.length === 0 || (eligible !== priced && !e.quoteLines.some((l) => l.status === 'AGREED'))
-        : !!e.quotationId && (e.quoteLines.length === 0 || preparedFrom.size !== 1 || !preparedFrom.has(e.quotationId)),
-      canPrepare: e.status !== 'WITHDRAWN' && (!!e.weddingId || !!e.quotationId) && !e.quoteLines.some((l) => l.status === 'AGREED'),
+        : !!plan && (e.quoteLines.length === 0 || plan.differences.length > 0),
+      differences: e.quoteLines.length > 0 ? (plan?.differences ?? []) : [],
+      quotationNumber: quote?.quotationNumber ?? null,
+      quotationIsDraft: quote?.status === 'DRAFT',
+      canPrepare: e.status !== 'WITHDRAWN' && (e.weddingId ? !e.quoteLines.some((l) => l.status === 'AGREED') : !!quote && quote.items.some((i) => i.vendorId === e.vendorId)),
       onWedding: !!e.weddingId,
     };
   },
 
-  // Lines from the couple's current quotation — this vendor's lines only. Allowed until any line is agreed; a rate staff already
-  // typed for the same line is kept. The vendor's earlier answers to replaced lines are dropped (the question changed).
+  // Lines from the couple's current quotation — this vendor's lines only. An unchanged line keeps its rates and answer, agreed included;
+  // a line whose count or day changed is asked again (lib/vendorQuote/rules.ts planLines).
   // On a wedding (PR B part 2): from the vendor's services on the wedding that can still be priced (waiting or confirmed, no work order
   // issued yet) — each line prices one service.
   async prepare(enquiryId: string, actorId: string | null): Promise<StaffQuoteView> {
     const e = await loadEnquiry(enquiryId);
     if (e.status === 'WITHDRAWN') throw new ConflictError('This vendor is no longer linked to the customer');
-    if (e.quoteLines.some((l) => l.status === 'AGREED')) throw new ConflictError('A line is already agreed with this vendor — it can no longer be prepared again');
-    let lines: (ReturnType<typeof linesFromQuotation>[number] | ReturnType<typeof linesFromServices>[number])[];
-    if (e.weddingId) {
-      lines = linesFromServices(await servicesToQuote(prisma, e.weddingId, e.vendorId), e.quoteLines);
-      if (lines.length === 0) throw new ConflictError('This vendor has no service on the wedding that can still be priced (work orders already issued?)');
-    } else {
-      if (!e.quotationId) throw new ConflictError('Put this vendor on a quotation line first');
-      const items = await prisma.quotationItem.findMany({ where: { quotationId: e.quotationId } });
-      lines = linesFromQuotation(e.vendorId, items, e.quoteLines);
-      if (lines.length === 0) throw new ConflictError('This vendor has no lines on the current quotation');
+    if (!e.weddingId) {
+      const quote = await currentQuotation(prisma, e);
+      if (!quote) throw new ConflictError('Put this vendor on a quotation line first');
+      const plan = planLines(e.vendorId, quote.items, e.quoteLines);
+      if (plan.keep.length + plan.create.length === 0) throw new ConflictError('This vendor has no lines on the current quotation');
+      const first = e.quoteLines.length === 0;
+      await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        for (const id of plan.remove) {
+          // only as it was read — a vendor answering at the same moment wins
+          const n = await tx.vendorQuoteLine.deleteMany({ where: { id, updatedAt: e.quoteLines.find((l) => l.id === id)!.updatedAt } });
+          if (n.count !== 1) throw new ConflictError('The vendor just answered — reload to see it');
+        }
+        for (const { id, ...data } of plan.keep) await tx.vendorQuoteLine.update({ where: { id }, data });
+        await tx.vendorQuoteLine.createMany({ data: plan.create.map((l) => ({ ...l, enquiryId })) });
+        if (e.quotationId !== quote.id) await tx.vendorEnquiry.update({ where: { id: enquiryId }, data: { quotationId: quote.id } });
+        if (plan.differences.length > 0) {
+          const n = plan.keep.length + plan.create.length;
+          await log(
+            tx,
+            e,
+            'VENDOR_ENQUIRY_SENT',
+            first ? `Vendor quotation for ${e.vendor.name} prepared: ${n} line${n === 1 ? '' : 's'}` : `Vendor quotation for ${e.vendor.name} updated to match ${quote.quotationNumber}`,
+            first ? null : plan.differences.map((d) => `${d.description}: ${d.text}`).join('; '),
+            actorId
+          );
+          // An amount that came from the lines follows them; with nothing answered any more, the vendor is being asked again.
+          if (e.status === 'QUOTED' && e.quoteLines.some((l) => l.status !== 'WAITING')) {
+            const now = enquiryAnswer(await tx.vendorQuoteLine.findMany({ where: { enquiryId } }));
+            await tx.vendorEnquiry.update({ where: { id: enquiryId }, data: { status: now.status ?? 'PENDING', quotedAmount: now.quotedAmount } });
+          }
+        }
+      });
+      return this.staffView(enquiryId);
     }
+    if (e.quoteLines.some((l) => l.status === 'AGREED')) throw new ConflictError('A line is already agreed with this vendor — it can no longer be prepared again');
+    const lines = linesFromServices(await servicesToQuote(prisma, e.weddingId, e.vendorId), e.quoteLines);
+    if (lines.length === 0) throw new ConflictError('This vendor has no service on the wedding that can still be priced (work orders already issued?)');
     await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await tx.vendorQuoteLine.deleteMany({ where: { enquiryId } });
       await tx.vendorQuoteLine.createMany({ data: lines.map((l) => ({ ...l, enquiryId })) });
       await log(tx, e, 'VENDOR_ENQUIRY_SENT', `Vendor quotation for ${e.vendor.name} prepared: ${lines.length} line${lines.length === 1 ? '' : 's'}`, null, actorId);
     });
     return this.staffView(enquiryId);
+  },
+
+  // Every vendor quotation already prepared for a customer record is brought in step with the customer's quotation, once that is no longer
+  // a draft (a half-written revision never reaches a vendor). Called after a quotation is saved, revised, shared or sent.
+  async followQuotation(sourceType: SourceType, sourceId: string, actorId: string | null): Promise<void> {
+    const key = `${sourceType}:${sourceId}`;
+    const quote = await currentQuotation(prisma, { sourceKey: key, weddingId: null });
+    if (!quote || quote.status === 'DRAFT') return;
+    const rows = await prisma.vendorEnquiry.findMany({ where: { sourceKey: key, weddingId: null, status: { not: 'WITHDRAWN' }, quoteLines: { some: {} } }, select: { id: true, vendorId: true } });
+    for (const r of rows) if (quote.items.some((i) => i.vendorId === r.vendorId)) await this.prepare(r.id, actorId);
   },
 
   // Our rate per line (null = ask the vendor's), the note and the advance. A new rate on a line the vendor answered with a rate is
@@ -239,6 +297,10 @@ export const vendorQuotationService = {
     const e = await loadEnquiry(enquiryId);
     if (e.status === 'WITHDRAWN') throw new ConflictError('This vendor is no longer linked to the customer');
     if (e.quoteLines.length === 0) throw new ConflictError('Prepare the lines first');
+    const quote = await currentQuotation(prisma, e);
+    if (quote && planLines(e.vendorId, quote.items, e.quoteLines).differences.length > 0) {
+      throw new ConflictError('The customer’s quotation changed — press “Update to the latest quotation” before sending this to the vendor');
+    }
     const token = newCustomerToken();
     await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       if (e.quoteTokenHash) {
@@ -283,9 +345,13 @@ export const vendorQuotationService = {
     const answers = parseVendorAnswers(raw);
     const e = await byToken(token);
     if (e.status === 'WITHDRAWN') throw new ConflictError('This request is no longer needed, so there is nothing more to answer');
+    // A line the customer's quotation no longer asks for (another count or day, or gone) takes no answer: it would agree to the wrong thing.
+    const quote = await currentQuotation(prisma, e);
+    const outdated = new Set(quote ? planLines(e.vendorId, quote.items, e.quoteLines).remove : []);
     const changes = answers.map((a) => {
       const was = e.quoteLines.find((l) => l.id === a.lineId);
-      if (!was) throw new NotFoundError('Vendor quotation line', a.lineId);
+      if (!was) throw new ConflictError('This quotation was updated — please reload the page to see the latest details');
+      if (outdated.has(was.id)) throw new ConflictError(`The details of “${was.description}” are being updated — please open this link again a little later, or call us`);
       return { was, change: vendorAnswer(was, a) };
     });
     await prisma.$transaction(async (tx: Prisma.TransactionClient) => {

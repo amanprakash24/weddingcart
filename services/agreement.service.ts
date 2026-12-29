@@ -51,19 +51,20 @@ async function lockQuotation(tx: Tx, quotationId: string) {
   await tx.$queryRaw`SELECT "id" FROM "quotations" WHERE "id" = ${quotationId} FOR UPDATE`;
 }
 
-// Who the agreement (and its invoices) are for: the booking's customer, else the lead / enquiry / consultation the quotation is for.
+// Who the agreement (and its invoices) are for: the name the quotation was made out to (29 Dec 2026), else the booking's customer, else
+// the lead / enquiry / consultation the quotation is for.
 async function customerFor(tx: Tx, q: { leadId: string | null; enquiryId: string | null; consultationId: string | null }, booking: Booking | null) {
-  if (booking) return { name: booking.name, phone: booking.phone, city: booking.city, customerId: booking.customerId };
   const { sourceType, sourceId } = sourceOf(q);
-  const select = { name: true, phone: true } as const;
+  const select = { name: true, phone: true, quotationName: true } as const;
   // A website lead has only a phone number (no name column): it stands as the name, as on the lead page (fix found 26 Nov 2026 —
   // selecting a lead's "name" threw, so a lead's quotation could not be paid against before a booking existed).
   const subject =
     sourceType === 'LEAD'
-      ? await tx.lead.findUnique({ where: { id: sourceId }, select: { phone: true } }).then((l) => (l ? { name: l.phone, phone: l.phone } : null))
+      ? await tx.lead.findUnique({ where: { id: sourceId }, select: { phone: true } }).then((l) => (l ? { name: l.phone, phone: l.phone, quotationName: null } : null))
       : sourceType === 'ENQUIRY' ? await tx.enquiry.findUnique({ where: { id: sourceId }, select }) : await tx.consultation.findUnique({ where: { id: sourceId }, select });
+  if (booking) return { name: subject?.quotationName ?? booking.name, phone: booking.phone, city: booking.city, customerId: booking.customerId };
   if (!subject) throw new NotFoundError(sourceType, sourceId);
-  return { name: subject.name, phone: subject.phone, city: null as string | null, customerId: null as string | null };
+  return { name: subject.quotationName ?? subject.name, phone: subject.phone, city: null as string | null, customerId: null as string | null };
 }
 
 export async function logMoney(tx: Tx, q: { leadId: string | null; enquiryId: string | null; consultationId: string | null }, weddingId: string | null, summary: string, type: ActivityType, actorId: string | null) {

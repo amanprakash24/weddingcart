@@ -19,7 +19,7 @@ import QuotationPanel, { type QuotationPanelHandle } from './QuotationPanel';
 import { consultationQuotationPrefill } from './quotationPrefill';
 import WhatsAppCard from './WhatsAppCard';
 import { JourneyStepper, NextActionCard } from './JourneyParts';
-import { AcceptDialog, BookingDialog, ConfirmBookingDialog, DeclineDialog, NotProceedingDialog } from './JourneyDialogs';
+import { AcceptDialog, BookingDialog, ConfirmBookingDialog, DeclineDialog, EditDetailsDialog, NotProceedingDialog, type EditDetailsValues } from './JourneyDialogs';
 import { useQuotations } from './useQuotations';
 import {
   bookingChip,
@@ -55,7 +55,7 @@ async function postJson(url: string, body: unknown, method: 'POST' | 'PATCH' = '
 }
 
 const CHANNEL_LABEL: Record<string, string> = { WHATSAPP: 'WhatsApp', PHONE: 'phone', IN_PERSON: 'in person', OTHER: 'another channel', ONLINE: 'the proposal link (online)' };
-type Dialog = 'accept' | 'decline' | 'booking' | 'confirm' | 'not-proceeding' | 'convert' | null;
+type Dialog = 'accept' | 'decline' | 'booking' | 'confirm' | 'not-proceeding' | 'convert' | 'edit' | null;
 
 export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: SourceType; id: string }) {
   const router = useRouter();
@@ -63,6 +63,7 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [editNonce, setEditNonce] = useState(0); // the quotation card starts fresh after Edit details, never on the old lines
   const [showReason, setShowReason] = useState(false);
   // Deleting a lead is the founder's alone (the server refuses everyone else); only the founder is shown the option.
   const [isFounder, setIsFounder] = useState(false);
@@ -205,8 +206,9 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
   const canOpenWhatsApp = whatsappUrl(customer.phone, '') !== null;
   // Changes whenever the linked vendors may have changed, so the vendor-availability card reloads (04-vendor-os.md §9).
   const vendorLinkKey = [
-    ...(quotesApi.quotations ?? []).map((q) => `${q.id}:${q.status}:${q.items.map((i) => i.vendorId ?? '-').join(',')}`),
+    ...(quotesApi.quotations ?? []).map((q) => `${q.id}:${q.status}:${q.items.map((i) => `${i.vendorId ?? '-'}x${i.quantity}@${i.eventDate ?? ''}`).join(',')}`),
     ...workspace.consultationVendorSelections.map((s) => `${s.serviceKey}=${s.vendorId}`),
+    `${weddingDetails.date}/${weddingDetails.guestCount}`,
   ].join('|');
 
   const scrollToQuote = () => quoteAnchor.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -449,6 +451,24 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
     setDialog(null);
     return null;
   };
+  const saveDetails = async (v: EditDetailsValues) => {
+    const body = { name: v.name, quotationName: v.quotationName || null, date: v.date || null, guestCount: v.guestCount || null, lineIds: v.lineIds };
+    const res = await fetch(`${basePath}/details`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok || !payload.success) return payload.issues?.[0]?.message ?? payload.error ?? 'Could not save the details.';
+    await Promise.all([load(), quotesApi.load()]);
+    setEditNonce((n) => n + 1);
+    const { changed, quotation } = payload.data as { changed: string[]; quotation: { quotationNumber: string; revised: boolean } | null };
+    quotesApi.setNotice(
+      quotation?.revised
+        ? `Saved. ${quotation.quotationNumber} is a new revision with the new details — check it, set its valid-until date and send it.`
+        : quotation
+          ? `Saved. The draft ${quotation.quotationNumber} has the new details — check its discount and tax before you send it.`
+          : changed.length > 0 ? 'Saved. The customer’s page shows the new details.' : 'Nothing changed.'
+    );
+    setDialog(null);
+    return null;
+  };
   const saveConfirm = async () => {
     if (!current?.booking) return 'There is no booking to confirm.';
     const done = await quotesApi.setBookingStatus(current.id, current.booking.id, 'confirmed', 'Booking confirmed — the event has been set up.');
@@ -498,6 +518,8 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
         chips={{ quotation: quotationChip(current, state), booking: bookingChip(current, state) }}
         onTransition={transitionStage}
         onAssign={assign}
+        quotationName={customer.quotationName}
+        onEdit={sourceType !== 'LEAD' && !subject.archivedAt && !current?.booking ? () => setDialog('edit') : undefined}
         nextAction={
           <div className="grid gap-3">
             {activePending && (
@@ -529,6 +551,7 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
         <div ref={quoteAnchor} className="scroll-mt-4 lg:col-start-1 lg:row-start-1">
           <QuotationPanel
+            key={editNonce}
             ref={panelRef}
             api={quotesApi}
             current={current}
@@ -537,6 +560,7 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
             sourceId={id}
             readOnly={!!subject.wedding || state === 'NOT_PROCEEDING'}
             customerName={customerName}
+            quotationName={customer.quotationName}
             eventDate={eventDate}
             eventType={eventType}
             lineDate={eventDate ? weddingDetails.date : null}
@@ -628,6 +652,22 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
 
       {dialog === 'accept' && <AcceptDialog customerName={customerName} onSave={saveAcceptance} onClose={() => setDialog(null)} />}
       {dialog === 'decline' && <DeclineDialog customerName={customerName} onSave={saveDecline} onClose={() => setDialog(null)} />}
+      {dialog === 'edit' && (
+        <EditDetailsDialog
+          defaults={{
+            name: customer.name ?? '',
+            quotationName: customer.quotationName ?? '',
+            date: weddingDetails.date && /^\d{4}-\d{2}-\d{2}$/.test(weddingDetails.date) ? weddingDetails.date : '',
+            guestCount: weddingDetails.guestCount ? String(weddingDetails.guestCount) : '',
+          }}
+          dateText={weddingDetails.date}
+          lines={(current?.items ?? []).map((i) => ({ id: i.id, description: i.description, functionLabel: i.functionLabel, quantity: i.quantity, dated: !!i.eventDate }))}
+          sent={!!current && current.status !== 'DRAFT'}
+          fixed={current?.status === 'ACCEPTED'}
+          onSave={saveDetails}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog === 'booking' && (
         <BookingDialog
           onSave={saveBooking}

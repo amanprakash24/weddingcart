@@ -53,7 +53,7 @@ export interface LeadWorkspace {
     wedding: { id: string; weddingNumber: string } | null;
     hasAcceptedQuotation: boolean;
   };
-  customer: { name: string | null; phone: string; email: string | null; city: string | null };
+  customer: { name: string | null; quotationName: string | null; phone: string; email: string | null; city: string | null };
   weddingDetails: {
     date: string | null;
     type: string | null;

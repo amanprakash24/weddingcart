@@ -88,13 +88,13 @@ describe('syncForSource — one enquiry per linked vendor, kept in step with the
     expect(rows.find((x) => x.vendorId === 'vB')!.status).toBe('PENDING');
   });
 
-  test('an answered enquiry is not changed by later saves', async () => {
+  test('an answered enquiry keeps its answer and follows the current quote', async () => {
     await service.syncForSource('CONSULTATION', 'c1', null);
     const a = rows.find((x) => x.vendorId === 'vA')!;
     await service.answerAsStaff(a.id, { status: 'AVAILABLE' }, 'PHONE', 'staff-1');
     quote = { id: 'q1', status: 'DRAFT', items: [line('vA', 'Venue', 'Reception'), line('vB', 'Catering')] };
     await service.syncForSource('CONSULTATION', 'c1', null);
-    expect(a).toMatchObject({ status: 'AVAILABLE', functions: 'Wedding' });
+    expect(rows.find((x) => x.vendorId === 'vA')).toMatchObject({ status: 'AVAILABLE', functions: 'Reception' });
   });
 
   test('a vendor chosen on the consultation is asked even before any quote exists', async () => {

@@ -462,7 +462,7 @@ export async function findWeddingForSource(
 function clientFromSubject(sourceType: SourceType, subject: ConvertibleSubject, fallbackCity: string) {
   if (sourceType === 'LEAD') return { name: (subject as Lead).phone, phone: (subject as Lead).phone, city: fallbackCity };
   const s = subject as Enquiry | Consultation;
-  return { name: s.name, phone: s.phone, email: s.email, city: s.city ?? fallbackCity };
+  return { name: s.quotationName ?? s.name, phone: s.phone, email: s.email, city: s.city ?? fallbackCity };
 }
 
 function subjectName(sourceType: SourceType, subject: ConvertibleSubject): string {

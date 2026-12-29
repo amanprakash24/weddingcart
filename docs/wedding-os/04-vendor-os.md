@@ -166,7 +166,13 @@ When staff link a vendor to a customer — choosing them on the consultation, or
 — the vendor is **asked automatically** (`VendorEnquiry`, one per vendor per customer record; migration
 `20260930120000_add_vendor_enquiry`). A revision or re-save refreshes a still-pending enquiry (never a duplicate);
 removing the vendor from both the consultation and the quote **withdraws** it; linking them again asks again. An
-answered enquiry is never changed by a later save.
+answered enquiry keeps its answer but follows the current quote (29 Dec 2026).
+
+**The vendor quotation always follows the customer's latest quotation** (29 Dec 2026, `planLines` in
+`lib/vendorQuote/rules.ts`): it is compared line by line with the current quotation, never with a stored pointer. When a
+revision is shared or sent, unchanged lines keep their rates and answers (agreed included), a line whose count or day
+changed is asked again from the last rate, and new or removed lines follow. While they differ, staff see each difference,
+no vendor link can be made, and the vendor cannot answer an outdated line.
 
 **What the vendor sees before acceptance:** date, city, guests, event type, the service(s) and function(s) — never the
 couple's name or contact details, other vendors or the customer price (`toVendorEnquiryView` allow-list).

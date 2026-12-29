@@ -119,7 +119,8 @@ export interface ExistingEnquiry extends EnquiryDetails {
 export interface SyncPlan {
   create: DesiredEnquiry[];
   refresh: { id: string; details: EnquiryDetails }[]; // still waiting — the question itself changed
-  reopen: { id: string; details: EnquiryDetails }[]; // withdrawn earlier, linked again → asked again
+  relink: { id: string; details: Pick<EnquiryDetails, 'quotationId' | 'services' | 'functions' | 'guestCount'> }[]; // answered — follows the current quotation, the answer stands
+  reopen: { id: string; details: EnquiryDetails }[]; // withdrawn earlier and linked again, or the event's date changed → asked again
   withdraw: string[]; // no longer linked → nothing more is needed from this vendor
 }
 
@@ -134,10 +135,11 @@ const detailsOf = (d: EnquiryDetails): EnquiryDetails => ({
 });
 const sameDetails = (a: EnquiryDetails, b: EnquiryDetails) => JSON.stringify(detailsOf(a)) === JSON.stringify(detailsOf(b));
 
-// Reconcile what should exist with what does. An answered enquiry is never touched by a later save (the vendor's
-// answer stands); it is only withdrawn when the vendor is no longer linked at all.
+// Reconcile what should exist with what does. An answered enquiry keeps its answer (and the date it was given
+// for), but still follows the customer's current quotation — leaving it on the old one froze the vendor quotation (29 Dec 2026). It is
+// only withdrawn when the vendor is no longer linked at all.
 export function planSync(desired: DesiredEnquiry[], existing: ExistingEnquiry[]): SyncPlan {
-  const plan: SyncPlan = { create: [], refresh: [], reopen: [], withdraw: [] };
+  const plan: SyncPlan = { create: [], refresh: [], relink: [], reopen: [], withdraw: [] };
   const wanted = new Map(desired.map((d) => [d.vendorId, d]));
   for (const e of existing) {
     const d = wanted.get(e.vendorId);
@@ -146,7 +148,12 @@ export function planSync(desired: DesiredEnquiry[], existing: ExistingEnquiry[])
       continue;
     }
     if (e.status === 'WITHDRAWN') plan.reopen.push({ id: e.id, details: detailsOf(d) });
-    else if (e.status === 'PENDING' && !sameDetails(e, d)) plan.refresh.push({ id: e.id, details: detailsOf(d) });
+    else if (sameDetails(e, d)) continue;
+    else if (e.status === 'PENDING') plan.refresh.push({ id: e.id, details: detailsOf(d) });
+    // the event moved (29 Dec 2026): an answer for the old day says nothing about the new one, so the vendor is asked again
+    else if (e.eventDate && d.eventDate && e.eventDate !== d.eventDate) plan.reopen.push({ id: e.id, details: detailsOf(d) });
+    else if (e.quotationId !== d.quotationId || e.services !== d.services || e.functions !== d.functions || e.guestCount !== d.guestCount)
+      plan.relink.push({ id: e.id, details: { quotationId: d.quotationId, services: d.services, functions: d.functions, guestCount: d.guestCount } });
   }
   const known = new Set(existing.map((e) => e.vendorId));
   for (const d of desired) if (!known.has(d.vendorId)) plan.create.push(d);

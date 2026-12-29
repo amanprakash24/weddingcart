@@ -2,10 +2,10 @@
 import { describe, expect, test } from 'bun:test';
 import {
   enquiryAnswer,
-  linesFromQuotation,
   linesFromServices,
   servicePricing,
   parseVendorAnswers,
+  planLines,
   rateOf,
   staffApprove,
   staffCounter,
@@ -91,17 +91,33 @@ describe('totals and the overall answer', () => {
   });
 });
 
-describe('lines from the couple’s quotation', () => {
-  const d = new Date('2027-02-10T00:00:00Z');
-  const items = [
-    { id: 'i2', vendorId: 'v1', description: 'Rooms', category: 'Accommodation', functionLabel: null, eventDate: d, quantity: 5, sortOrder: 2 },
-    { id: 'i1', vendorId: 'v1', description: 'Main hall', category: 'Venue', functionLabel: 'Wedding', eventDate: d, quantity: 1, sortOrder: 1 },
-    { id: 'i3', vendorId: 'v2', description: 'Photos', category: null, functionLabel: null, eventDate: null, quantity: 1, sortOrder: 3 },
-  ];
-  test('only this vendor’s lines, in order, without the couple’s price; a rate typed before for the same line is kept', () => {
-    const out = linesFromQuotation('v1', items, [{ description: 'rooms ', functionLabel: null, eventDate: d, quantity: 5, ourRate: 2000 }]);
-    expect(out.map((l) => [l.quotationItemId, l.position, l.ourRate])).toEqual([['i1', 0, null], ['i2', 1, 2000]]);
-    expect(Object.keys(out[0])).not.toContain('unitPrice');
+describe('planLines — the vendor quotation follows the couple’s current quotation', () => {
+  const d = new Date('2027-05-20T00:00:00Z');
+  const item = (id: string, description: string, quantity: number, sortOrder: number, over = {}) => ({ id, vendorId: 'v1', description, category: 'Food', functionLabel: 'Wedding', eventDate: d, quantity, sortOrder, ...over });
+  const prev = (id: string, description: string, quantity: number, over = {}) => ({ ...line({ id, quantity, ourRate: null }), description, functionLabel: 'Wedding', eventDate: d, ...over });
+
+  test('fewer guests, one line split into two: changed, added and removed; unchanged lines keep everything', () => {
+    const p = planLines('v1', [item('i1', 'Venue', 1, 0), item('i2', 'Catering', 250, 1), item('i3', 'Breakfast', 100, 2), item('i4', 'Lunch', 100, 3), item('x', 'Photos', 1, 4, { vendorId: 'v2' })], [
+      prev('a', 'Venue', 1, { status: 'AGREED', agreedRate: 150000 }), prev('b', 'Catering', 300, { ourRate: 699 }), prev('c', 'Breakfast & lunch', 150, { ourRate: 600 }),
+    ]);
+    expect(p.keep.map((k) => [k.id, k.quotationItemId, k.position])).toEqual([['a', 'i1', 0]]);
+    expect(p.create.map((l) => [l.description, l.quantity, l.ourRate])).toEqual([['Catering', 250, 699], ['Breakfast', 100, null], ['Lunch', 100, null]]);
+    expect(p.remove).toEqual(['b', 'c']);
+    expect(p.differences.map((x) => [x.kind, x.text])).toEqual([['changed', '300 → 250'], ['added', 'new, × 100'], ['added', 'new, × 100'], ['removed', 'no longer on the quotation']]);
+    expect(Object.keys(p.create[0])).not.toContain('unitPrice');
+  });
+  test('an agreed rate is the starting rate when the count or the day changes', () => {
+    const later = new Date('2027-05-22T00:00:00Z');
+    const p = planLines('v1', [item('i1', 'Catering', 250, 0, { eventDate: later })], [prev('a', 'Catering', 300, { status: 'AGREED', ourRate: 650, vendorRate: 699, agreedRate: 699 })]);
+    expect(p.create.map((l) => [l.ourRate, l.vendorRate])).toEqual([[699, 699]]);
+    expect(p.differences[0].text).toBe('300 → 250, 20 May 2027 → 22 May 2027');
+  });
+  test('two lines with the same words: the unchanged one is matched first', () => {
+    const p = planLines('v1', [item('i1', 'Rooms', 8, 0), item('i2', 'Rooms', 5, 1)], [prev('a', 'Rooms', 5), prev('b', 'Rooms', 3)]);
+    expect([p.keep.map((k) => k.id), p.remove]).toEqual([['a'], ['b']]);
+  });
+  test('nothing changed: no differences', () => {
+    expect(planLines('v1', [item('i9', ' venue ', 1, 0)], [prev('a', 'Venue', 1)])).toMatchObject({ keep: [{ id: 'a', quotationItemId: 'i9' }], create: [], remove: [], differences: [] });
   });
 });
 

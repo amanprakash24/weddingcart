@@ -173,7 +173,7 @@ export default function VendorEnquiriesPanel({ sourceType, sourceId, refreshKey,
                 {quoting === r.id ? 'Close vendor quotation' : 'Vendor quotation'}
               </button>
             </div>
-            {quoting === r.id && <VendorQuotationEditor enquiryId={r.id} readOnly={readOnly} onChanged={load} />}
+            {quoting === r.id && <VendorQuotationEditor key={refreshKey} enquiryId={r.id} readOnly={readOnly} onChanged={load} />}
             {answering === r.id && (
               <AnswerForm
                 id={r.id}

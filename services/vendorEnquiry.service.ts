@@ -120,7 +120,7 @@ export function createVendorEnquiryService(deps: VendorEnquiryDeps) {
         });
         await deps.logActivity({ type: 'VENDOR_ENQUIRY_SENT', summary: `Availability enquiry sent to ${names.get(d.vendorId) ?? 'a vendor'} (${d.services})`, detail: null, sourceType, sourceId, actorId });
       }
-      for (const r of plan.refresh) {
+      for (const r of [...plan.refresh, ...plan.relink]) {
         await db.vendorEnquiry.update({ where: { id: r.id }, data: { ...r.details } });
       }
       for (const r of plan.reopen) {
@@ -134,7 +134,7 @@ export function createVendorEnquiryService(deps: VendorEnquiryDeps) {
       for (const id of plan.withdraw) {
         await db.vendorEnquiry.update({ where: { id }, data: { status: 'WITHDRAWN' } });
       }
-      return { created: plan.create.length, refreshed: plan.refresh.length, reopened: plan.reopen.length, withdrawn: plan.withdraw.length };
+      return { created: plan.create.length, refreshed: plan.refresh.length + plan.relink.length, reopened: plan.reopen.length, withdrawn: plan.withdraw.length };
     },
 
     // Staff: every enquiry for a customer record, with vendor names, plus the warnings to act on.

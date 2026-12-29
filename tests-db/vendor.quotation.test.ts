@@ -111,7 +111,8 @@ dbDescribe('Vendor quotations (real database)', () => {
     expect(v.suggestedAdvance).toBe(22250);
     // agreed lines are final: the service refuses, and so does the database
     expect((await errorOf(vq.save(enquiryId, { rates: [{ lineId: rooms.id, ourRate: 1 }] }, null)))?.message).toContain('agreed');
-    expect((await errorOf(vq.prepare(enquiryId, null)))?.message).toContain('already agreed');
+    // the quotation did not change: updating keeps every agreed line
+    expect((await vq.prepare(enquiryId, null)).lines.map((l) => [l.id, l.status])).toEqual(v.lines.map((l) => [l.id, 'AGREED']));
     expect(await errorOf(app.prisma.vendorQuoteLine.update({ where: { id: rooms.id }, data: { agreedRate: 1 } }))).not.toBeNull();
     expect(await errorOf(app.prisma.vendorQuoteLine.update({ where: { id: rooms.id }, data: { status: 'WAITING', agreedRate: null } }))).not.toBeNull();
   });

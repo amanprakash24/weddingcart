@@ -802,3 +802,15 @@ removes its GST number — the quotation and the couple's link keep the frozen o
 invoices; a printable invoice document for a venue's customer, and invoices on the couple's link for a venue's quotation (the
 couple's link shows payments only for Shaadi Shopping's own quotations today); a per-rate table on the invoice; HSN/SAC codes;
 CGST/SGST/IGST split; rental pricing basis, catering menus and the venue's own UPI on its link (the next slices).
+
+## Edit details on a lead — built 29 Dec 2026
+
+While a deal is being discussed, staff change the lead itself (`lib/crm/editDetails.ts`, `services/leadDetails.service.ts`,
+`PATCH /api/crm/leads/[sourceType]/[id]/details`); a new lead is never needed.
+
+- **Quotation in the name of** (`quotationName`): shown on the customer's page and carried by the agreement and invoices; the
+  contact stays who enquired, for calls, WhatsApp, the booking and the event.
+- **Guests**: the header changes at once; staff tick which per-guest lines take the new count.
+- **Event date**: every dated line moves by the same number of days; vendors who had answered are asked again.
+- Changed lines go into a new revision (or the open draft). What was sent never changes, and the customer's link stays the same.
+- Accepted: only the names can change. Once there is a booking, nothing can be changed here.
