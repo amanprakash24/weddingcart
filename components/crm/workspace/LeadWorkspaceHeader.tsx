@@ -24,6 +24,8 @@ export default function LeadWorkspaceHeader({
   nextAction,
   onTransition,
   onAssign,
+  quotationName = null,
+  onEdit,
 }: {
   subject: LeadWorkspace['subject'];
   customerName: string;
@@ -34,6 +36,8 @@ export default function LeadWorkspaceHeader({
   nextAction: React.ReactNode;
   onTransition: (input: StageTransitionInput) => Promise<void>;
   onAssign: (assignedToId: string | null) => Promise<void>;
+  quotationName?: string | null;
+  onEdit?: () => void; // absent when there is nothing to edit (a phone-only lead, or it became an event)
 }) {
   const router = useRouter();
   const [showStatus, setShowStatus] = useState(false);
@@ -41,14 +45,15 @@ export default function LeadWorkspaceHeader({
   const canChangeStatus = !locked && allowedNextStages(subject.pipelineStage).length > 0;
 
   return (
-    <div className="grid gap-5 rounded-2xl border border-gray-100 bg-white p-5 sm:p-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start">
-      <div className="grid gap-3">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 rounded-2xl border border-gray-100 bg-white p-5 sm:p-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
         <button type="button" onClick={() => router.back()} className="inline-flex w-fit items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900">
           <ArrowLeft className="h-4 w-4" /> Back to leads
         </button>
 
         <div>
           <h1 className="text-[26px] font-bold leading-tight text-gray-900 font-playfair sm:text-3xl">{customerName}</h1>
+          {quotationName && <p className="mt-1 text-sm text-gray-600">Quotation in the name of <b className="font-semibold text-gray-900">{quotationName}</b></p>}
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-500">
             {weddingDate && (
               <span className="inline-flex items-center gap-1.5">
@@ -82,10 +87,15 @@ export default function LeadWorkspaceHeader({
 
         {!locked && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <div className="flex items-center gap-2 text-sm text-gray-500">
-              <span>Assigned to</span>
+            <div className="flex min-w-0 max-w-full items-center gap-2 text-sm text-gray-500">
+              <span className="flex-none">Assigned to</span>
               <AssignControl assignedTo={subject.assignedTo} onAssign={onAssign} />
             </div>
+            {onEdit && (
+              <button type="button" onClick={onEdit} className="min-h-[40px] text-sm font-medium text-gray-600 underline underline-offset-4">
+                Edit details
+              </button>
+            )}
             {canChangeStatus && (
               <button type="button" onClick={() => setShowStatus((v) => !v)} aria-expanded={showStatus} className="min-h-[40px] text-sm font-medium text-gray-600 underline underline-offset-4">
                 {showStatus ? 'Hide status options' : 'Change status'}

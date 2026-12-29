@@ -67,6 +67,7 @@ export interface LeadWorkspace {
   };
   customer: {
     name: string | null;
+    quotationName: string | null; // the name on the quotation, when it is not the contact's own
     phone: string;
     email: string | null;
     city: string | null;
@@ -141,6 +142,7 @@ function toCustomer(sourceType: SourceType, subject: Subject): LeadWorkspace['cu
     const lead = subject as Lead;
     return {
       name: null,
+      quotationName: null,
       phone: lead.phone,
       email: null,
       city: null,
@@ -151,6 +153,7 @@ function toCustomer(sourceType: SourceType, subject: Subject): LeadWorkspace['cu
 
   return {
     name: entity.name,
+    quotationName: entity.quotationName,
     phone: entity.phone,
     email: entity.email || null,
     city: entity.city ?? null,

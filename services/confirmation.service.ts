@@ -37,16 +37,16 @@ export interface ConfirmationView {
 }
 
 async function customerOf(tx: Tx, q: { leadId: string | null; enquiryId: string | null; consultationId: string | null }) {
-  const select = { name: true, phone: true } as const;
+  const select = { name: true, phone: true, quotationName: true } as const;
   const s = q.leadId
-    ? await tx.lead.findUnique({ where: { id: q.leadId }, select: { phone: true } }).then((l) => (l ? { name: l.phone, phone: l.phone } : null)) // a website lead has only a phone
+    ? await tx.lead.findUnique({ where: { id: q.leadId }, select: { phone: true } }).then((l) => (l ? { name: l.phone, phone: l.phone, quotationName: null } : null)) // a website lead has only a phone
     : q.enquiryId
       ? await tx.enquiry.findUnique({ where: { id: q.enquiryId }, select })
       : q.consultationId
         ? await tx.consultation.findUnique({ where: { id: q.consultationId }, select })
         : null;
   if (!s) throw new NotFoundError('Customer', q.leadId ?? q.enquiryId ?? q.consultationId ?? '');
-  return s;
+  return { name: s.quotationName ?? s.name, phone: s.phone }; // the name the quotation was made out to (Edit details)
 }
 
 const agreementItems = (lines: ConfirmationLine[]): AgreementItem[] =>

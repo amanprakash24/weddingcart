@@ -23,6 +23,7 @@ export default function ClientCard({ customer, details, sourceType }: { customer
       <h2 className="mb-2 font-sans text-[11px] font-bold uppercase tracking-widest text-gray-400">Client &amp; event</h2>
       <dl className="m-0">
         <Row label="Customer">{customer.name ?? '—'}</Row>
+        {customer.quotationName && <Row label="Quotation name">{customer.quotationName}</Row>}
         <Row label="Phone">{customer.phone}</Row>
         {customer.email && <Row label="Email">{customer.email}</Row>}
         <Row label="Came from">{SOURCE_LABELS[sourceType]}</Row>

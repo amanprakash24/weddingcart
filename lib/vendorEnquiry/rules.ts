@@ -120,7 +120,7 @@ export interface SyncPlan {
   create: DesiredEnquiry[];
   refresh: { id: string; details: EnquiryDetails }[]; // still waiting — the question itself changed
   relink: { id: string; details: Pick<EnquiryDetails, 'quotationId' | 'services' | 'functions' | 'guestCount'> }[]; // answered — follows the current quotation, the answer stands
-  reopen: { id: string; details: EnquiryDetails }[]; // withdrawn earlier, linked again → asked again
+  reopen: { id: string; details: EnquiryDetails }[]; // withdrawn earlier and linked again, or the event's date changed → asked again
   withdraw: string[]; // no longer linked → nothing more is needed from this vendor
 }
 
@@ -150,6 +150,8 @@ export function planSync(desired: DesiredEnquiry[], existing: ExistingEnquiry[])
     if (e.status === 'WITHDRAWN') plan.reopen.push({ id: e.id, details: detailsOf(d) });
     else if (sameDetails(e, d)) continue;
     else if (e.status === 'PENDING') plan.refresh.push({ id: e.id, details: detailsOf(d) });
+    // the event moved (29 Dec 2026): an answer for the old day says nothing about the new one, so the vendor is asked again
+    else if (e.eventDate && d.eventDate && e.eventDate !== d.eventDate) plan.reopen.push({ id: e.id, details: detailsOf(d) });
     else if (e.quotationId !== d.quotationId || e.services !== d.services || e.functions !== d.functions || e.guestCount !== d.guestCount)
       plan.relink.push({ id: e.id, details: { quotationId: d.quotationId, services: d.services, functions: d.functions, guestCount: d.guestCount } });
   }

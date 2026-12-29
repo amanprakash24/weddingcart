@@ -36,12 +36,12 @@ export default function AssignControl({
   };
 
   return (
-    <span className="inline-flex items-center gap-2">
+    <span className="inline-flex min-w-0 items-center gap-2">
       <select
         value={assignedTo?.id ?? ''}
         onChange={handleChange}
         disabled={submitting}
-        className="px-3 py-1.5 border border-gray-200 rounded-lg text-sm focus:border-amber-400 focus:ring-2 focus:ring-amber-100 outline-none transition-all bg-gray-50 focus:bg-white disabled:opacity-50"
+        className="min-w-0 max-w-full truncate px-3 py-1.5 border border-gray-200 rounded-lg text-sm focus:border-amber-400 focus:ring-2 focus:ring-amber-100 outline-none transition-all bg-gray-50 focus:bg-white disabled:opacity-50"
       >
         <option value="">Unassigned</option>
         {salesReps.map((rep) => (

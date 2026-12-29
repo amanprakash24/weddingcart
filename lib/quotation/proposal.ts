@@ -275,7 +275,7 @@ export function toProposalVendor(v: ProposalVendorInput): ProposalVendor {
 
 export function toCustomerProposal(
   q: ProposalQuotationInput,
-  source: Pick<BookingSource, 'name' | 'city' | 'dateText' | 'guestCount' | 'eventType'> | null,
+  source: Pick<BookingSource, 'name' | 'quotationName' | 'city' | 'dateText' | 'guestCount' | 'eventType'> | null,
   vendors: Map<string, ProposalVendorInput>,
   now: Date,
   after: { booked: boolean; confirmedVendors: ConfirmedVendorInput[] } = { booked: false, confirmedVendors: [] }
@@ -320,7 +320,7 @@ export function toCustomerProposal(
     acceptedAt: q.acceptedAt ? q.acceptedAt.toISOString() : null,
     changesRequested: q.changesRequestedAt !== null,
     booked: state === 'ACCEPTED' && after.booked,
-    couple: { name: source?.name ?? null },
+    couple: { name: source?.quotationName ?? source?.name ?? null },
     wedding: {
       date: source?.dateText ?? null,
       guestCount: source?.guestCount ?? null,

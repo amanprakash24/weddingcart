@@ -72,6 +72,11 @@ describe('planSync — create, refresh, reopen, withdraw; answers are never over
     });
     expect(planSync([{ vendorId: 'v1', ...base }], [ex('e1', 'v1', 'AVAILABLE')]).relink).toEqual([]);
   });
+  test('the event moved to another day: an answered vendor is asked again', () => {
+    const plan = planSync([{ vendorId: 'v1', ...base, eventDate: '2026-11-25' }], [ex('e1', 'v1', 'AVAILABLE')]);
+    expect(plan.reopen).toEqual([{ id: 'e1', details: { ...base, eventDate: '2026-11-25' } }]);
+    expect(plan.relink).toEqual([]);
+  });
   test('a vendor no longer linked is withdrawn (answered or not); already-withdrawn ones stay as they are', () => {
     expect(planSync([], [ex('e1', 'v1', 'PENDING'), ex('e2', 'v2', 'AVAILABLE'), ex('e3', 'v3', 'WITHDRAWN')]).withdraw).toEqual(['e1', 'e2']);
   });

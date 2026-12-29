@@ -255,6 +255,7 @@ export async function bookingSourceFacts(sourceType: SourceType, sourceId: strin
     const guests = Number(e.guestCount);
     return {
       name: e.name,
+      quotationName: e.quotationName,
       phone: e.phone,
       city: e.city,
       dateText: e.eventDate,
@@ -264,7 +265,7 @@ export async function bookingSourceFacts(sourceType: SourceType, sourceId: strin
   }
   const c = await consultationRepository.findById(sourceId, tx);
   if (!c) throw new NotFoundError('Consultation', sourceId);
-  return { name: c.name, phone: c.phone, city: c.city, dateText: c.weddingDate, guestCount: c.guestCount > 0 ? c.guestCount : null, eventType: c.eventType };
+  return { name: c.name, quotationName: c.quotationName, phone: c.phone, city: c.city, dateText: c.weddingDate, guestCount: c.guestCount > 0 ? c.guestCount : null, eventType: c.eventType };
 }
 
 // A unique-rule violation on a lead's quotations (one open / one accepted) is turned into a sentence naming the quotations that

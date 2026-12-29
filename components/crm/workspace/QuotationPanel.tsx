@@ -155,6 +155,7 @@ const QuotationPanel = forwardRef<
     // The consultation's vendor choices (empty for leads/enquiries) — offered as suggestions on lines without a vendor.
     vendorSuggestions: Selections;
     customerName: string;
+    quotationName?: string | null; // the name on the quotation when it is not the contact's own (Edit details)
     eventDate: string | null; // shown under the number, only when it is a real date
     eventType?: string | null; // the event the customer enquired for — the share message names it
     lineDate?: string | null; // the same date as YYYY-MM-DD — the default day for new lines (PR A)
@@ -164,7 +165,7 @@ const QuotationPanel = forwardRef<
     onChanged: () => void;
   }
 >(function QuotationPanel(
-  { api, current, state, sourceType, sourceId, readOnly, prefill, vendorSuggestions, customerName, eventDate, eventType = null, lineDate = null, guestCount, weddingNumber, closedReason, onChanged },
+  { api, current, state, sourceType, sourceId, readOnly, prefill, vendorSuggestions, customerName, quotationName = null, eventDate, eventType = null, lineDate = null, guestCount, weddingNumber, closedReason, onChanged },
   ref
 ) {
   const { quotations, loadError, notice, busyId, load, act } = api;
@@ -305,7 +306,7 @@ const QuotationPanel = forwardRef<
                 Quotation {current.quotationNumber}
                 {current.revision > 1 && <span className="font-medium normal-case tracking-normal text-gray-400"> · revision {current.revision}</span>}
               </div>
-              <h2 className="mt-1 text-xl font-bold text-gray-900 font-playfair">{customerName}{eventDate ? ` · ${eventDate}` : ''}</h2>
+              <h2 className="mt-1 text-xl font-bold text-gray-900 font-playfair">{quotationName ?? customerName}{eventDate ? ` · ${eventDate}` : ''}</h2>
               {guestCount != null && <div className="mt-0.5 text-sm text-gray-600">{guestCount} guests</div>}
             </div>
             <div className="grid gap-1.5 sm:justify-items-end">

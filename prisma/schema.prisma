@@ -990,6 +990,7 @@ model Enquiry {
   vendorName     String
   vendorCategory String
   name           String
+  quotationName  String? // the name on the quotation, agreement and invoice when it is not the contact's own (a parent)
   phone          String
   email          String?
   city           String
@@ -1058,6 +1059,7 @@ model Consultation {
   id             String             @id @default(uuid())
   legacyMongoId  String?            @unique
   name           String
+  quotationName  String? // the name on the quotation, agreement and invoice when it is not the contact's own (a parent)
   phone          String
   email          String             @default("")
   city           String?

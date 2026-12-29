@@ -112,6 +112,99 @@ export function DeclineDialog({ customerName, onSave, onClose }: { customerName:
   );
 }
 
+export interface EditDetailsValues {
+  name: string;
+  quotationName: string;
+  date: string; // YYYY-MM-DD, or '' when the lead has no clear date
+  guestCount: string;
+  lineIds: string[];
+}
+
+// Change the lead while it is still being discussed (29 Dec 2026): who the quotation is made out to, the date, the guests. Lines counted
+// per guest can take the new number in the same step. `fixed` = already accepted: only the names can change.
+export function EditDetailsDialog({
+  defaults,
+  dateText,
+  lines,
+  sent,
+  fixed,
+  onSave,
+  onClose,
+}: {
+  defaults: Omit<EditDetailsValues, 'lineIds'>;
+  dateText: string | null; // the stored date when it is not a clear one ("Feb 2027")
+  lines: { id: string; description: string; functionLabel: string | null; quantity: number; dated: boolean }[];
+  sent: boolean; // the current quotation is no longer a draft, so changed lines become a new revision
+  fixed: boolean;
+  onSave: (values: EditDetailsValues) => Promise<string | null>;
+  onClose: () => void;
+}) {
+  const [values, setValues] = useState(defaults);
+  const [picked, setPicked] = useState<string[] | null>(null); // null = not touched: the lines that had the old guest count
+  const guests = Number(values.guestCount) || 0;
+  const guestsChanged = guests > 0 && values.guestCount !== defaults.guestCount;
+  const counted = lines.filter((l) => l.quantity > 1 && l.quantity !== guests);
+  const lineIds = !guestsChanged ? [] : (picked ?? counted.filter((l) => String(l.quantity) === defaults.guestCount).map((l) => l.id));
+  const dateMoves = !!defaults.date && !!values.date && values.date !== defaults.date && lines.some((l) => l.dated);
+  const { saving, error, submit } = useSubmit(() => onSave({ ...values, lineIds }));
+  const label = 'grid gap-1 text-xs font-semibold text-gray-500';
+  return (
+    <Modal title="Edit details" onClose={onClose}>
+      <label className={label}>
+        Contact name
+        <input className={inputClass} maxLength={120} value={values.name} onChange={(e) => setValues({ ...values, name: e.target.value })} />
+      </label>
+      <label className={label}>
+        Quotation in the name of
+        <input className={inputClass} maxLength={120} value={values.quotationName} onChange={(e) => setValues({ ...values, quotationName: e.target.value })} placeholder={`Same as the contact (${values.name})`} />
+        <span className="font-normal">For example the father’s name. It goes on the quotation and the invoice. Calls and WhatsApp still go to the contact.</span>
+      </label>
+      {fixed ? (
+        <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">The customer already said yes to this quotation, so its date and guests are fixed.</p>
+      ) : (
+        <div className="grid grid-cols-2 gap-3">
+          <label className={label}>
+            Event date
+            <input className={inputClass} type="date" value={values.date} onChange={(e) => setValues({ ...values, date: e.target.value })} />
+            {!defaults.date && dateText && <span className="font-normal">They wrote “{dateText}”</span>}
+          </label>
+          <label className={label}>
+            Guests
+            <input className={inputClass} inputMode="numeric" value={values.guestCount} onChange={(e) => setValues({ ...values, guestCount: e.target.value.replace(/\D/g, '') })} />
+          </label>
+        </div>
+      )}
+      {guestsChanged && counted.length > 0 && (
+        <fieldset className="grid gap-2 rounded-xl border border-gray-200 p-3">
+          <legend className="px-1 text-xs font-semibold text-gray-500">Also change these quotation lines to {guests}?</legend>
+          {counted.map((l) => (
+            <label key={l.id} className="flex min-h-[36px] cursor-pointer items-center gap-3 text-sm text-gray-800">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-rose-600"
+                checked={lineIds.includes(l.id)}
+                onChange={(e) => setPicked(e.target.checked ? [...lineIds, l.id] : lineIds.filter((x) => x !== l.id))}
+              />
+              <span>{[l.description, l.functionLabel].filter(Boolean).join(' · ')} <span className="text-gray-500">(now {l.quantity})</span></span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {(dateMoves || lineIds.length > 0) && (
+        <p className="rounded-lg bg-amber-100 px-3 py-2 text-xs text-amber-900">
+          {dateMoves ? 'Every dated line of the quotation moves by the same number of days, and the vendors are asked about the new date. ' : ''}
+          {sent ? 'This makes a new revision of the quotation. Check its discount, tax and valid-until date, then send it. The customer’s link stays the same.' : 'The draft quotation is updated. Check its discount and tax.'}
+        </p>
+      )}
+      <ErrorLine error={error} />
+      <Actions>
+        <button type="button" className={secondaryBtn} onClick={onClose}>Cancel</button>
+        <button type="button" className={primaryBtn} disabled={saving} onClick={submit}>{saving ? 'Saving…' : 'Save changes'}</button>
+      </Actions>
+    </Modal>
+  );
+}
+
 export interface BookingDefaults {
   weddingDate: string; // YYYY-MM-DD, or '' when the source has no clear date
   guestCount: string;
