@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Copies a finished invitation from this folder into the Shaadi Shopping site repo
-# (weddingcart) as public/invitations/<slug>/, ready to commit.
+# (weddingcart), ready to commit: the page as content/invitations/<slug>/index.html (never in public/, so staff
+# can turn it off) and its pictures in public/invitations/<slug>/assets/.
 #
 #   ./build-for-site.sh <source-folder> <slug>
 #   ./build-for-site.sh shreya-sudhanshu-engagement sudhanshu-shreya
@@ -21,9 +22,10 @@ SITE="https://www.shaadishopping.com"
 P="/invitations/$SLUG"
 SRC="$HERE/$SRC_DIR/index.html"
 OUT="$REPO/public/invitations/$SLUG"
+PAGE="$REPO/content/invitations/$SLUG/index.html"
 
 [ -f "$SRC" ] || { echo "No $SRC" >&2; exit 1; }
-mkdir -p "$OUT/assets"
+mkdir -p "$OUT/assets" "$(dirname "$PAGE")"
 
 {
   printf '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
@@ -38,11 +40,11 @@ mkdir -p "$OUT/assets"
     | sed "s|<meta property=\"og:image\" content=\"[^\"]*\">|<meta property=\"og:image\" content=\"$SITE$P/assets/og.jpg\">|" \
     | sed "s|\([\"'(]\)assets/|\1$P/assets/|g"
   printf '\n</body>\n</html>\n'
-} > "$OUT/index.html"
+} > "$PAGE"
 
 # copy every asset the page references that exists locally (missing optional art just falls back in-page)
-grep -o "$P/assets/[A-Za-z0-9._-]*" "$OUT/index.html" | sort -u | while read -r ref; do
+grep -o "$P/assets/[A-Za-z0-9._-]*" "$PAGE" | sort -u | while read -r ref; do
   f="${ref##*/}"
   if [ -f "$HERE/$SRC_DIR/assets/$f" ]; then cp "$HERE/$SRC_DIR/assets/$f" "$OUT/assets/"; else echo "  (not found, page will fall back): $f"; fi
 done
-echo "Built $OUT"
+echo "Built $PAGE and $OUT/assets"

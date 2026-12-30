@@ -213,7 +213,7 @@ answering again changes the answer, and a guest already listed keeps their name,
 after the confirmation payment, so the event always exists first. Once the link is saved on the lead the form shows with
 its button off ("Replies open soon"); an invitation connected to nothing shows its WhatsApp button.
 
-A new invitation page needs `slug` in its CONFIG and the same form (see `public/invitations/braj-aakriti/index.html`).
+A new invitation page needs `slug` in its CONFIG and the same form (see `content/invitations/braj-aakriti/index.html`; never in `public/`, where Vercel would serve it past the switch).
 Rules: `lib/guest/openRsvp.ts`, `services/invitationRsvp.service.ts`. Public route: `/api/invitations/[slug]/rsvp`.
 
 ## Getting the event ready before the payment (30 Dec 2026)
