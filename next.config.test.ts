@@ -103,6 +103,12 @@ describe('client invitations (static pages in public/invitations/<slug>/)', () =
     expect(await rewriteFor('/invitations/sudhanshu-shreya/index.html')).toBeNull();
   });
 
+  test('a paused invitation is closed at every address, and others stay open', async () => {
+    const paused = (path: string) => (nextConfig.redirects!() as Promise<{ source: string; destination: string }[]>).then((all) => all.some((r) => r.destination === '/invitations/paused' && match(r.source)(path) !== false));
+    for (const p of ['braj-aakriti', 'kb-engagement', 'imperial-garden-engagement', 'imperial-garden-engagement/index.html']) expect(await paused(`/invitations/${p}`)).toBe(true);
+    for (const p of ['sudhanshu-shreya', 'paused', 'imperial-garden-engagement/assets/logo.png']) expect(await paused(`/invitations/${p}`)).toBe(false);
+  });
+
   test('invitations are never indexed, and keep the site-wide security headers', async () => {
     const h = await headersFor('/invitations/sudhanshu-shreya');
     expect(h['x-robots-tag']).toBe('noindex, nofollow');
