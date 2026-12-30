@@ -272,6 +272,25 @@ button{font:inherit}
 .btn.plum{background:var(--plum);color:#FFFDF9;border-color:var(--plum)}
 .btn.line{background:#fff;color:var(--plum);border-color:var(--lilac2);box-shadow:none}
 .acts{display:grid;gap:10px;margin-top:18px}
+.rf{display:grid;gap:14px;margin:18px 0 4px;text-align:left}
+.rf label,.rf legend{font-size:14px;color:var(--ink);padding:0}
+.rf fieldset{border:0;margin:0;padding:0;min-width:0}
+.rf input[type=text],.rf input[type=tel],.rf select{display:block;width:100%;min-height:48px;margin-top:5px;padding:0 14px;border:1px solid var(--lilac2);border-radius:12px;background:#fff;color:var(--ink);font:400 16px Jost,sans-serif}
+.rf :focus-visible{outline:2px solid var(--berry);outline-offset:2px}
+.rf .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rf .pick{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin-top:5px;border:1px solid var(--lilac2);border-radius:12px;background:#fff;cursor:pointer}
+.rf .pick:has(:checked){background:var(--plum);border-color:var(--plum);color:#FFFDF9}
+.rf .pick input{accent-color:var(--gold)}
+.rf .err{display:block;color:#A3203F;font-size:13px}
+.rf .err:empty{display:none}
+.rf .trap{position:absolute;left:-9999px}
+.rf .btn{width:100%}
+.rf .btn:disabled{opacity:.6}
+.rdone{margin:18px 0 4px;padding:18px;border:1px solid var(--gold-l);border-radius:14px;background:#fff;text-align:center}
+.rdone:focus{outline:0}
+.rdone b{display:block;font:600 24px 'Cormorant Garamond',serif;color:var(--plum)}
+.rdone button{margin-top:6px;min-height:44px;border:0;background:none;color:var(--berry);text-decoration:underline;cursor:pointer}
+[hidden]{display:none!important}
 .acts .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 
 /* Publisher */
@@ -531,6 +550,16 @@ footer .by img{width:104px;height:auto}
     </svg>
   </div>
   <div style="margin-top:26px;text-align:center"><div class="no" style="margin-top:0" id="rsvpNo">Members' response</div><h2 style="font-size:30px" id="rsvpH">Kindly RSVP</h2></div>
+  <form class="rf" id="rform" novalidate hidden>
+    <label>Your name<input type="text" name="name" autocomplete="name" maxlength="120"><span class="err" data-e="name" role="alert"></span></label>
+    <label>Mobile number<input type="tel" name="phone" autocomplete="tel" inputmode="tel" maxlength="20"><span class="err" data-e="phone" role="alert"></span></label>
+    <fieldset><legend>Will you join us?</legend><div class="two"><label class="pick"><input type="radio" name="coming" value="yes">Yes</label><label class="pick"><input type="radio" name="coming" value="no">Sorry, no</label></div><span class="err" data-e="coming" role="alert"></span></fieldset>
+    <div class="two" id="rcount" hidden><label>Adults, with you<select name="adults"></select><span class="err" data-e="adults" role="alert"></span></label><label>Children<select name="children"></select><span class="err" data-e="children" role="alert"></span></label></div>
+    <input class="trap" type="text" name="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <span class="err" id="rerr" role="alert"></span>
+    <button class="btn" type="submit" id="rsend">Send reply</button>
+  </form>
+  <div class="rdone" id="rdone" role="status" tabindex="-1" hidden><b id="rdoneH"></b><span id="rdoneT"></span><button type="button" id="rchange">Change my reply</button></div>
   <div class="acts">
     <a class="btn" id="rsvp" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.8-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.1z"/></svg>Confirm attendance on WhatsApp</a>
     <div class="row">
@@ -583,7 +612,8 @@ const CONFIG={
     ['18 Jan 2027','The engagement','At Imperial Garden, Patna, with all of you',1],
     ['Coming soon','The final merger','The wedding, details to follow']
   ],
-  rsvp:'919818727037',                                  // guests' WhatsApp number with 91 in front; empty = RSVP button hidden
+  slug:'braj-aakriti',                                  // this invitation's address: its RSVP form is turned on from the event's guest list in Vivah OS
+  rsvp:'919818727037',                                  // WhatsApp number with 91 in front, used only until the form is turned on; empty = hidden
   maps:'https://share.google/1VhdoCBJGmCXOhlar'   // exact pin: Imperial Garden, Kurji, Patna
 };
 (()=>{
@@ -602,7 +632,39 @@ C.story.forEach(([w,t,l,now])=>{const li=document.createElement('li');if(now)li.
 /* ---------- Links ---------- */
 document.getElementById('map').href=C.maps;
 if(!C.rsvp){document.getElementById('rsvp').remove();document.getElementById('rsvpNo').textContent='Mark your calendar';document.getElementById('rsvpH').textContent='Save the date';document.getElementById('rsvpToc').textContent='Our blessings'}
-else document.getElementById('rsvp').href='https://wa.me/'+C.rsvp+'?text='+encodeURIComponent('Namaste! We received the engagement invitation of '+C.bride+' & '+C.groom+' for Monday, 18 January 2027 at Imperial Garden, Patna. We will be delighted to attend. 🙏\nName: \nNumber of guests: ');
+else document.getElementById('rsvp').href='https://wa.me/'+C.rsvp+'?text='+encodeURIComponent('Namaste! We received the engagement invitation of '+C.bride+' & '+C.groom+' for Monday, 18 January 2027 at Imperial Garden, Patna. We will be delighted to attend.\n\nName: \nNumber of guests: ');
+/* ---------- RSVP form: replies go to the event's guest list. The WhatsApp button stays only while the form is not turned on ---------- */
+(()=>{
+const $=id=>document.getElementById(id),f=$('rform'),api='/api/invitations/'+C.slug+'/rsvp',wa=$('rsvp');
+const fill=(s,from)=>{for(let n=from;n<=20;n++)s.add(new Option(n,n))};fill(f.elements.adults,1);fill(f.elements.children,0);
+const heads=(a,b)=>{$('rsvpNo').textContent=a;$('rsvpH').textContent=b;$('rsvpToc').textContent=b};
+const err=(k,t)=>{const e=f.querySelector('[data-e='+k+']');if(e)e.textContent=t||'';f.querySelectorAll('[name='+k+']').forEach(i=>i.setAttribute('aria-invalid',t?'true':'false'))};
+const clear=()=>{['name','phone','coming','adults','children'].forEach(k=>err(k,''));$('rerr').textContent=''};
+fetch(api).then(r=>r.json()).then(r=>{
+  const s=r&&r.data&&r.data.state;if(s!=='OPEN'&&s!=='CLOSED')return;
+  if(wa)wa.remove();
+  if(s==='OPEN'){heads("Members' response",'Kindly RSVP');f.hidden=false}
+  else{heads("Members' response",'Replies are closed');$('rdoneH').textContent='Thank you';$('rdoneT').textContent='Please call the family if you still need to reply.';$('rchange').hidden=true;$('rdone').hidden=false}
+}).catch(()=>{});
+f.addEventListener('change',()=>{$('rcount').hidden=f.coming.value!=='yes'});
+f.addEventListener('input',e=>err(e.target.name,''));
+$('rchange').addEventListener('click',()=>{$('rdone').hidden=true;f.hidden=false;f.elements.name.focus()});
+f.addEventListener('submit',async e=>{
+  e.preventDefault();clear();const b=$('rsend');b.disabled=true;b.textContent='Sending\u2026';
+  try{
+    const yes=f.coming.value==='yes';
+    const res=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.elements.name.value,phone:f.phone.value,coming:f.coming.value?yes:null,adults:yes?+f.elements.adults.value:0,children:yes?+f.elements.children.value:0,trap:f.trap.value})});
+    const r=await res.json();
+    if(res.ok&&r.success){
+      $('rdoneH').textContent=yes?'Thank you! See you there.':'Thank you for telling us.';
+      $('rdoneT').textContent=yes?'Your reply has reached the family.':'You will be missed. Your reply has reached the family.';
+      f.hidden=true;$('rdone').hidden=false;$('rdone').focus();
+    }else if(r.fieldErrors){Object.entries(r.fieldErrors).forEach(([k,t])=>err(k,t));const bad=f.querySelector('[aria-invalid=true]');if(bad)bad.focus()}
+    else $('rerr').textContent=r.error||'Your reply was not sent. Please try again.';
+  }catch(_){$('rerr').textContent='Your reply was not sent. Please check your internet and try again.'}
+  b.disabled=false;b.textContent='Send reply';
+});
+})();
 const z=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
 const evTitle='Engagement · '+C.bride+' & '+C.groom;
 document.getElementById('cal').addEventListener('click',e=>{

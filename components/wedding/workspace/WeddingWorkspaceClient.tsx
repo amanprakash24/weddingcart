@@ -27,6 +27,7 @@ import type { PaymentResult, RecordPaymentInput } from '@/components/money/Agree
 import type { WeddingWorkspace, WeddingStatus, MilestoneStatus } from './types';
 import ServiceRequirements from './ServiceRequirements';
 import Approvals from './Approvals';
+import InvitationRsvpBox from '@/components/wedding/workspace/InvitationRsvpBox';
 import GuestRsvp from './GuestRsvp';
 import SsPlanningCard from './SsPlanningCard';
 import type { ServiceDetailsInput } from '@/components/wedding/functions/FunctionsPanel';
@@ -315,6 +316,7 @@ export default function WeddingWorkspaceClient({ id }: { id: string }) {
         <div className="space-y-4">
           <CoupleCard key={`${workspace.couple?.brideName}|${workspace.couple?.groomName}|${workspace.wedding.weddingType}`} couple={workspace.couple} onSave={saveCouple} eventType={workspace.wedding.weddingType} onSaveEventType={saveEventType} enquiredBy={{ name: workspace.wedding.enquiredByName ?? workspace.wedding.customerName, phone: workspace.wedding.customerPhone ?? null }} />
           <CoupleSignInCard apiPath={`${basePath}/couple-login`} coupleName={workspace.couple?.brideName ?? undefined} />
+          <InvitationRsvpBox weddingId={id} />
           <GuestRsvp weddingId={id} events={workspace.events} initialGuests={workspace.guests} inviteFrom={[workspace.couple?.brideName, workspace.couple?.groomName].filter(Boolean).join(' & ') || null} eventType={workspace.wedding.weddingType} />
         </div>
       )}
