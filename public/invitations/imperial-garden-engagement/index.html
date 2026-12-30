@@ -602,7 +602,7 @@ C.story.forEach(([w,t,l,now])=>{const li=document.createElement('li');if(now)li.
 /* ---------- Links ---------- */
 document.getElementById('map').href=C.maps;
 if(!C.rsvp){document.getElementById('rsvp').remove();document.getElementById('rsvpNo').textContent='Mark your calendar';document.getElementById('rsvpH').textContent='Save the date';document.getElementById('rsvpToc').textContent='Our blessings'}
-else document.getElementById('rsvp').href='https://wa.me/'+C.rsvp+'?text='+encodeURIComponent('Namaste! We received the engagement invitation of '+C.bride+' & '+C.groom+' for Monday, 18 January 2027 at Imperial Garden, Patna. We will be delighted to attend. 🙏\nName: \nNumber of guests: ');
+else document.getElementById('rsvp').href='https://wa.me/'+C.rsvp+'?text='+encodeURIComponent('Namaste! We received the engagement invitation of '+C.bride+' & '+C.groom+' for Monday, 18 January 2027 at Imperial Garden, Patna. We will be delighted to attend.\n\nName: \nNumber of guests: ');
 const z=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
 const evTitle='Engagement · '+C.bride+' & '+C.groom;
 document.getElementById('cal').addEventListener('click',e=>{
