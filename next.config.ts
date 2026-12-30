@@ -54,8 +54,7 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       // Short, shareable address for the Imperial Garden engagement invitation; the older kb-engagement link keeps working.
-      { source: '/invitations/braj-aakriti', destination: '/invitations/imperial-garden-engagement/index.html' },
-      { source: '/invitations/kb-engagement', destination: '/invitations/imperial-garden-engagement/index.html' },
+      { source: '/invitations/kb-engagement', destination: '/invitations/braj-aakriti/index.html' },
       { source: '/invitations/:slug', destination: '/invitations/:slug/index.html' },
       // Client brochures work the same way: public/brochures/<slug>/index.html opens at /brochures/<slug>.
       { source: '/brochures/:slug', destination: '/brochures/:slug/index.html' },
