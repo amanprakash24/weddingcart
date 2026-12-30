@@ -4,7 +4,7 @@ import { HOLDING_PAGE, invitationFolder } from '@/lib/invitations/pages';
 import { readInvitation } from '@/lib/invitations/file';
 import { invitationSwitchService } from '@/services/invitationSwitch.service';
 
-// /invitations/<name> — a client's digital invitation, or the "being prepared" page while staff have it turned off
+// /invitations/<name> — a client's digital invitation, or the "Under Construction" page while staff have it turned off
 // (services/invitationSwitch.service.ts). Never cached, so the switch works at once. Its pictures are served straight from public/.
 const HEADERS = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' } as const;
 const NOT_FOUND = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Invitation not found | Shaadi Shopping</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#F7F1E8;color:#4B2448;font:18px/1.6 Georgia,serif;text-align:center"><p style="padding:24px">We could not find this invitation.<br>Please check the link with the family.</p></body></html>';

@@ -1,4 +1,4 @@
-// Turning a digital invitation off and on from the dashboard (30 Dec 2026). Off = every address of it shows the "being prepared" page at
+// Turning a digital invitation off and on from the dashboard (30 Dec 2026). Off = every address of it shows the "Under Construction" page at
 // once; nothing is deleted. Kept apart from the lead and the event, so it works before and after the event is created.
 import { prisma } from '@/lib/prisma';
 import { NotFoundError } from '@/lib/errors';

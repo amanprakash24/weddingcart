@@ -227,6 +227,6 @@ Rules: `services/eventPreparation.service.ts`.
 ## Turning an invitation off and on (30 Dec 2026)
 
 The switch **Invitation link is on / off** is in the lead's "Get the event ready" box and in the event's People → Invitation RSVP. Off: every
-address of that invitation shows "Your invitation is being prepared" at once; nothing is deleted. While it is off, the customer's WhatsApp
+address of that invitation shows "Under Construction" at once; nothing is deleted. While it is off, the customer's WhatsApp
 message leaves the link out and the sign-in card says so. `/invitations/<name>` is served by `app/invitations/[slug]/route.ts`; other
 addresses of the same invitation are listed in `lib/invitations/pages.ts`.
