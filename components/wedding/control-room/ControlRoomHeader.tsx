@@ -37,10 +37,10 @@ export default function ControlRoomHeader({
 
   const options: NonNullable<Pending>[] = [
     ...(view.canComplete ? [{ to: 'COMPLETED' as const, label: 'Mark event as completed', question: 'Mark this event as completed?' }] : []),
-    ...(view.canResume ? [{ to: 'PLANNING' as const, label: 'Resume planning', question: 'Resume planning for this event?' }] : []),
+    ...(view.canResume ? [{ to: 'PLANNING' as const, label: 'Resume planning', question: 'Resume planning for this event? Set the new date on its functions next. The invoices and payments stay the same.' }] : []),
     ...(view.canPostponeOrCancel ? [
       { to: 'POSTPONED' as const, label: 'Postpone event', question: 'Postpone this event?' },
-      { to: 'CANCELLED' as const, label: 'Cancel event', question: 'Cancel this event? This cannot be undone.' },
+      { to: 'CANCELLED' as const, label: 'Cancel event', question: 'Cancel this event? The invoices and payments are kept, and you can resume it if the customer comes back.' },
     ] : []),
   ];
 

@@ -141,6 +141,11 @@ describe('nextAction — exactly one primary action per state', () => {
     expect(nextAction(state, ctx).id).toBe(id);
   });
 
+  test('a deal closed after acceptance offers to continue when the customer is back', () => {
+    const a = nextAction('NOT_PROCEEDING', { ...ctx, canComeBack: true });
+    expect([a.id, a.label, a.secondary[0].id]).toEqual(['come-back', 'Customer is back', 'view-reason']);
+  });
+
   test('a draft that cannot be sent yet asks to finish it instead', () => {
     expect(nextAction('DRAFT', { ...ctx, canSend: false }).id).toBe('finish-quote');
     expect(nextAction('DRAFT', { ...ctx, canSend: false }).secondary).toEqual([]);

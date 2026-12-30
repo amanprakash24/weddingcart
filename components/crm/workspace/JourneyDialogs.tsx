@@ -121,7 +121,7 @@ export interface EditDetailsValues {
 }
 
 // Change the lead while it is still being discussed (29 Dec 2026): who the quotation is made out to, the date, the guests. Lines counted
-// per guest can take the new number in the same step. `fixed` = already accepted: only the names can change.
+// per guest can take the new number in the same step. `fixed` = already accepted: the names and the date can change, on the same quotation and invoice.
 export function EditDetailsDialog({
   defaults,
   dateText,
@@ -159,21 +159,17 @@ export function EditDetailsDialog({
         <input className={inputClass} maxLength={120} value={values.quotationName} onChange={(e) => setValues({ ...values, quotationName: e.target.value })} placeholder={`Same as the contact (${values.name})`} />
         <span className="font-normal">For example the father’s name. It goes on the quotation and the invoice. Calls and WhatsApp still go to the contact.</span>
       </label>
-      {fixed ? (
-        <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">The customer already said yes to this quotation, so its date and guests are fixed.</p>
-      ) : (
-        <div className="grid grid-cols-2 gap-3">
-          <label className={label}>
-            Event date
-            <input className={inputClass} type="date" value={values.date} onChange={(e) => setValues({ ...values, date: e.target.value })} />
-            {!defaults.date && dateText && <span className="font-normal">They wrote “{dateText}”</span>}
-          </label>
-          <label className={label}>
-            Guests
-            <input className={inputClass} inputMode="numeric" value={values.guestCount} onChange={(e) => setValues({ ...values, guestCount: e.target.value.replace(/\D/g, '') })} />
-          </label>
-        </div>
-      )}
+      <div className="grid grid-cols-2 gap-3">
+        <label className={label}>
+          Event date
+          <input className={inputClass} type="date" value={values.date} onChange={(e) => setValues({ ...values, date: e.target.value })} />
+          {!defaults.date && dateText && <span className="font-normal">They wrote “{dateText}”</span>}
+        </label>
+        <label className={label}>
+          Guests
+          <input className={`${inputClass} disabled:opacity-60`} inputMode="numeric" disabled={fixed} value={values.guestCount} onChange={(e) => setValues({ ...values, guestCount: e.target.value.replace(/\D/g, '') })} />
+        </label>
+      </div>
       {guestsChanged && counted.length > 0 && (
         <fieldset className="grid gap-2 rounded-xl border border-gray-200 p-3">
           <legend className="px-1 text-xs font-semibold text-gray-500">Also change these quotation lines to {guests}?</legend>
@@ -190,7 +186,12 @@ export function EditDetailsDialog({
           ))}
         </fieldset>
       )}
-      {(dateMoves || lineIds.length > 0) && (
+      {fixed && (
+        <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">
+          The customer already said yes, so the guests and prices are fixed. A new date keeps the same quotation, invoice and payments{dateMoves ? '; the vendors are asked about it' : ''}.
+        </p>
+      )}
+      {!fixed && (dateMoves || lineIds.length > 0) && (
         <p className="rounded-lg bg-amber-100 px-3 py-2 text-xs text-amber-900">
           {dateMoves ? 'Every dated line of the quotation moves by the same number of days, and the vendors are asked about the new date. ' : ''}
           {sent ? 'This makes a new revision of the quotation. Check its discount, tax and valid-until date, then send it. The customer’s link stays the same.' : 'The draft quotation is updated. Check its discount and tax.'}
@@ -200,6 +201,27 @@ export function EditDetailsDialog({
       <Actions>
         <button type="button" className={secondaryBtn} onClick={onClose}>Cancel</button>
         <button type="button" className={primaryBtn} disabled={saving} onClick={submit}>{saving ? 'Saving…' : 'Save changes'}</button>
+      </Actions>
+    </Modal>
+  );
+}
+
+// A customer who said yes and then cancelled is back (30 Dec 2026).
+export function ComeBackDialog({ customerName, today, onSave, onClose }: { customerName: string; today: string; onSave: (date: string) => Promise<string | null>; onClose: () => void }) {
+  const [date, setDate] = useState('');
+  const { saving, error, submit } = useSubmit(() => onSave(date));
+  return (
+    <Modal title="Customer is back" onClose={onClose}>
+      <p className="text-sm text-gray-600">{customerName} continues on the same quotation and invoice. Every payment already received still counts. Nothing is made again.</p>
+      <label className="grid gap-1 text-xs font-semibold text-gray-500">
+        New event date
+        <input className={inputClass} type="date" min={today} value={date} onChange={(e) => setDate(e.target.value)} />
+      </label>
+      <p className="rounded-lg bg-amber-100 px-3 py-2 text-xs text-amber-900">Prices stay as they were accepted. Vendors are asked again about the new date, so check them before you promise it.</p>
+      <ErrorLine error={error} />
+      <Actions>
+        <button type="button" className={secondaryBtn} onClick={onClose}>Cancel</button>
+        <button type="button" className={primaryBtn} disabled={saving || !date} onClick={submit}>{saving ? 'Saving…' : 'Continue the booking'}</button>
       </Actions>
     </Modal>
   );
@@ -309,7 +331,7 @@ export function NotProceedingDialog({
         <input className={inputClass} value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="e.g. Family decided on a different city" />
       </label>
       <p className="rounded-lg bg-amber-100 px-3 py-2 text-xs text-amber-900">
-        This closes the lead and it cannot be reopened.{hasPendingBooking ? ' The pending booking will be closed too.' : ''}
+        This closes the lead. If the customer already accepted and comes back later, you can continue on the same quotation and invoice.{hasPendingBooking ? ' The pending booking will be closed too.' : ''}
       </p>
       <ErrorLine error={error} />
       <Actions>

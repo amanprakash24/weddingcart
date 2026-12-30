@@ -292,7 +292,7 @@ export function toNextActionInput(ws: WeddingWorkspace, now: Date): NextActionIn
 }
 
 export function coupleTitle(ws: WeddingWorkspace): string {
-  const named = eventDisplayName(ws.couple, ws.wedding.customerName) ?? ws.finance.invoices.find((i) => i.clientName?.trim())?.clientName.trim();
+  const named = eventDisplayName(ws.couple, ws.wedding.customerName) ?? ws.finance.agreement?.customerName ?? ws.finance.invoices.find((i) => i.clientName?.trim())?.clientName.trim();
   if (named) return named;
   const when = dateWords(ws.wedding.primaryDate);
   return when ? `${eventLabel(ws.wedding.weddingType)} · ${when}` : eventLabel(ws.wedding.weddingType);
@@ -368,7 +368,7 @@ export function buildControlRoom(ws: WeddingWorkspace, now: Date = new Date()): 
     stage,
     stageLabel: stageLabel(stage, ws.wedding.weddingType),
     stageInfo,
-    banner: stage === 'POSTPONED' ? 'This event is postponed.' : stage === 'CANCELLED' ? 'This event was cancelled.' : null,
+    banner: stage === 'POSTPONED' ? 'This event is postponed.' : stage === 'CANCELLED' ? 'This event was cancelled. If the customer comes back, press More actions → Resume planning, then set the new date. The invoices and payments are kept.' : null,
     eventLabel: eventLabel(ws.wedding.weddingType), // 13 Dec 2026: "Birthday", "Engagement" … shown with the number
     journey: buildJourney(stage, ws.wedding.weddingType),
     next,
@@ -383,6 +383,6 @@ export function buildControlRoom(ws: WeddingWorkspace, now: Date = new Date()): 
     secondary: { weddingNumber: ws.wedding.weddingNumber, quotationNumber: money.quotationNumber, coordinator: ws.wedding.coordinatorName, lead: ws.sourceLead },
     canPostponeOrCancel: stageInfo.canPostponeOrCancel,
     canComplete: stageInfo.canComplete,
-    canResume: stage === 'POSTPONED',
+    canResume: stage === 'POSTPONED' || stage === 'CANCELLED',
   };
 }

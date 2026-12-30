@@ -185,7 +185,7 @@ describe('canTransitionWedding', () => {
       ACTIVE: ['COMPLETED', 'POSTPONED', 'CANCELLED'],
       POSTPONED: ['PLANNING', 'ACTIVE'],
       COMPLETED: [],
-      CANCELLED: [],
+      CANCELLED: ['PLANNING', 'ACTIVE'], // 30 Dec 2026: the customer can come back on the same invoice
     });
   });
 
@@ -211,10 +211,10 @@ describe('canTransitionWedding', () => {
     expect(canTransitionWedding('POSTPONED', 'CANCELLED')).toBe(false);
   });
 
-  test('COMPLETED and CANCELLED remain terminal', () => {
+  test('COMPLETED is terminal; CANCELLED only goes back to planning', () => {
     for (const to of ['PLANNING', 'ACTIVE', 'POSTPONED', 'COMPLETED', 'CANCELLED'] as const) {
       expect(canTransitionWedding('COMPLETED', to)).toBe(false);
-      expect(canTransitionWedding('CANCELLED', to)).toBe(false);
+      expect(canTransitionWedding('CANCELLED', to)).toBe(to === 'PLANNING' || to === 'ACTIVE');
     }
   });
 });

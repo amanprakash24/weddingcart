@@ -58,6 +58,9 @@ describe('identity', () => {
   test('falls back to the customer, then to the name on the invoice, then to the date — never the WED number', () => {
     expect(coupleTitle(ws({ couple: null, wedding: { ...ws().wedding, customerName: 'Anita Verma' } }))).toBe('Anita Verma');
     expect(coupleTitle(ws({ couple: null }))).toBe('Rahul & Priya Sharma');
+    const renamed = ws({ couple: null }); // the name was changed on the lead after the invoice was made (30 Dec 2026)
+    renamed.finance = { ...renamed.finance, agreement: { ...renamed.finance.agreement!, customerName: 'Ram Prasad' } };
+    expect(coupleTitle(renamed)).toBe('Ram Prasad');
     const bare = ws({ couple: null });
     bare.finance = { ...bare.finance, invoices: [] };
     expect(coupleTitle(bare)).toBe(`Wedding · ${dateWords(bare.wedding.primaryDate)}`);
@@ -105,7 +108,9 @@ describe('stage and journey (from the merged stage engine)', () => {
     expect(p.banner).toBe('This event is postponed.');
     expect(p.journey.some((j) => j.state === 'current')).toBe(false);
     expect(p.canResume).toBe(true);
-    expect(buildControlRoom(ws({ wedding: { ...ws().wedding, status: 'CANCELLED' } }), NOW).banner).toBe('This event was cancelled.');
+    const cancelled = buildControlRoom(ws({ wedding: { ...ws().wedding, status: 'CANCELLED' } }), NOW);
+    expect(cancelled.banner).toContain('This event was cancelled.');
+    expect(cancelled.canResume).toBe(true); // the customer can come back on the same invoice (30 Dec 2026)
   });
 
   test('postpone/cancel only before the wedding day; completing only once the last day has come', () => {

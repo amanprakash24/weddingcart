@@ -8,6 +8,7 @@ const LIFTED: [table: string, trigger: string][] = [
   ['invoices', 'invoice_lifecycle_rules'],
   ['invoice_items', 'invoice_items_rules'],
   ['invoice_cancellations', 'invoice_cancellation_rules'],
+  ['invoice_bill_to', 'invoice_bill_to_rules'],
   ['change_requests', 'change_request_rules'],
   ['change_request_approvals', 'change_request_approval_rules'],
 ];
@@ -22,6 +23,7 @@ export async function deleteTestInvoices(prisma: PrismaClient, where: Prisma.Inv
     await tx.paymentLink.deleteMany({ where: { invoiceId: { in: ids } } });
     await tx.creditNote.deleteMany({ where: { invoiceId: { in: ids } } });
     await tx.invoiceCancellation.deleteMany({ where: { invoiceId: { in: ids } } });
+    await tx.invoiceBillTo.deleteMany({ where: { OR: [{ invoiceId: { in: ids } }, { wedding: { invoices: { some: { id: { in: ids } } } } }] } });
     const result = await tx.invoice.deleteMany({ where: { id: { in: ids } } });
     await tx.changeRequestApproval.deleteMany({ where: { changeRequestId: { in: crIds } } });
     await tx.changeRequest.deleteMany({ where: { id: { in: crIds } } });

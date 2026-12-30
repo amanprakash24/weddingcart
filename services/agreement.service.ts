@@ -12,6 +12,8 @@ import { MANUAL_PAYMENT_METHODS, planBalanceInvoice, type ManualPaymentMethod } 
 import { planAdvanceInvoice } from '@/lib/quotation/advanceInvoice';
 import { resolveUserNames } from '@/lib/users';
 import { activityLogRepository } from '@/repositories/activityLog.repository';
+import { isIssuedTaxInvoice } from '@/lib/invoice/billTo';
+import { isCancelled, CANCELLATION_SELECT } from '@/lib/invoice/cancellation';
 import { invoiceRepository } from '@/repositories/invoice.repository';
 import { quotationRepository } from '@/repositories/quotation.repository';
 import { generateInvoiceNumber } from '@/services/documentNumber.service';
@@ -345,6 +347,29 @@ export async function assertAgreementSatisfiedInTx(tx: Tx, quotationId: string):
   if (status.state !== 'CONFIRMED') throw new ConflictError(confirmationRefusal(status));
 }
 
+// The name on the customer's papers was changed after they accepted (Edit details, 30 Dec 2026; no event yet). The agreement takes the new
+// name, so every later invoice has it. An invoice already made is never rewritten: it gets a billing record when it joins the event
+// (billInAgreementNameInTx). An issued tax invoice cannot change its buyer at all, so the change is refused.
+export async function renameAgreementCustomerInTx(tx: Tx, quotationIds: string[], name: string, actorId: string | null): Promise<void> {
+  for (const quotationId of [...quotationIds].sort()) await lockQuotation(tx, quotationId);
+  await auditAs(tx, actorId, 'The name on the quotation was changed');
+  const invoices = await tx.invoice.findMany({ where: { quotationId: { in: quotationIds } }, include: { cancellation: CANCELLATION_SELECT } });
+  const tax = invoices.find((i) => !isCancelled(i) && isIssuedTaxInvoice(i) && i.clientName !== name);
+  if (tax) throw new ConflictError(`Invoice ${tax.invoiceNumber} is an issued tax invoice (GST), so the name on it cannot be changed. Issue a credit note and a new invoice instead.`);
+  await tx.commercialAgreement.updateMany({ where: { quotationId: { in: quotationIds }, customerName: { not: name } }, data: { customerName: name } });
+}
+
+// Invoices made before such a change now belong to an event, where billing records live: bill them in the agreement's name.
+async function billInAgreementNameInTx(tx: Tx, agreement: CommercialAgreement, weddingId: string, actorId: string | null): Promise<void> {
+  const invoices = await tx.invoice.findMany({ where: { quotationId: agreement.quotationId, confirmationId: agreement.confirmationId, weddingId }, include: { cancellation: CANCELLATION_SELECT } });
+  const old = invoices.filter((i) => i.clientName !== agreement.customerName && !isCancelled(i) && !isIssuedTaxInvoice(i));
+  if (old.length === 0) return;
+  const wedding = await tx.wedding.findUniqueOrThrow({ where: { id: weddingId }, select: { businessId: true } });
+  const base = { weddingId, businessId: wedding.businessId, name: agreement.customerName, phone: agreement.customerPhone, reason: 'The name was changed on the lead before the event was created', createdById: actorId };
+  await tx.invoiceBillTo.create({ data: { ...base, invoiceId: null } });
+  for (const i of old) await tx.invoiceBillTo.create({ data: { ...base, email: i.clientEmail, invoiceId: i.id } });
+}
+
 // When the wedding is created, the agreement's invoices (already carrying every payment) belong to it — no second invoice, no copied
 // payments. Idempotent.
 export async function attachAgreementToWedding(tx: Tx, quotationId: string | null | undefined, wedding: { id: string; customerId: string | null }, actorId: string | null): Promise<boolean> {
@@ -352,6 +377,7 @@ export async function attachAgreementToWedding(tx: Tx, quotationId: string | nul
   const agreement = await tx.commercialAgreement.findFirst({ where: { confirmationId: null, quotationId } });
   if (!agreement) return false;
   await tx.invoice.updateMany({ where: { quotationId, weddingId: null }, data: { weddingId: wedding.id, ...(wedding.customerId ? { customerId: wedding.customerId } : {}) } });
+  await billInAgreementNameInTx(tx, agreement, wedding.id, actorId);
   if (!agreement.confirmedAt) {
     await tx.commercialAgreement.update({ where: { id: agreement.id }, data: { confirmedAt: new Date() } });
     const received = await receivedFor(tx, quotationId);

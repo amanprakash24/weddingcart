@@ -131,11 +131,12 @@ export type NextActionId =
   | 'confirm-booking'
   | 'manage-wedding'
   | 'create-wedding'
+  | 'come-back' // the customer accepted, then cancelled: continue on the same quotation and invoice
   | 'view-reason';
 
 // 'mark-sent': the operator already sent the quote themselves (e.g. reloaded before confirming) — records it as sent.
 // 'share-again': WhatsApp with a NEW link (the previous one keeps working). 'not-sent': back to draft, the unsent links are discarded.
-export type SecondaryActionId = 'customer-accepted' | 'customer-declined' | 'revise-quote' | 'not-proceeding' | 'mark-sent' | 'share-again' | 'not-sent';
+export type SecondaryActionId = 'view-reason' | 'customer-accepted' | 'customer-declined' | 'revise-quote' | 'not-proceeding' | 'mark-sent' | 'share-again' | 'not-sent';
 
 export interface NextAction {
   id: NextActionId;
@@ -148,6 +149,7 @@ export interface NextAction {
 }
 
 export interface NextActionContext {
+  canComeBack?: boolean; // closed after the customer accepted, and no event exists
   sourceType: 'LEAD' | 'ENQUIRY' | 'CONSULTATION';
   customerName: string;
   canSend: boolean; // the current draft has lines and a future valid-until date
@@ -256,6 +258,9 @@ export function nextAction(state: JourneyState, c: NextActionContext): NextActio
     case 'READY_TO_CONVERT':
       return paymentFirst(c) ?? { id: 'create-wedding', title: 'Create the wedding workspace', why: 'The customer has accepted. Create the wedding workspace to continue.', label: 'Create wedding workspace', quiet: false, secondary: [] };
     default:
+      if (c.canComeBack) {
+        return { id: 'come-back', title: 'This deal is closed', why: `${c.closedReason ?? 'Marked as not proceeding'}. If the customer comes back, continue with a new date on the same quotation, invoice and payments.`, label: 'Customer is back', quiet: true, secondary: [{ id: 'view-reason', label: 'View reason' }] };
+      }
       return { id: 'view-reason', title: 'This deal is closed', why: c.closedReason ?? 'Marked as not proceeding.', label: 'View reason', quiet: true, secondary: [] };
   }
 }
