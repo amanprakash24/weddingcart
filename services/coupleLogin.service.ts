@@ -33,7 +33,8 @@ export type CoupleLoginStatus =
   | { state: 'OTHER_LOGIN'; mobile: string }; // this wedding is already linked to a different login than the one with this number
 
 // What the card is told (13 Dec 2026): the state plus the kind of event, so it names the right page (My Wedding, My Birthday…).
-export type CoupleLoginStatusView = CoupleLoginStatus & { eventKind: string | null };
+// invitation: the event's digital invitation while it takes replies (30 Dec 2026), so one message carries it too.
+export type CoupleLoginStatusView = CoupleLoginStatus & { eventKind: string | null; invitation?: string | null };
 
 export type GiveResult =
   | { kind: 'NEW_CODE'; mobile: string; code: string } // shown once — only a hash is kept
@@ -66,7 +67,7 @@ export function createCoupleLoginService(deps: CoupleLoginDeps = defaultDeps()) 
   async function wedding(weddingId: string) {
     const w = await deps.db.wedding.findFirst({
       where: { id: weddingId },
-      select: { id: true, weddingNumber: true, weddingType: true, customerId: true, customerPhone: true, business: { select: { name: true } }, sourceBooking: { select: { name: true, phone: true } } },
+      select: { id: true, weddingNumber: true, weddingType: true, customerId: true, customerPhone: true, invitationSlug: true, invitationRsvpOpen: true, business: { select: { name: true } }, sourceBooking: { select: { name: true, phone: true } } },
     });
     if (!w) throw new NotFoundError('Wedding', weddingId);
     return { ...w, mobile: coupleMobile(w.customerPhone) ?? coupleMobile(w.sourceBooking?.phone), via: weddingVia(w.business?.name, w.weddingNumber) };
@@ -86,12 +87,13 @@ export function createCoupleLoginService(deps: CoupleLoginDeps = defaultDeps()) 
     // What the wedding page shows about the couple's sign-in. `founder`: the caller may replace a code.
     async status(weddingId: string, founder = false): Promise<CoupleLoginStatusView> {
       const w = await wedding(weddingId);
-      const eventKind = w.weddingType ?? null;
-      if (!w.mobile) return { state: 'NO_MOBILE', eventKind };
+      const invitation = w.invitationRsvpOpen ? w.invitationSlug : null;
+      const about = { eventKind: w.weddingType ?? null, ...(invitation ? { invitation } : {}) };
+      if (!w.mobile) return { state: 'NO_MOBILE', ...about };
       const login = await loginFor(w.mobile);
-      if (!login) return w.customerId ? { state: 'OTHER_LOGIN', mobile: w.mobile, eventKind } : { state: 'NOT_SET_UP', mobile: w.mobile, eventKind };
-      if (w.customerId && w.customerId !== login.id) return { state: 'OTHER_LOGIN', mobile: w.mobile, eventKind };
-      return { state: 'HAS_LOGIN', mobile: w.mobile, hasCode: !!login.loginCodeHash, linked: w.customerId === login.id, canReplace: founder && coupleOnly(login), eventKind };
+      if (!login) return w.customerId ? { state: 'OTHER_LOGIN', mobile: w.mobile, ...about } : { state: 'NOT_SET_UP', mobile: w.mobile, ...about };
+      if (w.customerId && w.customerId !== login.id) return { state: 'OTHER_LOGIN', mobile: w.mobile, ...about };
+      return { state: 'HAS_LOGIN', mobile: w.mobile, hasCode: !!login.loginCodeHash, linked: w.customerId === login.id, canReplace: founder && coupleOnly(login), ...about };
     },
 
     // Give the couple My Wedding: a new login with a new code, or — when the number already has a login — this wedding linked to it.

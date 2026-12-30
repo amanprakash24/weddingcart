@@ -214,3 +214,11 @@ after the confirmation payment, so the event always exists first. Until it is tu
 
 A new invitation page needs `slug` in its CONFIG and the same form (see `public/invitations/imperial-garden-engagement/index.html`).
 Rules: `lib/guest/openRsvp.ts`, `services/invitationRsvp.service.ts`. Public route: `/api/invitations/[slug]/rsvp`.
+
+## Getting the event ready before the payment (30 Dec 2026)
+
+On a lead whose quotation is accepted, **Get the event ready** saves whose event it is and its digital invitation link. The event is still
+created only when the confirmation payment is recorded; it then starts with these names and the invitation taking replies. The sign-in card
+appears on the same lead page: one tap makes the 6-digit code, and one WhatsApp message carries the sign-in link, the code and the
+invitation. The code is not made in advance, because it is shown only once and nothing exists to open until the event does.
+Rules: `services/eventPreparation.service.ts`.

@@ -39,6 +39,7 @@ export const CHILD_MODELS = [
   'GuestFunctionResponse', 'VendorEnquiry', 'VendorBooking', 'TimelineMilestone', 'Document', 'Task', 'ActivityLog', 'ApprovalRequest',
   'PaymentLink', 'Payout', 'PaymentSubmission', 'PaymentInstalment', 'CoupleVendor', 'VendorQuoteRequest', 'VendorQuoteFunction', 'WeddingMember', 'CoupleChecklistItem', 'CoupleBudgetCategory', 'CoupleExpense', 'VendorPayment', 'VendorWorkOrder', 'VendorInvoice', 'WorkOrderAdjustment', 'CreditNote', 'ConfirmationLine', 'VendorQuoteLine',
   'InvoiceCancellation', 'ChangeRequest', 'ChangeRequestApproval', // invoice lifecycle (6 Dec 2026)
+  'EventPreparation', // what is ready for a lead's event before it exists (30 Dec 2026)
   'QuotationEarlierLink', // a shared quotation link kept when another is made (6 Dec 2026)
 ] as const;
 
@@ -110,6 +111,7 @@ export const PARENT_LINKS: Record<OwnedModel | ChildModel, ParentLink[]> = {
   ChangeRequest: [link('wedding', 'Wedding'), link('quotation', 'Quotation'), link('weddingEvent', 'WeddingEvent')],
   ChangeRequestApproval: [link('changeRequest', 'ChangeRequest')],
   QuotationEarlierLink: [link('quotation', 'Quotation')],
+  EventPreparation: [link('lead', 'Lead'), link('enquiry', 'Enquiry'), link('consultation', 'Consultation')],
 };
 
 // Links from a record to another record of the SAME model (a quotation revision, a milestone dependency). Checked on writes like
@@ -161,6 +163,7 @@ export const OWNED_RELATIONS: Partial<Record<OwnedModel | ChildModel, string[]>>
   CreditNote: ['invoice'],
   InvoiceCancellation: ['invoice'],
   QuotationEarlierLink: ['quotation'],
+  EventPreparation: ['lead', 'enquiry', 'consultation'],
   ChangeRequest: ['wedding', 'quotation', 'invoice'],
   ConfirmationLine: ['confirmation'],
   PaymentSubmission: ['quotation'],
