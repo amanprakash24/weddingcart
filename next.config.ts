@@ -15,8 +15,8 @@ const nextConfig: NextConfig = {
   // The content agent (27 Dec 2026) draws its posts on the server and reads these from disk at run time, so they are
   // packed with the routes that draw (lib/content/agent/render.tsx).
   outputFileTracingIncludes: {
-    '/invitations/\\[slug\\]': ['./public/invitations/*/index.html'],
-    '/api/admin/invitations/\\[slug\\]': ['./public/invitations/*/index.html'],
+    '/invitations/\\[slug\\]': ['./content/invitations/*/index.html'],
+    '/api/admin/invitations/\\[slug\\]': ['./content/invitations/*/index.html'],
     '/api/cron/content-agent': ['./node_modules/@fontsource/{playfair-display,dm-sans}/files/*-latin-*.woff', './public/logo.png', './public/brand/vivah-os-logo.png'],
     '/api/admin/content': ['./node_modules/@fontsource/{playfair-display,dm-sans}/files/*-latin-*.woff', './public/logo.png', './public/brand/vivah-os-logo.png'],
     '/api/admin/content/\\[id\\]': ['./node_modules/@fontsource/{playfair-display,dm-sans}/files/*-latin-*.woff', './public/logo.png', './public/brand/vivah-os-logo.png'],
@@ -51,7 +51,7 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  // Digital invitations (public/invitations/<slug>/) open through app/invitations/[slug]/route.ts, which staff can turn off and on.
+  // Digital invitations (content/invitations/<slug>/index.html, pictures in public/invitations/<slug>/assets/) open through app/invitations/[slug]/route.ts, which staff can turn off and on.
   async rewrites() {
     return [
       // Client brochures: public/brochures/<slug>/index.html opens at /brochures/<slug>.

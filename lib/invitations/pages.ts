@@ -1,4 +1,4 @@
-// The digital invitations made for clients: static pages in public/invitations/<folder>/index.html, opened at /invitations/<name>
+// The digital invitations made for clients: pages in content/invitations/<folder>/index.html, opened at /invitations/<name>
 // (app/invitations/[slug]/route.ts). Pure.
 
 /** Older addresses that open the same invitation. */

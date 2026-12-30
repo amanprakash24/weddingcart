@@ -4,6 +4,7 @@ import { describe, test, expect } from 'bun:test';
 // @ts-expect-error — Next bundles this compiled copy without type declarations
 import { match, compile } from 'next/dist/compiled/path-to-regexp';
 import nextConfig, { NON_BIHAR_CITY_SLUGS } from './next.config';
+import { existsSync, readdirSync } from 'node:fs';
 import { BIHAR_CITIES } from './data/biharCities';
 
 type Redirect = { source: string; destination: string; permanent: boolean };
@@ -82,7 +83,7 @@ describe('proposal pages carry a secret link — never indexed, never leaked as 
 
 type Rewrite = { source: string; destination: string };
 
-describe('client invitations (static pages in public/invitations/<slug>/)', () => {
+describe('client invitations (pages in content/invitations/<slug>/)', () => {
   async function rewriteFor(path: string): Promise<string | null> {
     const rules = (await nextConfig.rewrites!()) as Rewrite[];
     for (const r of rules) {
@@ -91,6 +92,12 @@ describe('client invitations (static pages in public/invitations/<slug>/)', () =
     }
     return null;
   }
+
+  // 31 Dec 2026: Vercel serves public/invitations/<slug>/index.html at /invitations/<slug> before any route, so a turned-off invitation opened.
+  test('no invitation page is in public/, where it would open past the switch', () => {
+    for (const s of readdirSync('public/invitations')) expect(existsSync(`public/invitations/${s}/index.html`)).toBe(false);
+    for (const s of ['braj-aakriti', 'paused', 'sudhanshu-shreya']) expect(existsSync(`content/invitations/${s}/index.html`)).toBe(true);
+  });
 
   test('an invitation opens only through the route staff can switch off; its pictures are served as they are', async () => {
     const redirectTo = async (path: string) => {
