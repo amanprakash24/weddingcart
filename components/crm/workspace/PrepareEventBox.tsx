@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { EventPreparation } from '@/services/eventPreparation.service';
+import InvitationSwitch from '@/components/vivah-os/InvitationSwitch';
 import { eventPeopleWords } from '@/lib/wedding/eventNames';
 
 const input = 'min-h-[44px] w-full min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 outline-none focus:border-amber-400 focus:bg-white';
@@ -60,6 +61,7 @@ export default function PrepareEventBox({ basePath, eventType }: { basePath: str
         {saved?.invitationSlug && <a href={`/invitations/${saved.invitationSlug}`} target="_blank" rel="noopener noreferrer" className="justify-self-start text-sm font-semibold text-gray-700 underline underline-offset-4">Check the invitation</a>}
         <p className="text-xs text-gray-500">Functions, services and tasks come from the accepted quotation by themselves. The invitation shows its RSVP form once its link is saved here; guests can send replies when the event starts.</p>
         <button type="submit" disabled={busy || !saved} className="min-h-[44px] justify-self-start rounded-xl bg-gray-900 px-5 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Save'}</button>
+        {saved?.invitationSlug && <InvitationSwitch key={saved.invitationSlug} slug={saved.invitationSlug} />}
         {note && <p role={note.ok ? 'status' : 'alert'} className={`text-sm ${note.ok ? 'text-emerald-700' : 'text-red-700'}`}>{note.text}</p>}
       </form>
     </section>

@@ -1858,6 +1858,16 @@ model Wedding {
   @@map("weddings")
 }
 
+// A digital invitation staff turned off (30 Dec 2026, services/invitationSwitch.service.ts). A row = off. slug: its folder in
+// public/invitations/.
+model InvitationPause {
+  slug       String   @id
+  pausedById String?
+  pausedAt   DateTime @default(now())
+
+  @@map("invitation_pauses")
+}
+
 // What staff get ready on a lead before its confirmation payment (30 Dec 2026, services/eventPreparation.service.ts); applied to the event
 // when it is created.
 model EventPreparation {

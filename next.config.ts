@@ -15,6 +15,8 @@ const nextConfig: NextConfig = {
   // The content agent (27 Dec 2026) draws its posts on the server and reads these from disk at run time, so they are
   // packed with the routes that draw (lib/content/agent/render.tsx).
   outputFileTracingIncludes: {
+    '/invitations/\\[slug\\]': ['./public/invitations/*/index.html'],
+    '/api/admin/invitations/\\[slug\\]': ['./public/invitations/*/index.html'],
     '/api/cron/content-agent': ['./node_modules/@fontsource/{playfair-display,dm-sans}/files/*-latin-*.woff', './public/logo.png', './public/brand/vivah-os-logo.png'],
     '/api/admin/content': ['./node_modules/@fontsource/{playfair-display,dm-sans}/files/*-latin-*.woff', './public/logo.png', './public/brand/vivah-os-logo.png'],
     '/api/admin/content/\\[id\\]': ['./node_modules/@fontsource/{playfair-display,dm-sans}/files/*-latin-*.woff', './public/logo.png', './public/brand/vivah-os-logo.png'],
@@ -49,22 +51,17 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  // Digital invitations made by Shaadi Shopping for clients are static pages in public/invitations/<slug>/
-  // (index.html + assets/). This lets the short address /invitations/<slug> open that page.
+  // Digital invitations (public/invitations/<slug>/) open through app/invitations/[slug]/route.ts, which staff can turn off and on.
   async rewrites() {
     return [
-      // Short, shareable address for the Imperial Garden engagement invitation; the older kb-engagement link keeps working.
-      { source: '/invitations/kb-engagement', destination: '/invitations/braj-aakriti/index.html' },
-      { source: '/invitations/:slug', destination: '/invitations/:slug/index.html' },
-      // Client brochures work the same way: public/brochures/<slug>/index.html opens at /brochures/<slug>.
+      // Client brochures: public/brochures/<slug>/index.html opens at /brochures/<slug>.
       { source: '/brochures/:slug', destination: '/brochures/:slug/index.html' },
     ];
   },
   async redirects() {
     return [
-      // Paused on the founder's request (30 Dec 2026): every address of this invitation shows a short "being prepared" page. Nothing is
-      // deleted; remove these lines to open it again. Temporary (307), so browsers do not remember it.
-      ...['', '/index.html'].map((file) => ({ source: `/invitations/:slug(braj-aakriti|kb-engagement|imperial-garden-engagement)${file}`, destination: '/invitations/paused', permanent: false })),
+      // The switch in Vivah OS works on the short address, so an invitation's own file address leads there too.
+      { source: '/invitations/:slug/index.html', destination: '/invitations/:slug', permanent: false },
       // /admin on its own, and the retired admin screens, are answered here — before any page renders. Redirecting from inside the
       // admin page (it streams inside the admin layout's Suspense) reached visitors' browsers as React error #419 (18 Nov 2026).
       // app/admin/page.tsx keeps the same redirects as a fallback.

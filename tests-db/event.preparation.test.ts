@@ -45,7 +45,13 @@ dbDescribe('getting the event ready before the confirmation payment (real databa
     const w = await app.prisma.wedding.findUniqueOrThrow({ where: { id: done.confirmation.weddingId! }, include: { couple: true } });
     expect(w).toMatchObject({ invitationSlug: slug, invitationRsvpOpen: true, couple: { brideName: 'TEST Asha K', groomName: 'TEST Ravi' } });
     expect(await rsvp.state(slug)).toBe('OPEN');
-    expect(await login.status(w.id)).toMatchObject({ invitation: slug });
+    expect(await login.status(w.id)).toMatchObject({ invitation: slug, invitationOff: false });
+    const { invitationSwitchService: sw } = await import('@/services/invitationSwitch.service');
+    await sw.set(slug, false, null);
+    await sw.set(slug, false, null); // twice is fine
+    expect(await login.status(w.id)).toMatchObject({ invitation: slug, invitationOff: true });
+    await sw.set(slug, true, null);
+    expect(await sw.isOff(slug)).toBe(false);
     expect(await refused(prep.save('CONSULTATION', c.id, { brideName: 'x' }))).toContain('already created');
 
     // Another customer cannot take the same invitation.

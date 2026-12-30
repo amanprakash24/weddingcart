@@ -92,21 +92,15 @@ describe('client invitations (static pages in public/invitations/<slug>/)', () =
     return null;
   }
 
-  test('the short address opens the invitation page', async () => {
-    expect(await rewriteFor('/invitations/sudhanshu-shreya')).toBe('/invitations/sudhanshu-shreya/index.html');
-    expect(await rewriteFor('/invitations/braj-aakriti')).toBe('/invitations/braj-aakriti/index.html');
-    expect(await rewriteFor('/invitations/kb-engagement')).toBe('/invitations/braj-aakriti/index.html');
-  });
-
-  test('the page\'s own files are served as they are, not rewritten', async () => {
-    expect(await rewriteFor('/invitations/sudhanshu-shreya/assets/og.jpg')).toBeNull();
-    expect(await rewriteFor('/invitations/sudhanshu-shreya/index.html')).toBeNull();
-  });
-
-  test('a paused invitation is closed at every address, and others stay open', async () => {
-    const paused = (path: string) => (nextConfig.redirects!() as Promise<{ source: string; destination: string }[]>).then((all) => all.some((r) => r.destination === '/invitations/paused' && match(r.source)(path) !== false));
-    for (const p of ['braj-aakriti', 'kb-engagement', 'imperial-garden-engagement', 'imperial-garden-engagement/index.html']) expect(await paused(`/invitations/${p}`)).toBe(true);
-    for (const p of ['sudhanshu-shreya', 'paused', 'imperial-garden-engagement/assets/logo.png']) expect(await paused(`/invitations/${p}`)).toBe(false);
+  test('an invitation opens only through the route staff can switch off; its pictures are served as they are', async () => {
+    const redirectTo = async (path: string) => {
+      for (const r of (await nextConfig.redirects!()) as Redirect[]) { const m = match(r.source)(path); if (m && r.source.startsWith('/invitations')) return compile(r.destination)(m.params as object); }
+      return null;
+    };
+    for (const p of ['braj-aakriti', 'braj-aakriti/index.html', 'sudhanshu-shreya/assets/og.jpg']) expect(await rewriteFor(`/invitations/${p}`)).toBeNull();
+    expect(await redirectTo('/invitations/braj-aakriti/index.html')).toBe('/invitations/braj-aakriti');
+    expect(await redirectTo('/invitations/braj-aakriti')).toBeNull();
+    expect(await redirectTo('/invitations/sudhanshu-shreya/assets/og.jpg')).toBeNull();
   });
 
   test('invitations are never indexed, and keep the site-wide security headers', async () => {
