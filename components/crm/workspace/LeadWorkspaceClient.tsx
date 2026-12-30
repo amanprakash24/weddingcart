@@ -20,6 +20,8 @@ import { consultationQuotationPrefill } from './quotationPrefill';
 import WhatsAppCard from './WhatsAppCard';
 import { JourneyStepper, NextActionCard } from './JourneyParts';
 import InvoicesBox from './InvoicesBox';
+import PrepareEventBox from './PrepareEventBox';
+import CoupleSignInCard from '@/components/vivah-os/CoupleSignInCard';
 import { AcceptDialog, BookingDialog, ComeBackDialog, ConfirmBookingDialog, DeclineDialog, EditDetailsDialog, NotProceedingDialog, type EditDetailsValues } from './JourneyDialogs';
 import { useQuotations } from './useQuotations';
 import {
@@ -563,6 +565,10 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
           />
         </div>
       )}
+
+      {current?.status === 'ACCEPTED' && !subject.wedding && state !== 'NOT_PROCEEDING' && <PrepareEventBox basePath={basePath} eventType={eventType} />}
+      {/* The event exists: the customer's code and message are sent from here, without opening the event first. */}
+      {subject.wedding && <CoupleSignInCard apiPath={`/api/weddings/${subject.wedding.id}/couple-login`} />}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
         <div ref={quoteAnchor} className="scroll-mt-4 lg:col-start-1 lg:row-start-1">

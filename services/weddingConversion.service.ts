@@ -28,6 +28,7 @@ import { weddingCustomerFields } from '@/lib/customer/weddingLink';
 import { PLATFORM_BUSINESS_ID } from '@/lib/ownership/owned';
 // Namespace import, looked up when called: unit tests that replace modules with partial stubs can still load this one.
 import * as vendorQuotationModule from '@/services/vendorQuotation.service';
+import { applyPreparationInTx } from '@/services/eventPreparation.service';
 import { FUNCTION_TYPES, mainFunctionFor, type FunctionType } from '@/lib/wedding/functions';
 
 type Tx = Prisma.TransactionClient;
@@ -410,6 +411,8 @@ export async function convertBookingToWedding(bookingId: string): Promise<Weddin
 
     // Vendor quotations made for this customer move to the wedding; agreed rates price its services (PR B part 2). Never confirms.
     await vendorQuotationModule.attachVendorQuotationsInTx(tx, wedding.id, { enquiryId: booking.enquiryId, consultationId: booking.consultationId }, null);
+    // Whose event it is and its invitation, got ready on the lead before the payment (30 Dec 2026).
+    await applyPreparationInTx(tx, wedding.id, { enquiryId: booking.enquiryId, consultationId: booking.consultationId });
 
     return wedding;
   }, CONVERSION_TX_OPTIONS);
@@ -636,6 +639,7 @@ export async function convertLeadToWedding(
 
     // Vendor quotations made for this customer move to the wedding (PR B part 2).
     await vendorQuotationModule.attachVendorQuotationsInTx(tx, wedding.id, { [sourceType === 'LEAD' ? 'leadId' : sourceType === 'ENQUIRY' ? 'enquiryId' : 'consultationId']: id }, actorId);
+    await applyPreparationInTx(tx, wedding.id, { [sourceType === 'LEAD' ? 'leadId' : sourceType === 'ENQUIRY' ? 'enquiryId' : 'consultationId']: id });
 
     return wedding;
   }, CONVERSION_TX_OPTIONS);

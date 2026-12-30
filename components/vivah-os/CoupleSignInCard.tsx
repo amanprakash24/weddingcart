@@ -68,8 +68,9 @@ export default function CoupleSignInCard({ apiPath, coupleName }: { apiPath: str
   const who = ev.isWedding ? 'the couple' : 'the customer';
   const Who = ev.isWedding ? 'The couple' : 'The customer';
   const first = coupleName?.trim().split(' ')[0];
-  const message = (mobile: string, code: string) =>
-    `Namaste${first ? ` ${first} ji` : ''}! Your ${ev.noun} is now on ${page} (Vivah OS): functions, guests and payments in one place.\n\nOpen ${window.location.origin}/customer/login\nMobile: ${spaced(mobile)}\nLogin code: ${code}\n\nAfter signing in, please choose your own code.`;
+  // One message for everything they need: their page, their code, and the invitation to send to guests (30 Dec 2026).
+  const message = (mobile: string, code: string | null) =>
+    `Namaste${first ? ` ${first} ji` : ''}! Your ${ev.noun} is now on ${page} (Vivah OS): functions, guests and payments in one place.\n\nOpen ${window.location.origin}/customer/login\nMobile: ${spaced(mobile)}${code ? `\nLogin code: ${code}\n\nAfter signing in, please choose your own code.` : '\nLogin code: the one you already use'}${status?.invitation ? `\n\nYour digital invitation, to send to your guests:\n${window.location.origin}/invitations/${status.invitation}\nTheir replies come into your guest list.` : ''}`;
 
   let body: React.ReactNode = <p className="text-sm text-[#6B5A4E]">Loading…</p>;
   if (shown) {
@@ -115,6 +116,11 @@ export default function CoupleSignInCard({ apiPath, coupleName }: { apiPath: str
             <p className="text-sm text-[#4A3B32]">+91 {spaced(s.mobile)} already has a sign-in on Vivah OS. Show this event there? They keep the code they have.</p>
             <button type="button" disabled={busy} onClick={() => post('give')} className={primary}>{busy ? 'Linking…' : `Show this event on their ${page}`}</button>
           </>
+        )}
+        {s.linked && s.hasCode && (
+          <a href={whatsappTo(s.mobile, message(s.mobile, null))} target="_blank" rel="noopener noreferrer" className={`${primary} w-full`}>
+            <MessageCircle className="h-4 w-4" aria-hidden /> Send {who} the link on WhatsApp
+          </a>
         )}
         {s.canReplace && (asking ? (
           <div className="space-y-2 rounded-xl bg-white p-3 ring-1 ring-[#EADFCF]">
