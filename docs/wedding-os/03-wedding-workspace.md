@@ -210,7 +210,8 @@ definitions across docs.
 People → **Invitation RSVP**: paste the event's digital invitation link and turn it on. Guests then answer on the invitation page itself
 (name, mobile, coming or not, adults, children) and appear in this guest list, for the team and the couple. One guest per mobile number:
 answering again changes the answer, and a guest already listed keeps their name, side and invited functions. The invitation is shared only
-after the confirmation payment, so the event always exists first. Until it is turned on, the invitation shows its WhatsApp button.
+after the confirmation payment, so the event always exists first. Once the link is saved on the lead the form shows with
+its button off ("Replies open soon"); an invitation connected to nothing shows its WhatsApp button.
 
 A new invitation page needs `slug` in its CONFIG and the same form (see `public/invitations/imperial-garden-engagement/index.html`).
 Rules: `lib/guest/openRsvp.ts`, `services/invitationRsvp.service.ts`. Public route: `/api/invitations/[slug]/rsvp`.

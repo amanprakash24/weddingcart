@@ -32,12 +32,13 @@ dbDescribe('getting the event ready before the confirmation payment (real databa
     expect(await prep.get('CONSULTATION', c.id)).toEqual({ brideName: null, groomName: null, invitationSlug: null });
     await prep.save('CONSULTATION', c.id, { brideName: ' TEST Asha ', groomName: 'TEST Ravi', invitationLink: `https://www.shaadishopping.com/invitations/${slug}` });
     expect(await prep.save('CONSULTATION', c.id, { brideName: 'TEST Asha K', groomName: 'TEST Ravi', invitationLink: slug })).toEqual({ brideName: 'TEST Asha K', groomName: 'TEST Ravi', invitationSlug: slug });
-    expect(await rsvp.state(slug)).toBe('OFF'); // nothing starts before the payment
+    expect(await rsvp.state(slug)).toBe('SOON'); // the form shows, but nothing is taken before the payment
+    expect(await refused(rsvp.reply(slug, { name: 'TEST Guest', phone: '9000000103', coming: false }))).toContain('open soon');
 
     const agreement = await app.prisma.commercialAgreement.findFirstOrThrow({ where: { quotationId: quotation.id, confirmationId: null } });
     const early = await pay(quotation.id, { amount: agreement.confirmationAmount - 1000, method: 'CASH' }, null);
     expect(early.confirmation.weddingId).toBeNull();
-    expect(await rsvp.state(slug)).toBe('OFF');
+    expect(await rsvp.state(slug)).toBe('SOON');
 
     const done = await pay(quotation.id, { amount: 1000, method: 'CASH' }, null);
     expect(done.confirmation).toMatchObject({ confirmed: true, error: null });

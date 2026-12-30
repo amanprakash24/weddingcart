@@ -58,7 +58,7 @@ export default function PrepareEventBox({ basePath, eventType }: { basePath: str
         </div>
         <label className={label}>Digital invitation link (if there is one)<input value={form.invitationLink} onChange={set('invitationLink')} placeholder="www.shaadishopping.com/invitations/asha-ravi" disabled={!saved} className={input} /></label>
         {saved?.invitationSlug && <a href={`/invitations/${saved.invitationSlug}`} target="_blank" rel="noopener noreferrer" className="justify-self-start text-sm font-semibold text-gray-700 underline underline-offset-4">Check the invitation</a>}
-        <p className="text-xs text-gray-500">Functions, services and tasks come from the accepted quotation by themselves. Guest replies on the invitation start with the event.</p>
+        <p className="text-xs text-gray-500">Functions, services and tasks come from the accepted quotation by themselves. The invitation shows its RSVP form once its link is saved here; guests can send replies when the event starts.</p>
         <button type="submit" disabled={busy || !saved} className="min-h-[44px] justify-self-start rounded-xl bg-gray-900 px-5 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Save'}</button>
         {note && <p role={note.ok ? 'status' : 'alert'} className={`text-sm ${note.ok ? 'text-emerald-700' : 'text-red-700'}`}>{note.text}</p>}
       </form>
