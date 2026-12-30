@@ -5,6 +5,7 @@ import { Check, Copy, KeyRound, MessageCircle } from 'lucide-react';
 import { whatsappTo } from '@/lib/venue/enquiry';
 import type { CoupleLoginStatusView, GiveResult } from '@/services/coupleLogin.service';
 import { eventWords } from '@/lib/customer/eventWords';
+import InvitationSwitch from './InvitationSwitch';
 
 // The couple's My Wedding sign-in, on a wedding's page (28 Oct 2026) — the venue's (Vendor OS) and Shaadi Shopping's (Command
 // Center). `apiPath` is that side's /couple-login route. The rules are on the server (services/coupleLogin.service.ts): a code is made
@@ -70,7 +71,7 @@ export default function CoupleSignInCard({ apiPath, coupleName }: { apiPath: str
   const first = coupleName?.trim().split(' ')[0];
   // One message for everything they need: their page, their code, and the invitation to send to guests (30 Dec 2026).
   const message = (mobile: string, code: string | null) =>
-    `Namaste${first ? ` ${first} ji` : ''}! Your ${ev.noun} is now on ${page} (Vivah OS): functions, guests and payments in one place.\n\nOpen ${window.location.origin}/customer/login\nMobile: ${spaced(mobile)}${code ? `\nLogin code: ${code}\n\nAfter signing in, please choose your own code.` : '\nLogin code: the one you already use'}${status?.invitation ? `\n\nYour digital invitation, to send to your guests:\n${window.location.origin}/invitations/${status.invitation}\nTheir replies come into your guest list.` : ''}`;
+    `Namaste${first ? ` ${first} ji` : ''}! Your ${ev.noun} is now on ${page} (Vivah OS): functions, guests and payments in one place.\n\nOpen ${window.location.origin}/customer/login\nMobile: ${spaced(mobile)}${code ? `\nLogin code: ${code}\n\nAfter signing in, please choose your own code.` : '\nLogin code: the one you already use'}${status?.invitation && !status.invitationOff ? `\n\nYour digital invitation, to send to your guests:\n${window.location.origin}/invitations/${status.invitation}\nTheir replies come into your guest list.` : ''}`;
 
   let body: React.ReactNode = <p className="text-sm text-[#6B5A4E]">Loading…</p>;
   if (shown) {
@@ -142,6 +143,12 @@ export default function CoupleSignInCard({ apiPath, coupleName }: { apiPath: str
       <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-[#6B5A4E]">
         <KeyRound className="h-4 w-4" aria-hidden /> {ev.isWedding ? 'Couple' : 'Customer'}&apos;s {page} sign-in
       </h2>
+      {status?.invitation && status.invitationOff && (
+        <div className="space-y-2">
+          <p className="text-sm font-medium text-amber-800">The digital invitation is off, so its link is left out of the message. Turn it on first to include it.</p>
+          <InvitationSwitch slug={status.invitation} onChange={load} />
+        </div>
+      )}
       {body}
       {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
     </section>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import InvitationSwitch from '@/components/vivah-os/InvitationSwitch';
 
 type State = { slug: string | null; open: boolean };
 const button = 'min-h-[44px] rounded-full border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50';
@@ -54,6 +55,7 @@ export default function InvitationRsvpBox({ weddingId }: { weddingId: string }) 
           <button type="submit" disabled={busy || !link.trim()} className={`${button} justify-self-start`}>{busy ? 'Saving…' : 'Turn on RSVP'}</button>
         </form>
       )}
+      {data?.slug && <div className="mt-3"><InvitationSwitch key={data.slug} slug={data.slug} /></div>}
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
     </section>
   );

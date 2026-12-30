@@ -23,7 +23,7 @@ function setup(opts: { wedding?: { customerId?: string | null; customerPhone?: s
     $transaction: mock(async (fn: (tx: unknown) => unknown) => fn(db)),
   };
   const issueForUser = mock(async () => ({ code: '482916', mobile: '9876543210' }));
-  const service = createCoupleLoginService({ db: db as never, hash: async (c) => `hash:${c}`, newCode: () => '715302', issueForUser, now: () => new Date('2026-10-28T10:00:00Z') });
+  const service = createCoupleLoginService({ db: db as never, hash: async (c) => `hash:${c}`, newCode: () => '715302', issueForUser, now: () => new Date('2026-10-28T10:00:00Z'), invitationOff: async () => false });
   return { db, service, issueForUser };
 }
 

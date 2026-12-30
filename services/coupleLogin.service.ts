@@ -5,6 +5,7 @@ import { COUPLE_SIGN_IN_TASK_TITLES, coupleMobile } from '@/lib/customer/wedding
 import { coupleWeddingSummaries } from '@/lib/customer/coupleEntry';
 import { normalizeMobile } from '@/lib/auth/vendorCode';
 import { hashLoginCode, newLoginCode, vendorLoginCodeService } from '@/services/vendorLoginCode.service';
+import { invitationSwitchService } from '@/services/invitationSwitch.service';
 import { codeEventWrite, codeHistory, VIA_COUPLE_SEARCH, weddingVia, type CodeEvent, type CodeHistoryEntry } from '@/services/loginCodeEvent';
 
 // The couple's sign-in to My Wedding (28 Oct 2026): mobile number + their own 6-digit login code — the same sign-in as everyone
@@ -34,7 +35,7 @@ export type CoupleLoginStatus =
 
 // What the card is told (13 Dec 2026): the state plus the kind of event, so it names the right page (My Wedding, My Birthday…).
 // invitation: the event's digital invitation while it takes replies (30 Dec 2026), so one message carries it too.
-export type CoupleLoginStatusView = CoupleLoginStatus & { eventKind: string | null; invitation?: string | null };
+export type CoupleLoginStatusView = CoupleLoginStatus & { eventKind: string | null; invitation?: string | null; invitationOff?: boolean };
 
 export type GiveResult =
   | { kind: 'NEW_CODE'; mobile: string; code: string } // shown once — only a hash is kept
@@ -46,6 +47,7 @@ export interface CoupleLoginDeps {
   newCode: () => string;
   issueForUser: (userId: string, event: CodeEvent) => Promise<{ code: string; mobile: string | null }>;
   now: () => Date;
+  invitationOff: (slug: string) => Promise<boolean>;
 }
 
 const defaultDeps = (): CoupleLoginDeps => ({
@@ -54,6 +56,7 @@ const defaultDeps = (): CoupleLoginDeps => ({
   newCode: newLoginCode,
   issueForUser: (userId, event) => vendorLoginCodeService.issueForUser(userId, event),
   now: () => new Date(),
+  invitationOff: (slug) => invitationSwitchService.isOff(slug),
 });
 
 export const loginSelect = { id: true, loginCodeHash: true, roles: { select: { role: true } }, _count: { select: { businessMemberships: true } } } as const;
@@ -88,7 +91,9 @@ export function createCoupleLoginService(deps: CoupleLoginDeps = defaultDeps()) 
     async status(weddingId: string, founder = false): Promise<CoupleLoginStatusView> {
       const w = await wedding(weddingId);
       const invitation = w.invitationRsvpOpen ? w.invitationSlug : null;
-      const about = { eventKind: w.weddingType ?? null, ...(invitation ? { invitation } : {}) };
+      // Turned off by staff: the card says so before the message is sent, and lets them turn it on.
+      const invitationOff = invitation ? await deps.invitationOff(invitation) : false;
+      const about = { eventKind: w.weddingType ?? null, ...(invitation ? { invitation, invitationOff } : {}) };
       if (!w.mobile) return { state: 'NO_MOBILE', ...about };
       const login = await loginFor(w.mobile);
       if (!login) return w.customerId ? { state: 'OTHER_LOGIN', mobile: w.mobile, ...about } : { state: 'NOT_SET_UP', mobile: w.mobile, ...about };
