@@ -7,17 +7,22 @@ import { guestPhone, invitationSlug, readOpenRsvp, INVITATION_GUESTS_MAX, type O
 import { invitedEventIds } from '@/lib/guest/invitations';
 import { waNumber } from '@/lib/guest/invite';
 
+const SOON = 'Replies open soon. Please try again in a few days.';
 const CLOSED = 'Replies for this invitation are closed. Please call the family.';
 const select = { id: true, status: true, invitationSlug: true, invitationRsvpOpen: true } as const;
 type Row = { status: string; invitationRsvpOpen: boolean };
 const takesReplies = (w: Row) => w.invitationRsvpOpen && w.status !== 'CANCELLED';
 
+const waiting = async (slug: string) => !!(await prisma.eventPreparation.findUnique({ where: { invitationSlug: slug }, select: { id: true } }));
+
 export const invitationRsvpService = {
-  // ---- the invitation page (public): only whether the form is on. Never who replied.
-  async state(slug: string): Promise<'OFF' | 'OPEN' | 'CLOSED'> {
+  // ---- the invitation page (public): only whether the form is on. Never who replied. SOON: saved on a lead whose event does not exist
+  // yet (services/eventPreparation.service.ts) — the page shows its form for staff to check, but takes no reply.
+  async state(slug: string): Promise<'OFF' | 'SOON' | 'OPEN' | 'CLOSED'> {
     const clean = invitationSlug(slug);
     const w = clean ? await prisma.wedding.findUnique({ where: { invitationSlug: clean }, select }) : null;
-    return !w ? 'OFF' : takesReplies(w) ? 'OPEN' : 'CLOSED';
+    if (w) return takesReplies(w) ? 'OPEN' : 'CLOSED';
+    return clean && (await waiting(clean)) ? 'SOON' : 'OFF';
   },
 
   // A guest is known by their mobile number: answering again changes their answer, and someone the couple already listed gets their
@@ -28,6 +33,7 @@ export const invitationRsvpService = {
     const v = read.value;
     const clean = invitationSlug(slug);
     const w = clean ? await prisma.wedding.findUnique({ where: { invitationSlug: clean }, select }) : null;
+    if (!w && clean && (await waiting(clean))) throw new ConflictError(SOON);
     if (!w) throw new NotFoundError('Invitation', slug);
     if (!takesReplies(w)) throw new ConflictError(CLOSED);
     await prisma.$transaction(async (tx) => {

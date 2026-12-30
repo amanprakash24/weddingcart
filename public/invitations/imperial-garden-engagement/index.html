@@ -641,9 +641,9 @@ const heads=(a,b)=>{$('rsvpNo').textContent=a;$('rsvpH').textContent=b;$('rsvpTo
 const err=(k,t)=>{const e=f.querySelector('[data-e='+k+']');if(e)e.textContent=t||'';f.querySelectorAll('[name='+k+']').forEach(i=>i.setAttribute('aria-invalid',t?'true':'false'))};
 const clear=()=>{['name','phone','coming','adults','children'].forEach(k=>err(k,''));$('rerr').textContent=''};
 fetch(api).then(r=>r.json()).then(r=>{
-  const s=r&&r.data&&r.data.state;if(s!=='OPEN'&&s!=='CLOSED')return;
+  const s=r&&r.data&&r.data.state;if(s!=='OPEN'&&s!=='CLOSED'&&s!=='SOON')return;
   if(wa)wa.remove();
-  if(s==='OPEN'){heads("Members' response",'Kindly RSVP');f.hidden=false}
+  if(s!=='CLOSED'){heads("Members' response",'Kindly RSVP');f.hidden=false;if(s==='SOON'){$('rsend').disabled=true;$('rsend').textContent='Replies open soon'}}
   else{heads("Members' response",'Replies are closed');$('rdoneH').textContent='Thank you';$('rdoneT').textContent='Please call the family if you still need to reply.';$('rchange').hidden=true;$('rdone').hidden=false}
 }).catch(()=>{});
 f.addEventListener('change',()=>{$('rcount').hidden=f.coming.value!=='yes'});
