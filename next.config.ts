@@ -63,6 +63,9 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // Paused on the founder's request (30 Dec 2026): every address of this invitation shows a short "being prepared" page. Nothing is
+      // deleted; remove these lines to open it again. Temporary (307), so browsers do not remember it.
+      ...['', '/index.html'].map((file) => ({ source: `/invitations/:slug(braj-aakriti|kb-engagement|imperial-garden-engagement)${file}`, destination: '/invitations/paused', permanent: false })),
       // /admin on its own, and the retired admin screens, are answered here — before any page renders. Redirecting from inside the
       // admin page (it streams inside the admin layout's Suspense) reached visitors' browsers as React error #419 (18 Nov 2026).
       // app/admin/page.tsx keeps the same redirects as a fallback.
