@@ -62,7 +62,7 @@ export default function ClientDocumentPrint({ doc, issuer, coupleName, weddingNu
           <Label>For</Label>
           <p className="mt-1.5 text-sm font-semibold">{doc.subject}</p>
           <p className="text-sm text-[#6B5B4D]">
-            {documentEventWords(eventType).label} on {formatDate(weddingDate)} · ref {weddingNumber}
+            {[weddingDate && `${documentEventWords(eventType).label} on ${formatDate(weddingDate)}`, weddingNumber && `ref ${weddingNumber}`].filter(Boolean).join(' · ')}
           </p>
         </div>
       </div>

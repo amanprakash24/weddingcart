@@ -19,7 +19,8 @@ import QuotationPanel, { type QuotationPanelHandle } from './QuotationPanel';
 import { consultationQuotationPrefill } from './quotationPrefill';
 import WhatsAppCard from './WhatsAppCard';
 import { JourneyStepper, NextActionCard } from './JourneyParts';
-import { AcceptDialog, BookingDialog, ConfirmBookingDialog, DeclineDialog, EditDetailsDialog, NotProceedingDialog, type EditDetailsValues } from './JourneyDialogs';
+import InvoicesBox from './InvoicesBox';
+import { AcceptDialog, BookingDialog, ComeBackDialog, ConfirmBookingDialog, DeclineDialog, EditDetailsDialog, NotProceedingDialog, type EditDetailsValues } from './JourneyDialogs';
 import { useQuotations } from './useQuotations';
 import {
   bookingChip,
@@ -55,7 +56,7 @@ async function postJson(url: string, body: unknown, method: 'POST' | 'PATCH' = '
 }
 
 const CHANNEL_LABEL: Record<string, string> = { WHATSAPP: 'WhatsApp', PHONE: 'phone', IN_PERSON: 'in person', OTHER: 'another channel', ONLINE: 'the proposal link (online)' };
-type Dialog = 'accept' | 'decline' | 'booking' | 'confirm' | 'not-proceeding' | 'convert' | 'edit' | null;
+type Dialog = 'accept' | 'decline' | 'booking' | 'confirm' | 'not-proceeding' | 'convert' | 'edit' | 'come-back' | null;
 
 export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: SourceType; id: string }) {
   const router = useRouter();
@@ -181,6 +182,7 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
   // The agreement card is shown for an accepted quotation until the wedding exists.
   const showAgreement = !!current && current.status === 'ACCEPTED' && !subject.wedding && state !== 'NOT_PROCEEDING' && state !== 'BOOKING_CONFIRMED';
   const action = nextAction(state, {
+    canComeBack: sourceType !== 'LEAD' && current?.status === 'ACCEPTED' && !subject.wedding && !subject.archivedAt,
     sourceType,
     customerName,
     canSend,
@@ -407,6 +409,9 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
       case 'create-wedding':
         setDialog('convert');
         break;
+      case 'come-back':
+        setDialog('come-back');
+        break;
       case 'view-reason':
         setShowReason((v) => !v);
         break;
@@ -417,6 +422,7 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
     if (secondary === 'mark-sent') return void markSent();
     if (secondary === 'share-again') return void shareQuote('again', 'open');
     if (secondary === 'not-sent') return void notSent();
+    if (secondary === 'view-reason') return setShowReason((v) => !v);
     setDialog(secondary === 'customer-accepted' ? 'accept' : secondary === 'customer-declined' ? 'decline' : 'not-proceeding');
   };
 
@@ -466,6 +472,16 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
           ? `Saved. The draft ${quotation.quotationNumber} has the new details — check its discount and tax before you send it.`
           : changed.length > 0 ? 'Saved. The customer’s page shows the new details.' : 'Nothing changed.'
     );
+    setDialog(null);
+    return null;
+  };
+  const saveComeBack = async (date: string) => {
+    const res = await fetch(`${basePath}/come-back`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date }) });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok || !payload.success) return payload.error ?? 'Could not open the booking again.';
+    await Promise.all([load(), quotesApi.load()]);
+    setEditNonce((n) => n + 1);
+    quotesApi.setNotice('The booking is open again on the new date, with the same quotation, invoice and payments.');
     setDialog(null);
     return null;
   };
@@ -519,7 +535,7 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
         onTransition={transitionStage}
         onAssign={assign}
         quotationName={customer.quotationName}
-        onEdit={sourceType !== 'LEAD' && !subject.archivedAt && !current?.booking ? () => setDialog('edit') : undefined}
+        onEdit={sourceType !== 'LEAD' && !subject.archivedAt && state !== 'NOT_PROCEEDING' ? () => setDialog('edit') : undefined}
         nextAction={
           <div className="grid gap-3">
             {activePending && (
@@ -584,6 +600,9 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
                   })
             }
           />
+          {current?.status === 'ACCEPTED' && (
+            <InvoicesBox quotationId={current.id} eventDate={eventDate} refreshKey={`${payNonce}/${money?.received ?? ''}/${editNonce}/${current.booking?.id ?? ''}/${current.advanceInvoice?.id ?? ''}`} />
+          )}
           <VendorEnquiriesPanel sourceType={sourceType} sourceId={id} refreshKey={vendorLinkKey} readOnly={!!subject.wedding || state === 'NOT_PROCEEDING'} />
           <SendToVenuePanel sourceType={sourceType} sourceId={id} onSent={load} readOnly={!!subject.wedding || state === 'NOT_PROCEEDING'} />
         </div>
@@ -652,6 +671,9 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
 
       {dialog === 'accept' && <AcceptDialog customerName={customerName} onSave={saveAcceptance} onClose={() => setDialog(null)} />}
       {dialog === 'decline' && <DeclineDialog customerName={customerName} onSave={saveDecline} onClose={() => setDialog(null)} />}
+      {dialog === 'come-back' && (
+        <ComeBackDialog customerName={customerName} today={new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())} onSave={saveComeBack} onClose={() => setDialog(null)} />
+      )}
       {dialog === 'edit' && (
         <EditDetailsDialog
           defaults={{
@@ -663,7 +685,7 @@ export default function LeadWorkspaceClient({ sourceType, id }: { sourceType: So
           dateText={weddingDetails.date}
           lines={(current?.items ?? []).map((i) => ({ id: i.id, description: i.description, functionLabel: i.functionLabel, quantity: i.quantity, dated: !!i.eventDate }))}
           sent={!!current && current.status !== 'DRAFT'}
-          fixed={current?.status === 'ACCEPTED'}
+          fixed={current?.status === 'ACCEPTED' || !!current?.booking}
           onSave={saveDetails}
           onClose={() => setDialog(null)}
         />

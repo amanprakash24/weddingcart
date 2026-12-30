@@ -89,11 +89,11 @@ export function NextActionCard({
   onSecondary: (id: SecondaryActionId) => void;
   reasonPanel: React.ReactNode;
 }) {
-  const surface = action.id === 'manage-wedding' ? 'border-emerald-200 bg-emerald-50' : action.id === 'view-reason' ? 'border-slate-200 bg-slate-50' : 'border-amber-200 bg-amber-50/70';
+  const surface = action.id === 'manage-wedding' ? 'border-emerald-200 bg-emerald-50' : action.id === 'view-reason' || action.id === 'come-back' ? 'border-slate-200 bg-slate-50' : 'border-amber-200 bg-amber-50/70';
   return (
     <section aria-label="Next action" className={`grid gap-3 rounded-2xl border p-5 ${surface}`}>
       <div>
-        <div className="mb-1 text-[11px] font-bold uppercase tracking-widest text-gray-400">{action.id === 'view-reason' ? 'Status' : 'Next action'}</div>
+        <div className="mb-1 text-[11px] font-bold uppercase tracking-widest text-gray-400">{action.id === 'view-reason' || action.id === 'come-back' ? 'Status' : 'Next action'}</div>
         <h2 className="text-xl font-bold text-gray-900 font-playfair">{action.title}</h2>
       </div>
       <p className="text-sm text-gray-700">{action.why}</p>

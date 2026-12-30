@@ -180,6 +180,7 @@ export interface WeddingWorkspaceFinance {
     revision: number;
     bookingId: string | null;
     acceptedAt: Date | null;
+    customerName: string | null; // whose name the papers carry (it follows Edit details on the lead)
     subtotal: number;
     discount: number;
     gstEnabled: boolean;
@@ -714,6 +715,7 @@ export const weddingWorkspaceService = {
           revision: found.quotation.revision,
           bookingId: found.booking?.id ?? null,
           acceptedAt: found.quotation.acceptedAt,
+          customerName: frozen?.customerName ?? null,
           subtotal: found.quotation.subtotal,
           discount: found.quotation.discount,
           gstEnabled: found.quotation.gstEnabled,

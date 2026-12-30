@@ -25,7 +25,8 @@ export const WEDDING_STATUS_TRANSITIONS: Record<WeddingStatus, WeddingStatus[]> 
   ACTIVE: ['COMPLETED', 'POSTPONED', 'CANCELLED'],
   POSTPONED: ['PLANNING', 'ACTIVE'],
   COMPLETED: [],
-  CANCELLED: [],
+  // 30 Dec 2026: no refund after booking, so a customer who cancelled can come back months later on the same invoice with a new date.
+  CANCELLED: ['PLANNING', 'ACTIVE'],
 };
 
 export function canTransitionWedding(from: WeddingStatus, to: WeddingStatus): boolean {

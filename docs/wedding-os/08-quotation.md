@@ -813,4 +813,11 @@ While a deal is being discussed, staff change the lead itself (`lib/crm/editDeta
 - **Guests**: the header changes at once; staff tick which per-guest lines take the new count.
 - **Event date**: every dated line moves by the same number of days; vendors who had answered are asked again.
 - Changed lines go into a new revision (or the open draft). What was sent never changes, and the customer's link stays the same.
-- Accepted: only the names can change. Once there is a booking, nothing can be changed here.
+- Accepted, or a booking is made: the names and the date can change, until the event is created. The date moves on the same quotation,
+  booking and invoice (30 Dec 2026); guests and prices are fixed. The agreement takes the new name; invoices
+  already made are not rewritten but get a billing record when they join the event. Refused if a GST tax invoice was issued.
+- Once it is an event, the invoice name is changed on its Money tab.
+- **Customer is back** (`POST …/come-back`): there is no refund after booking, so a deal closed after acceptance opens again on a new
+  date with the same quotation, booking, invoice and payments. A part payment holds the new date from that day. A cancelled event is
+  resumed from its own page.
+- **Invoice** (`components/crm/workspace/InvoicesBox.tsx`): the quotation's invoices are shown and printed beside it on the lead.

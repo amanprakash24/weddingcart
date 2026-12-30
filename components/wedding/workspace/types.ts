@@ -189,6 +189,7 @@ export interface WorkspaceFinance {
     revision: number;
     bookingId: string | null;
     acceptedAt: string | null;
+    customerName?: string | null;
     subtotal: number;
     discount: number;
     gstEnabled: boolean;
