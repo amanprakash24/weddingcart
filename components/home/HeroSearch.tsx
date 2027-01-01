@@ -24,12 +24,12 @@ export default function HeroSearch({ services }: { services: Option[] }) {
     router.push(services.find((s) => s.slug === service)?.href ?? '/cities/patna/venue');
   };
 
-  const label = 'flex min-w-0 flex-col gap-0.5 rounded-2xl bg-[#FBF6EE] px-4 py-2.5 focus-within:ring-2 focus-within:ring-[#7A1238]/30';
-  const caption = 'text-[11px] font-bold uppercase tracking-[0.1em] text-[#6B5A4E]';
-  const select = 'min-h-[30px] w-full min-w-0 bg-transparent text-base text-[#221714] outline-none disabled:text-[#6B5A4E]';
+  const label = 'flex min-w-0 flex-col gap-1 rounded-2xl bg-[#FBF6EE] px-4 py-2 focus-within:ring-2 focus-within:ring-[#7A1238]/30';
+  const caption = 'text-small font-bold uppercase tracking-[0.1em] text-[#6B5A4E]';
+  const select = 'min-h-[30px] w-full min-w-0 bg-transparent text-body text-[#221714] outline-none disabled:text-[#6B5A4E]';
 
   return (
-    <div className="rounded-3xl border border-[#EADFCC] bg-white p-3 shadow-[0_18px_50px_rgba(34,23,20,0.10)]">
+    <div className="rounded-3xl glass-card p-4 shadow-[0_18px_50px_rgba(34,23,20,0.10)]">
       {services.length > 0 && (
         <form onSubmit={go} role="search" aria-label="Find wedding venues and vendors in Patna" className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
           <label className={label}>
@@ -51,15 +51,15 @@ export default function HeroSearch({ services }: { services: Option[] }) {
           </label>
           <button
             type="submit"
-            className="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-2xl bg-[#7A1238] px-7 text-base font-bold text-white transition-colors hover:bg-[#5A0D29] outline-none focus-visible:ring-2 focus-visible:ring-[#7A1238] focus-visible:ring-offset-2"
+            className="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-2xl bg-[#7A1238] px-8 text-body font-bold text-white transition-colors hover:bg-[#5A0D29] outline-none focus-visible:ring-2 focus-visible:ring-[#7A1238] focus-visible:ring-offset-2"
           >
             <Search className="h-4 w-4" aria-hidden /> Search
           </button>
         </form>
       )}
-      <div className={`flex flex-wrap items-center justify-between gap-2 px-2 ${services.length > 0 ? 'mt-3 border-t border-[#F0E6D6] pt-3' : 'py-1'}`}>
-        <span className="text-[14px] text-[#6B5A4E]">Not sure yet? A Wedding Expert can shortlist for you.</span>
-        <Link href="/plan" className="inline-flex min-h-[44px] items-center gap-1.5 text-[15px] font-bold text-[#7A1238] underline-offset-4 hover:underline">
+      <div className={`flex flex-wrap items-center justify-between gap-2 px-2 ${services.length > 0 ? 'mt-4 border-t border-[#F0E6D6] pt-4' : 'py-1'}`}>
+        <span className="text-small text-[#6B5A4E]">Not sure yet? A Wedding Expert can shortlist for you.</span>
+        <Link href="/plan" className="inline-flex min-h-[48px] items-center gap-2 text-body font-bold text-[#7A1238] underline-offset-4 hover:underline">
           Get my free shortlist <ArrowRight className="h-4 w-4" aria-hidden />
         </Link>
       </div>

@@ -55,7 +55,7 @@ export default function ContactBanner() {
   if (pathname.startsWith('/admin') || isVendorOsPath(pathname) || isProposalPath(pathname) || pathname.startsWith('/growth-partner') || venuePage || !visible || ctaOnScreen) return null;
 
   return (
-    <div className="fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-50 flex flex-col items-end gap-2.5">
+    <div className="fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-50 flex flex-col items-end gap-2">
 
       {/* Expanded concierge panel */}
       {expanded && (
@@ -67,37 +67,37 @@ export default function ContactBanner() {
           }}
         >
           {/* Header */}
-          <div className="flex items-start justify-between px-5 pt-5 pb-4">
+          <div className="flex items-start justify-between px-6 pt-6 pb-4">
             <div>
-              <p className="text-[0.6rem] text-[#C5A46D] font-semibold tracking-[0.24em] uppercase mb-1.5">
+              <p className="text-small text-[#C5A46D] font-semibold tracking-[0.24em] uppercase mb-2">
                 Wedding Concierge
               </p>
-              <h3 className="font-playfair font-semibold text-[#2A1F1B] text-[1.05rem] leading-snug">
+              <h3 className="font-playfair font-semibold text-[#2A1F1B] text-body leading-snug">
                 Need Wedding Guidance?
               </h3>
-              <p className="text-[#9A8A7A] text-[0.78rem] leading-relaxed mt-1.5">
+              <p className="text-[#9A8A7A] text-small leading-relaxed mt-2">
                 Our experts are here to help — no pressure, just honest guidance.
               </p>
             </div>
             <button
               onClick={() => setExpanded(false)}
-              className="flex-shrink-0 ml-3 mt-0.5 w-6 h-6 flex items-center justify-center text-[#C5A46D]/50 hover:text-[#C5A46D] transition-colors rounded-full"
+              className="flex-shrink-0 ml-4 mt-1 w-6 h-6 flex items-center justify-center text-[#C5A46D]/50 hover:text-[#C5A46D] transition-colors rounded-full"
               aria-label="Close"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <div className="h-px mx-5 bg-[#C5A46D]/15" />
+          <div className="h-px mx-6 bg-[#C5A46D]/15" />
 
           {/* Actions */}
-          <div className="px-5 py-4 space-y-2">
+          <div className="px-6 py-4 space-y-2">
             {/* WhatsApp — primary */}
             <a
               href="https://wa.me/917646028228"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-3 w-full bg-[#8B1A4A] text-white px-4 py-3 rounded-xl text-sm font-semibold hover:bg-[#7A1640] transition-colors"
+              className="flex items-center gap-4 w-full bg-[#8B1A4A] text-white px-4 py-4 rounded-xl text-small font-semibold hover:bg-[#7A1640] transition-colors"
             >
               <WhatsAppIcon />
               Chat on WhatsApp
@@ -107,14 +107,14 @@ export default function ContactBanner() {
             <div className="flex gap-2">
               <a
                 href="tel:+917646028228"
-                className="flex-1 flex items-center justify-center gap-1.5 border border-[#C5A46D]/25 text-[#7A6A5A] px-3 py-2.5 rounded-xl text-xs font-medium hover:border-[#C5A46D]/50 hover:text-[#8B1A4A] transition-all"
+                className="flex-1 flex items-center justify-center gap-2 border border-[#C5A46D]/25 text-[#7A6A5A] px-4 py-2 rounded-xl text-small font-medium hover:border-[#C5A46D]/50 hover:text-[#8B1A4A] transition-all"
               >
                 <Phone className="w-3.5 h-3.5" />
                 Call
               </a>
               <a
                 href="mailto:care@shaadishopping.com"
-                className="flex-1 flex items-center justify-center gap-1.5 border border-[#C5A46D]/25 text-[#7A6A5A] px-3 py-2.5 rounded-xl text-xs font-medium hover:border-[#C5A46D]/50 hover:text-[#8B1A4A] transition-all"
+                className="flex-1 flex items-center justify-center gap-2 border border-[#C5A46D]/25 text-[#7A6A5A] px-4 py-2 rounded-xl text-small font-medium hover:border-[#C5A46D]/50 hover:text-[#8B1A4A] transition-all"
               >
                 <Mail className="w-3.5 h-3.5" />
                 Email
@@ -128,7 +128,7 @@ export default function ContactBanner() {
       {!expanded && (
         <button
           onClick={() => setExpanded(true)}
-          className="flex items-center gap-2.5 bg-[#2A1F1B] text-[#C5A46D] pl-3.5 pr-4 py-2.5 rounded-full hover:bg-[#362416] hover:scale-[1.02] transition-all animate-fade-in"
+          className="flex items-center gap-2 bg-[#2A1F1B] text-[#C5A46D] pl-4 pr-4 py-2 rounded-full hover:bg-[#362416] hover:scale-[1.02] transition-all animate-fade-in"
           style={{ boxShadow: '0 4px 24px rgba(28,18,8,0.28)' }}
         >
           {/* Gold pulse dot — replaces the bright green */}
@@ -139,7 +139,7 @@ export default function ContactBanner() {
             />
             <span className="relative inline-flex w-2 h-2 rounded-full bg-[#C5A46D]" />
           </span>
-          <span className="text-[0.72rem] font-semibold tracking-[0.06em] whitespace-nowrap">
+          <span className="text-small font-semibold tracking-[0.06em] whitespace-nowrap">
             Wedding Expert Available
           </span>
         </button>

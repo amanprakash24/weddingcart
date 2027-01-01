@@ -117,22 +117,22 @@ export default function Footer() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
           <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
             <div className="max-w-lg">
-              <p className="eyebrow-luxury mb-3">Stay Connected</p>
-              <h3 className="font-cormorant text-3xl sm:text-4xl italic font-light text-white mb-3">
+              <p className="text-small font-bold uppercase tracking-[0.2em] text-[var(--gold)] mb-4">Stay Connected</p>
+              <h3 className="font-cormorant text-title italic font-light text-white mb-4">
                 Wedding Planning Tips &amp; Inspiration
               </h3>
-              <p className="text-gray-500 text-sm leading-relaxed">
+              <p className="text-gray-400 text-small leading-relaxed">
                 Expert wedding advice and vendor spotlights — no spam. Only what matters for your big day.
               </p>
             </div>
 
             <div className="w-full lg:w-auto lg:min-w-[360px]">
               {subscribed ? (
-                <div className="flex items-center gap-3 bg-[#C5A46D]/10 border border-[#C5A46D]/25 rounded-xl px-5 py-4">
+                <div className="flex items-center gap-4 bg-[#C5A46D]/10 border border-[#C5A46D]/25 rounded-xl px-6 py-4">
                   <CheckCircle className="w-5 h-5 text-[#C5A46D] flex-shrink-0" />
                   <div>
-                    <p className="text-white text-sm font-semibold">You&apos;re subscribed!</p>
-                    <p className="text-gray-500 text-xs mt-0.5">Expect curated wedding ideas in your inbox.</p>
+                    <p className="text-white text-small font-semibold">You&apos;re subscribed!</p>
+                    <p className="text-gray-400 text-small mt-1">Expect curated wedding ideas in your inbox.</p>
                   </div>
                 </div>
               ) : (
@@ -144,11 +144,11 @@ export default function Footer() {
                       onChange={(e) => setEmail(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && handleSubscribe()}
                       placeholder="Your email address"
-                      className="flex-1 bg-white/5 border border-[#C5A46D]/20 rounded-xl px-4 py-3.5 text-sm text-white placeholder:text-gray-600 focus:outline-none focus:border-[#C5A46D]/50 transition-colors"
+                      className="flex-1 bg-white/5 border border-[#C5A46D]/20 rounded-xl px-4 py-4 text-small text-white placeholder:text-gray-400 focus:outline-none focus:border-[#C5A46D]/50 transition-colors"
                     />
                     <button
                       onClick={handleSubscribe}
-                      className="shrink-0 bg-[#8B1A4A] text-white text-xs font-semibold tracking-widest uppercase px-6 rounded-xl hover:opacity-90 transition-all"
+                      className="shrink-0 bg-[#8B1A4A] text-white text-small font-semibold tracking-widest uppercase px-6 rounded-xl hover:opacity-90 transition-all"
                     >
                       Subscribe
                     </button>
@@ -168,23 +168,23 @@ export default function Footer() {
             <div className="mb-2">
               <Image src="/logo-horizontal-light.png" alt="ShaadiShopping" width={749} height={236} className="h-11 w-auto object-contain" />
             </div>
-            <div className="h-px w-24 mb-5" style={{ background: 'linear-gradient(to right, #C5A46D, transparent)' }} />
-            <p className="text-gray-500 text-sm leading-relaxed mb-2">
+            <div className="h-px w-24 mb-6" style={{ background: 'linear-gradient(to right, #C5A46D, transparent)' }} />
+            <p className="text-gray-400 text-small leading-relaxed mb-2">
               Patna&apos;s trusted wedding planning platform, with one dedicated Wedding Expert — from Venue to Vidaai.
             </p>
-            <p className="text-[#C5A46D]/60 text-xs mb-6">
+            <p className="text-[#C5A46D]/60 text-small mb-6">
               Founded by <span className="text-[#C5A46D]">Anisha Kumari</span> · Patna, Bihar
             </p>
-            <div className="space-y-3 text-sm">
-              <div className="flex items-center gap-2.5">
+            <div className="space-y-4 text-small">
+              <div className="flex items-center gap-2">
                 <Phone className="w-3.5 h-3.5 text-[#C5A46D] flex-shrink-0" />
                 <a href="tel:+917646028228" className="hover:text-[#C5A46D] transition-colors">+91 76460 28228</a>
               </div>
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
                 <Phone className="w-3.5 h-3.5 text-[#C5A46D] flex-shrink-0" />
                 <a href="tel:+919942972484" className="hover:text-[#C5A46D] transition-colors">+91 99429 72484</a>
               </div>
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
                 <Mail className="w-3.5 h-3.5 text-[#C5A46D] flex-shrink-0" />
                 <a href="mailto:care@shaadishopping.com" className="hover:text-[#C5A46D] transition-colors">care@shaadishopping.com</a>
               </div>
@@ -193,11 +193,11 @@ export default function Footer() {
 
           {/* Wedding Services */}
           <div>
-            <h4 className="text-[#C5A46D] font-semibold mb-5 text-[0.6rem] uppercase tracking-[0.25em]">Wedding Services</h4>
-            <ul className="space-y-3">
+            <h4 className="text-[#C5A46D] font-semibold mb-6 text-small uppercase tracking-[0.25em]">Wedding Services</h4>
+            <ul className="space-y-4">
               {services.map((s) => (
                 <li key={s.href}>
-                  <Link href={s.href} className="text-sm text-gray-500 hover:text-[#C5A46D] transition-colors hover:pl-1.5 duration-200 block">
+                  <Link href={s.href} className="text-small text-gray-400 hover:text-[#C5A46D] transition-colors hover:pl-2 duration-200 block">
                     {s.label}
                   </Link>
                 </li>
@@ -207,11 +207,11 @@ export default function Footer() {
 
           {/* Popular in Patna */}
           <div>
-            <h4 className="text-[#C5A46D] font-semibold mb-5 text-[0.6rem] uppercase tracking-[0.25em]">Popular in Patna</h4>
-            <ul className="space-y-3">
+            <h4 className="text-[#C5A46D] font-semibold mb-6 text-small uppercase tracking-[0.25em]">Popular in Patna</h4>
+            <ul className="space-y-4">
               {patnaLinks.map((l) => (
                 <li key={l.href}>
-                  <Link href={l.href} className="text-sm text-gray-500 hover:text-[#C5A46D] transition-colors hover:pl-1.5 duration-200 block">
+                  <Link href={l.href} className="text-small text-gray-400 hover:text-[#C5A46D] transition-colors hover:pl-2 duration-200 block">
                     {l.label}
                   </Link>
                 </li>
@@ -221,11 +221,11 @@ export default function Footer() {
 
           {/* Cities */}
           <div>
-            <h4 className="text-[#C5A46D] font-semibold mb-5 text-[0.6rem] uppercase tracking-[0.25em]">Cities We Serve</h4>
-            <ul className="space-y-3 mb-8">
+            <h4 className="text-[#C5A46D] font-semibold mb-6 text-small uppercase tracking-[0.25em]">Cities We Serve</h4>
+            <ul className="space-y-4 mb-8">
               {cityLinks.map((l) => (
                 <li key={l.href}>
-                  <Link href={l.href} className="text-sm text-gray-500 hover:text-[#C5A46D] transition-colors hover:pl-1.5 duration-200 block">
+                  <Link href={l.href} className="text-small text-gray-400 hover:text-[#C5A46D] transition-colors hover:pl-2 duration-200 block">
                     {l.label}
                   </Link>
                 </li>
@@ -235,24 +235,24 @@ export default function Footer() {
 
           {/* Company + Socials */}
           <div>
-            <h4 className="text-[#C5A46D] font-semibold mb-5 text-[0.6rem] uppercase tracking-[0.25em]">Company</h4>
-            <ul className="space-y-3 mb-10">
+            <h4 className="text-[#C5A46D] font-semibold mb-6 text-small uppercase tracking-[0.25em]">Company</h4>
+            <ul className="space-y-4 mb-10">
               {company.map((l) => (
                 <li key={l.label}>
-                  <Link href={l.href} className="text-sm text-gray-500 hover:text-[#C5A46D] transition-colors hover:pl-1.5 duration-200 block">
+                  <Link href={l.href} className="text-small text-gray-400 hover:text-[#C5A46D] transition-colors hover:pl-2 duration-200 block">
                     {l.label}
                   </Link>
                 </li>
               ))}
             </ul>
-            <h4 className="text-[#C5A46D] font-semibold mb-4 text-[0.6rem] uppercase tracking-[0.25em]">Follow Us</h4>
-            <div className="flex items-center gap-2.5">
+            <h4 className="text-[#C5A46D] font-semibold mb-4 text-small uppercase tracking-[0.25em]">Follow Us</h4>
+            <div className="flex items-center gap-2">
               {socials.map(({ svg, href, label }) => (
                 <a
                   key={label}
                   href={href}
                   aria-label={label}
-                  className="w-9 h-9 flex items-center justify-center rounded-full border border-[#C5A46D]/20 text-gray-500 hover:border-[#C5A46D] hover:text-[#C5A46D] transition-all"
+                  className="w-9 h-9 flex items-center justify-center rounded-full border border-[#C5A46D]/20 text-gray-400 hover:border-[#C5A46D] hover:text-[#C5A46D] transition-all"
                 >
                   {svg}
                 </a>
@@ -265,11 +265,11 @@ export default function Footer() {
 
       {/* ── BOTTOM BAR ── */}
       <div className="border-t border-[#C5A46D]/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p className="text-gray-600 text-xs tracking-wide text-center" suppressHydrationWarning>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <p className="text-gray-400 text-small tracking-wide text-center" suppressHydrationWarning>
             © {new Date().getFullYear()} ShaadiShopping. All rights reserved.
           </p>
-          <div className="flex items-center gap-1.5 text-gray-600 text-xs tracking-wide">
+          <div className="flex items-center gap-2 text-gray-400 text-small tracking-wide">
             <span>Crafted with</span>
             <Heart className="w-3 h-3 fill-[#8B1A4A] text-[#8B1A4A]" />
             <span>in Patna for couples across India</span>

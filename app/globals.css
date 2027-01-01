@@ -1,5 +1,21 @@
 @import "tailwindcss";
 
+/* The website's four text sizes (2 Jan 2027). Nothing else is used on the pages moved to them: pick by role, not by pixels.
+   small 14 = labels, captions, chips · body 16 = reading text, buttons · title 24 = card headings · display 56 (40 on phones) = page
+   and section headings. Line heights sit on the 8-point grid. */
+@theme {
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.5rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-title: 1.5rem;
+  --text-title--line-height: 2rem;
+  --text-display: var(--display-size);
+  --text-display--line-height: 1.1;
+}
+:root { --display-size: 2.5rem; }
+@media (min-width: 1024px) { :root { --display-size: 3.5rem; } }
+
 :root {
   --background: #FFFCF7;        /* Ivory */
   --foreground: #1E1E1E;        /* Deep Charcoal */
@@ -858,3 +874,36 @@ input[type="checkbox"], input[type="radio"] {
 @media (prefers-reduced-motion: reduce) {
   .os-flow, .os-blink, .os-rise { animation: none; }
 }
+
+/* ---------- Website: layered glass over ambient light (2 Jan 2027) ----------
+   Three depths: the ambient light, panes of glass floating on it, and solid things (photos, maroon cards, inputs) on top.
+   .glass-card keeps text on mostly-opaque white so it stays readable. In @layer components, so a utility on the element wins. */
+@layer components {
+  .glass-card {
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    background: linear-gradient(140deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.58) 55%, rgba(255, 250, 244, 0.72));
+    box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(74, 11, 34, 0.05), 0 8px 24px -8px rgba(74, 11, 34, 0.12), 0 32px 64px -32px rgba(74, 11, 34, 0.24);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+    backdrop-filter: blur(16px) saturate(150%);
+  }
+  .glass-chip {
+    border-color: rgba(255, 255, 255, 0.95);
+    background: rgba(255, 255, 255, 0.72);
+    box-shadow: 0 1px 2px rgba(74, 11, 34, 0.06), 0 8px 16px -8px rgba(74, 11, 34, 0.16);
+  }
+}
+
+/* One fixed sheet of light behind the page (components/site/AmbientLight.tsx). Plain gradients, not blurred boxes, and only
+   transform moves, so scrolling stays cheap. It rests on phones and for anyone who asked for less motion. */
+.ambient { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: #FBF6EE; }
+.ambient span { position: absolute; width: 90vmax; height: 90vmax; border-radius: 50%; }
+.ambient span:nth-child(1) { top: -40vmax; right: -24vmax; background: radial-gradient(closest-side, rgba(233, 190, 120, 0.5), rgba(233, 190, 120, 0)); }
+.ambient span:nth-child(2) { top: 8vmax; left: -48vmax; background: radial-gradient(closest-side, rgba(190, 60, 105, 0.24), rgba(190, 60, 105, 0)); }
+.ambient span:nth-child(3) { bottom: -52vmax; right: -8vmax; background: radial-gradient(closest-side, rgba(240, 150, 130, 0.3), rgba(240, 150, 130, 0)); }
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .ambient span { animation: ambientDrift 32s ease-in-out infinite alternate; }
+  .ambient span:nth-child(2) { animation-duration: 40s; animation-direction: alternate-reverse; }
+  .ambient span:nth-child(3) { animation-duration: 48s; }
+}
+@keyframes ambientDrift { to { transform: translate3d(6vmax, 5vmax, 0) scale(1.1); } }
+@media (prefers-reduced-transparency: reduce) { .glass-card, .glass-chip { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; } }

@@ -53,7 +53,7 @@ export default function VenueRing({ items, labels, header }: { items: ReactNode[
       const ring = el.querySelector<HTMLElement>(`.${s.ring}`);
       const wrap = ring?.parentElement;
       const tallest = Math.max(...slots.current.map((li) => li?.offsetHeight ?? 0));
-      const fit = wrap && tallest ? Math.min(1, ((wrap.clientHeight - 16) / tallest) * 0.97) : 1;
+      const fit = wrap && tallest ? Math.min(1, ((wrap.clientHeight - 16) / tallest) * 0.9) : 1;
       if (ring) ring.style.transform = `scale(${fit.toFixed(3)}) translateZ(${-R}px) rotateX(${narrow ? 4 : 6}deg)`;
       setFront(Math.round(f));
     };
