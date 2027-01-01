@@ -151,7 +151,7 @@ export default function Navbar() {
     <>
       {/* ── ANNOUNCEMENT BAR — single calm message ── */}
       <div className="announcement-bar fixed top-0 inset-x-0 z-[10000] h-9 flex items-center justify-center overflow-hidden px-4">
-        <p className="text-[0.62rem] tracking-[0.12em] sm:tracking-[0.18em] whitespace-nowrap truncate text-center">
+        <p className="text-small tracking-[0.12em] sm:tracking-[0.18em] whitespace-nowrap truncate text-center">
           <span className="hidden md:inline">Planning a wedding? Free call with a Wedding Expert<span className="text-[#C5A46D]/45 mx-4">✦</span></span>
           <Link href="/vivah-os" className="underline-offset-4 hover:underline">
             <span className="hidden sm:inline">For venues &amp; wedding businesses: </span>Vivah OS early access is open →
@@ -165,10 +165,10 @@ export default function Navbar() {
         className={`fixed inset-x-0 transition-all duration-300 top-9 ${
           isTransparent
             ? 'bg-transparent'
-            : 'bg-white/96 backdrop-blur-md shadow-[0_1px_0_rgba(201,169,110,0.15)]'
+            : 'bg-white/80 backdrop-blur-xl shadow-[0_1px_0_rgba(201,169,110,0.15)]'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-10">
+        <div className="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-10">
           <div className="flex items-center justify-between h-[52px] sm:h-[64px] lg:h-[72px]">
 
             {/* Logo */}
@@ -186,12 +186,12 @@ export default function Navbar() {
             </Link>
 
             {/* Desktop nav — centered */}
-            <div className="hidden lg:flex items-center gap-6 xl:gap-7">
+            <div className="hidden lg:flex items-center gap-4">
               {navLinks.map((link) => (
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`${link.wideOnly ? 'hidden 2xl:inline' : ''} whitespace-nowrap text-[0.82rem] font-medium tracking-[0.02em] transition-colors duration-200 ${
+                  className={`${link.wideOnly ? 'hidden 2xl:inline' : ''} whitespace-nowrap text-small font-medium tracking-[0.02em] transition-colors duration-200 ${
                     pathname === link.href
                       ? 'text-[#8B1A4A]'
                       : isTransparent
@@ -200,7 +200,7 @@ export default function Navbar() {
                   }`}
                 >
                   {link.label}
-                  {link.badge && <span className="ml-1.5 rounded-full bg-[#7A1238] px-1.5 py-0.5 align-middle text-[0.58rem] font-bold uppercase tracking-[0.06em] text-white">{link.badge}</span>}
+                  {link.badge && <span className="ml-1 align-top text-small font-bold text-[#8A6A2F]">{link.badge}</span>}
                 </Link>
               ))}
 
@@ -208,7 +208,7 @@ export default function Navbar() {
               <div className="relative" ref={megaRef}>
                 <button
                   onClick={() => setMegaOpen((v) => !v)}
-                  className={`flex items-center gap-1.5 text-[0.82rem] font-medium tracking-[0.02em] transition-colors duration-200 ${
+                  className={`flex items-center gap-2 text-small font-medium tracking-[0.02em] transition-colors duration-200 ${
                     megaOpen
                       ? 'text-[#8B1A4A]'
                       : isTransparent
@@ -228,8 +228,8 @@ export default function Navbar() {
                     <div className="flex" style={{ minHeight: 340 }}>
 
                       {/* Left sidebar — category tabs */}
-                      <div className="w-56 flex-shrink-0 bg-[#2A1F1B] py-6 flex flex-col gap-0.5">
-                        <p className="text-[0.55rem] font-bold text-[#C5A46D]/60 uppercase tracking-[0.3em] px-5 pb-3">Categories</p>
+                      <div className="w-56 flex-shrink-0 bg-[#2A1F1B] py-6 flex flex-col gap-1">
+                        <p className="text-small font-bold text-[#C5A46D]/60 uppercase tracking-[0.3em] px-6 pb-4">Categories</p>
                         {MEGA_MENU.map((cat, i) => {
                           const Icon = cat.icon;
                           return (
@@ -237,14 +237,14 @@ export default function Navbar() {
                               key={cat.heading}
                               onMouseEnter={() => setActiveCategory(i)}
                               onClick={() => setActiveCategory(i)}
-                              className={`flex items-center gap-3 px-5 py-3 text-left transition-all duration-150 ${
+                              className={`flex items-center gap-4 px-6 py-4 text-left transition-all duration-150 ${
                                 activeCategory === i
                                   ? 'bg-[#8B1A4A] text-white'
                                   : 'text-white/60 hover:text-white hover:bg-white/8'
                               }`}
                             >
                               <Icon className={`w-4 h-4 flex-shrink-0 ${activeCategory === i ? 'text-[#C5A46D]' : ''}`} />
-                              <span className="text-[0.8rem] font-medium">{cat.heading}</span>
+                              <span className="text-small font-medium">{cat.heading}</span>
                             </button>
                           );
                         })}
@@ -256,14 +256,14 @@ export default function Navbar() {
                           const cat = MEGA_MENU[activeCategory];
                           return (
                             <>
-                              <div className="flex items-start justify-between mb-5">
+                              <div className="flex items-start justify-between mb-6">
                                 <div>
-                                  <h3 className="text-base font-semibold text-[#2A1F1B]" style={{ fontFamily: 'var(--font-playfair, serif)' }}>{cat.heading}</h3>
-                                  <p className="text-xs text-gray-400 mt-0.5">{cat.desc}</p>
+                                  <h3 className="text-body font-semibold text-[#2A1F1B]" style={{ fontFamily: 'var(--font-playfair, serif)' }}>{cat.heading}</h3>
+                                  <p className="text-small text-gray-400 mt-1">{cat.desc}</p>
                                 </div>
                                 <Link
                                   href={cat.items[0].href}
-                                  className="flex items-center gap-1 text-xs font-semibold text-[#8B1A4A] hover:opacity-75 transition-opacity"
+                                  className="flex items-center gap-1 text-small font-semibold text-[#8B1A4A] hover:opacity-75 transition-opacity"
                                 >
                                   View All <ArrowRight className="w-3 h-3" />
                                 </Link>
@@ -274,12 +274,12 @@ export default function Navbar() {
                                     key={item.label}
                                     href={item.href}
                                     onClick={() => setMegaOpen(false)}
-                                    className="flex items-center justify-between group px-3 py-2.5 rounded-lg hover:bg-[#FAF5EE] transition-all"
+                                    className="flex items-center justify-between group px-4 py-2 rounded-lg hover:bg-[#FAF5EE] transition-all"
                                   >
-                                    <span className="text-[0.82rem] text-gray-600 group-hover:text-[#8B1A4A] transition-colors font-medium">{item.label}</span>
+                                    <span className="text-small text-gray-600 group-hover:text-[#8B1A4A] transition-colors font-medium">{item.label}</span>
                                     <div className="flex items-center gap-2">
                                       {item.tag && (
-                                        <span className="text-[0.55rem] font-bold uppercase tracking-wider text-[#8B1A4A] bg-[#8B1A4A]/10 px-1.5 py-0.5 rounded-full">{item.tag}</span>
+                                        <span className="text-small font-bold uppercase tracking-wider text-[#8B1A4A] bg-[#8B1A4A]/10 px-2 py-1 rounded-full">{item.tag}</span>
                                       )}
                                       <ArrowRight className="w-3 h-3 text-gray-300 group-hover:text-[#C5A46D] transition-colors opacity-0 group-hover:opacity-100" />
                                     </div>
@@ -293,12 +293,12 @@ export default function Navbar() {
                     </div>
 
                     {/* Bottom strip */}
-                    <div className="border-t border-[#C5A46D]/10 bg-[#FFFCF7] px-8 py-3.5 flex items-center justify-between">
-                      <p className="text-xs text-gray-400">Not sure where to start? Our wedding experts will guide you.</p>
+                    <div className="border-t border-[#C5A46D]/10 bg-[#FFFCF7] px-8 py-4 flex items-center justify-between">
+                      <p className="text-small text-gray-400">Not sure where to start? Our wedding experts will guide you.</p>
                       <Link
                         href="/plan"
                         onClick={() => setMegaOpen(false)}
-                        className="flex items-center gap-1.5 text-xs font-semibold text-[#8B1A4A] bg-[#8B1A4A]/8 hover:bg-[#8B1A4A]/15 px-4 py-2 rounded-full transition-all"
+                        className="flex items-center gap-2 text-small font-semibold text-[#8B1A4A] bg-[#8B1A4A]/8 hover:bg-[#8B1A4A]/15 px-4 py-2 rounded-full transition-all"
                       >
                         <Sparkles className="w-3 h-3" /> Use the Planning Wizard
                       </Link>
@@ -309,12 +309,12 @@ export default function Navbar() {
             </div>
 
             {/* Right actions */}
-            <div className="flex items-center gap-5">
+            <div className="flex items-center gap-6">
               {/* Talk to Expert — icon on mobile, full label on desktop */}
               <a
                 href="tel:+917646028228"
                 aria-label="Talk to Expert"
-                className={`flex items-center gap-1.5 text-[0.82rem] font-medium tracking-[0.02em] transition-colors duration-200 ${
+                className={`flex items-center gap-2 text-small font-medium tracking-[0.02em] transition-colors duration-200 ${
                   isTransparent ? 'text-white/80 hover:text-white' : 'text-gray-500 hover:text-[#8B1A4A]'
                 }`}
               >
@@ -328,7 +328,7 @@ export default function Navbar() {
               {/* Vendor Registration */}
               <Link
                 href="/vendor-onboarding"
-                className={`hidden xl:inline-flex whitespace-nowrap items-center text-[0.78rem] font-semibold tracking-[0.04em] px-4 py-2.5 rounded-lg border transition-all ${
+                className={`hidden xl:inline-flex whitespace-nowrap items-center text-small font-semibold tracking-[0.04em] px-4 py-2 rounded-lg border transition-all ${
                   isTransparent
                     ? 'border-white/30 text-white hover:bg-white/12'
                     : 'border-[#8B1A4A] text-[#8B1A4A] hover:bg-[#8B1A4A]/10'
@@ -340,7 +340,7 @@ export default function Navbar() {
               {/* Begin Your Wedding Journey CTA */}
               <Link
                 href="/plan"
-                className={`hidden sm:inline-flex whitespace-nowrap items-center gap-2 text-[0.78rem] font-semibold tracking-[0.05em] px-5 py-2.5 rounded-full transition-all duration-300 relative overflow-hidden group ${
+                className={`hidden sm:inline-flex whitespace-nowrap items-center gap-2 text-small font-semibold tracking-[0.05em] px-6 py-2 rounded-full transition-all duration-300 relative overflow-hidden group ${
                   isTransparent
                     ? 'bg-white/15 border border-white/40 text-white hover:bg-white/25 backdrop-blur-sm'
                     : 'bg-gradient-to-r from-[#8B1A4A] via-[#A8234E] to-[#C5A46D] text-white hover:shadow-[0_6px_24px_rgba(139,26,74,0.45)] hover:scale-[1.03]'
@@ -379,19 +379,19 @@ export default function Navbar() {
               if ((e.target as HTMLElement).closest('a')) setMobileOpen(false);
             }}
           >
-            <div className="px-5 py-4 space-y-1">
+            <div className="px-6 py-4 space-y-1">
               {navLinks.map((link) => (
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`flex items-center px-4 py-3.5 rounded-xl text-sm font-medium transition-all min-h-[48px] ${
+                  className={`flex items-center px-4 py-4 rounded-xl text-small font-medium transition-all min-h-[48px] ${
                     pathname === link.href
                       ? 'bg-[#8B1A4A] text-white'
                       : 'text-gray-700 hover:bg-rose-50 hover:text-[#8B1A4A]'
                   }`}
                 >
                   {link.label}
-                  {link.badge && <span className="ml-2 rounded-full bg-[#7A1238] px-2 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.06em] text-white">{link.badge}</span>}
+                  {link.badge && <span className="ml-2 rounded-full bg-[#7A1238] px-2 py-1 text-small font-bold uppercase tracking-[0.06em] text-white">{link.badge}</span>}
                 </Link>
               ))}
 
@@ -399,7 +399,7 @@ export default function Navbar() {
               <Link
                 href="/vendor-onboarding"
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center px-4 py-3.5 rounded-xl text-sm font-medium text-gray-700 hover:bg-rose-50 hover:text-[#8B1A4A] transition-all min-h-[48px]"
+                className="flex items-center px-4 py-4 rounded-xl text-small font-medium text-gray-700 hover:bg-rose-50 hover:text-[#8B1A4A] transition-all min-h-[48px]"
               >
                 Vendor Registration
               </Link>
@@ -408,7 +408,7 @@ export default function Navbar() {
               <div>
                 <button
                   onClick={() => setMobileServicesOpen((v) => !v)}
-                  className="flex items-center justify-between w-full px-4 py-3.5 rounded-xl text-sm font-medium text-gray-600 hover:bg-[#FAF5EE] hover:text-[#8B1A4A] transition-all min-h-[48px]"
+                  className="flex items-center justify-between w-full px-4 py-4 rounded-xl text-small font-medium text-gray-600 hover:bg-[#FAF5EE] hover:text-[#8B1A4A] transition-all min-h-[48px]"
                 >
                   All Services
                   <ChevronDown className={`w-4 h-4 transition-transform ${mobileServicesOpen ? 'rotate-180' : ''}`} />
@@ -419,19 +419,19 @@ export default function Navbar() {
                       const Icon = col.icon;
                       return (
                         <div key={col.heading} className="mb-4">
-                          <div className="flex items-center gap-2 px-3 py-1.5">
+                          <div className="flex items-center gap-2 px-4 py-2">
                             <Icon className="w-3.5 h-3.5 text-[#C5A46D]" />
-                            <p className="text-[0.6rem] font-bold text-[#C5A46D] uppercase tracking-[0.25em]">{col.heading}</p>
+                            <p className="text-small font-bold text-[#C5A46D] uppercase tracking-[0.25em]">{col.heading}</p>
                           </div>
                           {col.items.map((item) => (
                             <Link
                               key={item.label}
                               href={item.href}
                               onClick={() => setMobileOpen(false)}
-                              className="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm text-gray-600 transition-colors hover:text-[#8B1A4A] hover:bg-rose-50"
+                              className="flex items-center justify-between px-4 py-2 rounded-lg text-small text-gray-600 transition-colors hover:text-[#8B1A4A] hover:bg-rose-50"
                             >
                               {item.label}
-                              {item.tag && <span className="text-[0.55rem] font-bold uppercase tracking-wider text-[#8B1A4A] bg-[#8B1A4A]/10 px-1.5 py-0.5 rounded-full">{item.tag}</span>}
+                              {item.tag && <span className="text-small font-bold uppercase tracking-wider text-[#8B1A4A] bg-[#8B1A4A]/10 px-2 py-1 rounded-full">{item.tag}</span>}
                             </Link>
                           ))}
                         </div>
@@ -441,10 +441,10 @@ export default function Navbar() {
                 )}
               </div>
 
-              <div className="pt-3 pb-1 space-y-2">
+              <div className="pt-4 pb-1 space-y-2">
                 <Link
                   href="/plan"
-                  className="flex items-center justify-center gap-2 w-full bg-gradient-to-r from-[#8B1A4A] via-[#A8234E] to-[#C5A46D] text-white font-semibold py-3.5 rounded-full hover:shadow-[0_4px_20px_rgba(139,26,74,0.4)] hover:scale-[1.02] transition-all min-h-[48px] text-sm tracking-wide relative overflow-hidden group"
+                  className="flex items-center justify-center gap-2 w-full bg-gradient-to-r from-[#8B1A4A] via-[#A8234E] to-[#C5A46D] text-white font-semibold py-4 rounded-full hover:shadow-[0_4px_20px_rgba(139,26,74,0.4)] hover:scale-[1.02] transition-all min-h-[48px] text-small tracking-wide relative overflow-hidden group"
                 >
                   <Sparkles className="w-4 h-4 flex-shrink-0 relative z-10" />
                   <span className="relative z-10">Begin Your Wedding Journey</span>
@@ -452,7 +452,7 @@ export default function Navbar() {
                 </Link>
                 <a
                   href="tel:+917646028228"
-                  className="flex items-center justify-center gap-2 w-full border border-gray-200 text-gray-500 font-medium py-3 rounded-xl text-sm min-h-[48px] hover:border-[#C5A46D]/50 transition-colors"
+                  className="flex items-center justify-center gap-2 w-full border border-gray-200 text-gray-500 font-medium py-4 rounded-xl text-small min-h-[48px] hover:border-[#C5A46D]/50 transition-colors"
                 >
                   <Phone className="w-4 h-4" />
                   Speak With An Expert

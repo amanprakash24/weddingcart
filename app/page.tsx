@@ -1,3 +1,4 @@
+import AmbientLight from '@/components/site/AmbientLight';
 import type { Metadata } from 'next';
 import { JsonLd } from '@/components/JsonLd';
 import { blogRepository } from '@/repositories/blog.repository';
@@ -190,6 +191,7 @@ export default async function HomePage() {
 
   return (
     <>
+      <AmbientLight />
       <JsonLd data={websiteSchema} />
       <JsonLd data={organizationSchema} />
       <JsonLd data={faqSchema} />

@@ -27,16 +27,16 @@ function Row({ copy }: { copy: boolean }) {
           <Link
             href={p.href}
             tabIndex={copy ? -1 : undefined}
-            className="inline-flex items-center gap-3 rounded-full border border-[#E2D3BC] bg-white py-1.5 pl-1.5 pr-6 shadow-[0_6px_0_#DCC9AB,0_16px_28px_rgba(34,23,20,0.12)] transition-[translate,box-shadow,border-color] duration-300 hover:-translate-y-[3px] hover:border-[#7A1238] hover:shadow-[0_14px_30px_rgba(122,18,56,0.14)] outline-none focus-visible:border-[#7A1238] focus-visible:ring-2 focus-visible:ring-[#7A1238]/40"
+            className="inline-flex items-center gap-4 rounded-full border border-[#E2D3BC] glass-chip py-2 pl-2 pr-6 shadow-[0_6px_0_#DCC9AB,0_16px_28px_rgba(34,23,20,0.12)] transition-[translate,box-shadow,border-color] duration-300 hover:-translate-y-[3px] hover:border-[#7A1238] hover:shadow-[0_14px_30px_rgba(122,18,56,0.14)] outline-none focus-visible:border-[#7A1238] focus-visible:ring-2 focus-visible:ring-[#7A1238]/40"
           >
             {p.photo ? (
               <Image src={p.photo} alt="" width={52} height={52} className={`h-[52px] w-[52px] flex-shrink-0 rounded-full object-cover ${p.pos ?? ''}`} />
             ) : (
-              <span aria-hidden className="flex h-[52px] w-[52px] flex-shrink-0 items-center justify-center rounded-full bg-[radial-gradient(circle_at_30%_30%,#F8E7BE,#C9A05A)] text-[26px] font-bold text-[#4A0B22]" style={serif}>
+              <span aria-hidden className="flex h-[52px] w-[52px] flex-shrink-0 items-center justify-center rounded-full bg-[radial-gradient(circle_at_30%_30%,#F8E7BE,#C9A05A)] text-title font-bold text-[#4A0B22]" style={serif}>
                 {p.name[0]}
               </span>
             )}
-            <span className="whitespace-nowrap text-[23px] font-semibold text-[#221714]" style={serif}>{p.name}</span>
+            <span className="whitespace-nowrap text-title font-semibold text-[#221714]" style={serif}>{p.name}</span>
           </Link>
         </li>
       ))}
