@@ -4,6 +4,7 @@ import { requireAdmin } from '@/lib/adminAuth';
 import { handleApiError } from '@/lib/errors';
 import type { Blog } from '@/generated/prisma/client';
 import { platformScoped } from '@/lib/ownership/entry';
+import { repairBlog } from '@/lib/blog/repairText';
 import { readJsonBody } from '@/lib/readJsonBody';
 
 // Same response shaping as app/api/blogs/route.ts — kept local rather than
@@ -11,7 +12,7 @@ import { readJsonBody } from '@/lib/readJsonBody';
 // response shaping independently.
 function toResponseShape(blog: Blog) {
   return {
-    ...blog,
+    ...repairBlog(blog),
     _id: blog.id,
     status: blog.status === 'PUBLISHED' ? 'published' : 'draft',
   };

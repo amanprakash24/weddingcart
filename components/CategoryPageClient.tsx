@@ -43,15 +43,21 @@ interface Props {
   faqs?: FAQ[];
 }
 
-export default function CategoryPageClient({ slug, initialCoverImage, initialName, initialDescription, initialVendors, faqs = [] }: Props) {
+// Reading the address (?search=, ?city=) happens only in the browser, so these pages reached search engines and AI assistants with no
+// heading and no listings. The page gives CategoryPageView as the Suspense fallback: the same screen, unfiltered, in the HTML.
+export default function CategoryPageClient(props: Props) {
   const searchParams = useSearchParams();
+  return <CategoryPageView {...props} initialSearch={searchParams.get('search') || ''} initialCity={searchParams.get('city') || 'All Cities'} />;
+}
+
+export function CategoryPageView({ slug, initialCoverImage, initialName, initialDescription, initialVendors, faqs = [], initialSearch = '', initialCity = 'All Cities' }: Props & { initialSearch?: string; initialCity?: string }) {
   const info = (slug && CATEGORY_INFO[slug]) || { name: slug ?? 'Wedding Vendors', desc: '', image: '' };
 
   const [vendors, setVendors] = useState<Vendor[]>(initialVendors ?? []);
   const [category, setCategory] = useState<Category | null>(null);
   const [loading, setLoading] = useState(!(initialVendors?.length));
-  const [search, setSearch] = useState(searchParams.get('search') || '');
-  const [city, setCity] = useState(searchParams.get('city') || 'All Cities');
+  const [search, setSearch] = useState(initialSearch);
+  const [city, setCity] = useState(initialCity);
   const [sort, setSort] = useState('rating');
   const [minRating, setMinRating] = useState('');
   const [showFilters, setShowFilters] = useState(false);

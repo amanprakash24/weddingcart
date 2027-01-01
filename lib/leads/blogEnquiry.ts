@@ -29,12 +29,21 @@ export interface BlogNextLink {
   href: string;
 }
 
+const VENUE_POSTS: { in: string; link: BlogNextLink }[] = [
+  { in: 'imperial-garden', link: { name: 'Imperial Garden, Patna — price & photos', href: '/venues/venue-imperial-garden-1796790886820' } },
+  { in: 'touch-of-cozy', link: { name: 'Touch of Cozy, Patna — price & photos', href: '/venues/touch-of-cozy-patna' } },
+  { in: 'ashiyana-resort', link: { name: 'Ashiyana Resort, Patna — price & photos', href: '/venues/ashiyana-resort-rukanpura' } },
+];
+
 export function blogNextLinks(slug: string, category: string | null | undefined): BlogNextLink[] {
   const t = `${slug} ${category ?? ''}`.toLowerCase();
   const halls = { name: 'Banquet halls in Patna — prices & photos', href: '/cities/patna/venue' };
   const planning = { name: 'Wedding planning in Patna', href: '/wedding-planner-patna' };
   const packages = { name: 'Wedding planning packages in Patna', href: '/wedding-planning-packages-patna' };
   const events = { name: 'Event planning in Patna', href: '/event-planner-patna' };
+  // A post about one venue links to that venue's own page first (an old address forwards to its current one).
+  const own = VENUE_POSTS.find((v) => slug.includes(v.in));
+  if (own) return [own.link, halls, packages];
   if (has(t, 'engagement', 'ring-ceremony', 'birthday', 'party')) return [events, { name: 'Party & event halls in Patna', href: '/event-venues-patna' }, halls];
   if (has(t, 'banquet', 'venue', 'hall', 'resort', 'marriage-hall')) return [halls, { name: 'Lawn wedding venues in Patna', href: '/venues/patna/lawn-wedding-venues' }, packages];
   if (has(t, 'lawn', 'garden', 'outdoor')) return [{ name: 'Lawn wedding venues in Patna', href: '/venues/patna/lawn-wedding-venues' }, halls, packages];

@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import CategoryPageClient from '@/components/CategoryPageClient';
+import CategoryPageClient, { CategoryPageView } from '@/components/CategoryPageClient';
 import { JsonLd } from '@/components/JsonLd';
 import { vendorRepository } from '@/repositories/vendor.repository';
 import { toLegacyVendors } from '@/lib/serializers/vendor';
@@ -34,7 +34,7 @@ async function getInitialVendors(): Promise<Vendor[]> {
 
 export function generateMetadata(): Metadata {
   const url = `${BASE_URL}/vendors`;
-  const title = `${PAGE_NAME} — Compare & Book Top Wedding Vendors`;
+  const title = `${PAGE_NAME} — Compare & Book`;
 
   return {
     title,
@@ -62,7 +62,7 @@ export function generateMetadata(): Metadata {
 }
 
 export default async function VendorsPage() {
-  const initialVendors = await getInitialVendors();
+  const listing = { initialCoverImage: HERO_IMAGE, initialName: PAGE_NAME, initialDescription: PAGE_DESCRIPTION, initialVendors: await getInitialVendors() };
   const url = `${BASE_URL}/vendors`;
 
   const breadcrumbJsonLd = {
@@ -87,13 +87,8 @@ export default async function VendorsPage() {
     <>
       <JsonLd data={breadcrumbJsonLd} />
       <JsonLd data={collectionPageJsonLd} />
-      <Suspense>
-        <CategoryPageClient
-          initialCoverImage={HERO_IMAGE}
-          initialName={PAGE_NAME}
-          initialDescription={PAGE_DESCRIPTION}
-          initialVendors={initialVendors}
-        />
+      <Suspense fallback={<CategoryPageView {...listing} />}>
+        <CategoryPageClient {...listing} />
       </Suspense>
     </>
   );

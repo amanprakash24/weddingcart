@@ -1,14 +1,16 @@
 // A venue page's search title and description (23 Dec 2026). Families search a venue by name and want the price, the photos and
 // the reviews — so those come first, short enough that Google does not cut them off (title ~60 with " | ShaadiShopping", description
 // ~160). Only facts the listing really has: no price, rating or capacity is shown when the venue has not given it.
-const TITLE_MAX = 60 - ' | ShaadiShopping'.length; // the layout adds the site name
+const TITLE_MAX = 62 - ' | ShaadiShopping'.length; // the layout adds the site name
 
 export function venueSeoTitle(v: { name: string; place: string }): string {
   const area = v.place.replace(/,\s*Patna$/i, '').trim();
+  const inPatna = /\bPatna$/i.test(v.place.trim());
   const options = [
     `${v.name}, ${area} — Price, Photos & Reviews`,
     `${v.name} Patna — Price, Photos & Reviews`,
     `${v.name}, ${area} — Price & Photos`,
+    ...(inPatna && !/\bPatna\b/i.test(v.name) ? [`${v.name}, Patna — Price & Photos`] : []),
     `${v.name} — Price & Photos`,
   ];
   return options.find((t) => t.length <= TITLE_MAX) ?? v.name;

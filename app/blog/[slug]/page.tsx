@@ -8,9 +8,10 @@ import type { Blog } from '@/generated/prisma/client';
 import { blogCoverImage } from '@/lib/images/workingImage';
 import { Calendar, Clock, ArrowLeft, BookOpen, ChevronRight } from 'lucide-react';
 import { SITE_URL } from '@/lib/site/siteUrl';
-import { withoutSiteName } from '@/lib/site/title';
+import { searchTitle, withoutPastYear, withoutSiteName } from '@/lib/site/title';
 import { QuickEnquiryForm } from '@/components/leads/QuickEnquiryForm';
 import { blogEnquiry, blogNextLinks } from '@/lib/leads/blogEnquiry';
+import { repairBlog } from '@/lib/blog/repairText';
 import { blogQuickAnswers } from '@/lib/blog/quickAnswers';
 
 const BASE_URL = SITE_URL;
@@ -49,10 +50,11 @@ interface BlogData {
 // BlogStatus enum — this page (and its date-string formatting/JSON-LD) was
 // built against the Mongo shape, so that gets produced here rather than
 // changed downstream.
-function toBlogData(blog: Blog): BlogData {
+function toBlogData(row: Blog): BlogData {
+  const blog = repairBlog(row);
   return {
     _id: blog.id,
-    title: blog.title,
+    title: withoutPastYear(blog.title),
     slug: blog.slug,
     excerpt: blog.excerpt,
     content: blog.content,
@@ -101,7 +103,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const blog = await getBlog(slug);
   if (!blog) return { title: 'Post Not Found' };
 
-  const title = withoutSiteName(blog.seoTitle || blog.title);
+  const title = withoutPastYear(withoutSiteName(blog.seoTitle || blog.title));
   const description = blog.seoDescription || blog.excerpt || `Read ${blog.title} on the ShaadiShopping Blog.`;
   const url = `${BASE_URL}/blog/${slug}`;
 
@@ -113,7 +115,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     : [];
 
   return {
-    title,
+    title: searchTitle(title),
     description,
     keywords: [
       ...(blog.tags?.length ? blog.tags : ['wedding tips', 'wedding planning India', 'ShaadiShopping blog']),

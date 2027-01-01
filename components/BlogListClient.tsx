@@ -4,9 +4,10 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { withoutPastYear } from '@/lib/site/title';
 import { Clock, ArrowRight, BookOpen, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 
-interface Blog {
+export interface BlogListItem {
   _id: string;
   title: string;
   slug: string;
@@ -75,7 +76,7 @@ function Skeleton() {
 }
 
 /* ── Featured (split editorial layout) ──────────────────── */
-function FeaturedCard({ blog }: { blog: Blog }) {
+function FeaturedCard({ blog }: { blog: BlogListItem }) {
   return (
     <Link
       href={`/blog/${blog.slug}`}
@@ -115,7 +116,7 @@ function FeaturedCard({ blog }: { blog: Blog }) {
                 fontSize: 'clamp(1.45rem, 3vw, 2.15rem)',
               }}
             >
-              {blog.title}
+              {withoutPastYear(blog.title)}
             </h2>
 
             {/* Gold rule */}
@@ -184,7 +185,7 @@ function FeaturedCard({ blog }: { blog: Blog }) {
 }
 
 /* ── Blog card ───────────────────────────────────────────── */
-function BlogCard({ blog }: { blog: Blog }) {
+function BlogCard({ blog }: { blog: BlogListItem }) {
   return (
     <Link
       href={`/blog/${blog.slug}`}
@@ -223,7 +224,7 @@ function BlogCard({ blog }: { blog: Blog }) {
         </div>
 
         <h3 className="font-playfair font-bold text-[#1C0A12] text-[15px] leading-snug mb-3 line-clamp-2 group-hover:text-[#8B1A4A] transition-colors duration-200 flex-1">
-          {blog.title}
+          {withoutPastYear(blog.title)}
         </h3>
 
         {blog.excerpt && (
@@ -540,15 +541,23 @@ function BrowseByCategory({ onSelect }: { onSelect: (cat: string) => void }) {
 }
 
 /* ── Main component ───────────────────────────────────────── */
-export default function BlogListClient() {
-  const router = useRouter();
+interface BlogListProps { first: { blogs: BlogListItem[]; pages: number } | null }
+
+// ?category= and ?page= are read only in the browser; app/blog/page.tsx shows the first page of BlogListView meanwhile, so the posts are
+// in the page's HTML for search engines and AI assistants.
+export default function BlogListClient({ first }: BlogListProps) {
   const searchParams = useSearchParams();
   const category = searchParams.get('category') ?? 'All';
-  const page = parseInt(searchParams.get('page') ?? '1');
+  const page = Math.max(1, parseInt(searchParams.get('page') ?? '1') || 1);
+  return <BlogListView category={category} page={page} initial={category === 'All' && page === 1 ? first : null} />;
+}
 
-  const [blogs, setBlogs] = useState<Blog[]>([]);
-  const [pages, setPages] = useState(1);
-  const [loading, setLoading] = useState(true);
+export function BlogListView({ category = 'All', page = 1, initial }: { category?: string; page?: number; initial: BlogListProps['first'] }) {
+  const router = useRouter();
+
+  const [blogs, setBlogs] = useState<BlogListItem[]>(initial?.blogs ?? []);
+  const [pages, setPages] = useState(initial?.pages ?? 1);
+  const [loading, setLoading] = useState(!initial);
 
   useEffect(() => {
     const cat = category === 'All' ? '' : category;
@@ -568,7 +577,8 @@ export default function BlogListClient() {
   };
 
   const setPage = (p: number) => {
-    const params = new URLSearchParams(searchParams.toString());
+    const params = new URLSearchParams();
+    if (category !== 'All') params.set('category', category);
     params.set('page', String(p));
     router.push(`/blog?${params.toString()}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -613,18 +623,9 @@ export default function BlogListClient() {
           </h1>
 
           <p className="text-[#9B8B7D] text-base max-w-md leading-relaxed mb-10">
-            Expert guides, real wedding stories and trend reports for couples planning their dream wedding across India.
+            Guides to venues, costs, customs and dates for families planning a wedding in Patna and across Bihar.
           </p>
 
-          {/* Stats */}
-          <div className="flex items-center gap-8 sm:gap-12">
-            {[['500+', 'Articles'], ['10', 'Categories'], ['Daily', 'Updates']].map(([v, l]) => (
-              <div key={l}>
-                <p className="font-playfair font-bold text-[#C5A46D] text-xl">{v}</p>
-                <p className="text-[#6B5B4D] text-[10px] uppercase tracking-[0.2em] mt-0.5">{l}</p>
-              </div>
-            ))}
-          </div>
         </div>
 
         {/* Bottom fade */}

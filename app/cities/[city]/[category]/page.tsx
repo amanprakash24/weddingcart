@@ -53,35 +53,35 @@ const CATEGORIES: Record<string, { name: string; plural: string; desc: string; p
 const CATEGORY_BLOG_GUIDES: Record<string, RelatedGuide[]> = {
   venue: [
     { title: 'Best Wedding Venues in Patna, Bihar', href: '/blog/best-wedding-venues-patna-bihar-2025', desc: 'Compare banquet halls, garden lawns & hotel venues across the city.' },
-    { title: 'Best Banquet Halls in Patna', href: '/blog/best-banquet-halls-patna-wedding-marriage-hall', desc: 'Top wedding & marriage halls for 2025.' },
+    { title: 'Best Banquet Halls in Patna', href: '/blog/best-banquet-halls-patna-wedding-marriage-hall', desc: 'Top wedding & marriage halls.' },
     { title: 'Outdoor Lawn & Garden Wedding Venues', href: '/blog/outdoor-lawn-garden-wedding-venues-patna', desc: 'Garden and lawn venues across Patna.' },
   ],
   makeup: [
-    { title: 'Top Bridal Makeup Artists in Patna, Bihar', href: '/blog/bridal-makeup-artists-patna-bihar', desc: '2025 guide to HD, airbrush & traditional bridal makeup.' },
+    { title: 'Top Bridal Makeup Artists in Patna, Bihar', href: '/blog/bridal-makeup-artists-patna-bihar', desc: 'A guide to HD, airbrush & traditional bridal makeup.' },
   ],
   mehndi: [
     { title: 'Mehndi Artists in Patna, Bihar', href: '/blog/mehndi-artists-patna-bihar-bridal-henna', desc: 'Bridal henna pricing & booking guide.' },
   ],
   decorator: [
-    { title: 'Best Wedding Decorators in Patna, Bihar', href: '/blog/wedding-decorators-patna-bihar-2025', desc: 'Themes, prices and tips for 2025.' },
-    { title: 'Mandap Decoration Ideas for Bihari Weddings', href: '/blog/mandap-decoration-ideas-bihari-wedding', desc: '2025 design guide for the wedding mandap.' },
+    { title: 'Best Wedding Decorators in Patna, Bihar', href: '/blog/wedding-decorators-patna-bihar-2025', desc: 'Themes, prices and tips.' },
+    { title: 'Mandap Decoration Ideas for Bihari Weddings', href: '/blog/mandap-decoration-ideas-bihari-wedding', desc: 'A design guide for the wedding mandap.' },
   ],
   band: [
     { title: 'Best Baraat Bands in Patna, Bihar', href: '/blog/baraat-bands-patna-bihar-wedding', desc: 'Brass bands for your baraat procession.' },
   ],
   dj: [
-    { title: 'DJ Services for Weddings in Patna, Bihar', href: '/blog/dj-services-wedding-patna-bihar', desc: '2025 guide to sound, lighting and pricing.' },
+    { title: 'DJ Services for Weddings in Patna, Bihar', href: '/blog/dj-services-wedding-patna-bihar', desc: 'A guide to sound, lighting and pricing.' },
   ],
   catering: [
-    { title: 'Best Wedding Caterers in Patna, Bihar', href: '/blog/wedding-caterers-patna-bihar-2025', desc: '2025 guide to menus, pricing and booking.' },
+    { title: 'Best Wedding Caterers in Patna, Bihar', href: '/blog/wedding-caterers-patna-bihar-2025', desc: 'A guide to menus, pricing and booking.' },
   ],
   'photo-video': [
     { title: 'Best Wedding Photographers in Patna, Bihar', href: '/blog/wedding-photographers-patna-bihar-2025', desc: 'Candid, traditional and pre-wedding shoot experts.' },
-    { title: 'Pre-Wedding Shoot Locations in Patna & Bihar', href: '/blog/pre-wedding-shoot-locations-patna-bihar', desc: '2025 guide to the best photo locations.' },
+    { title: 'Pre-Wedding Shoot Locations in Patna & Bihar', href: '/blog/pre-wedding-shoot-locations-patna-bihar', desc: 'A guide to the best photo locations.' },
   ],
   planning: [
     { title: 'Wedding Planners in Patna, Bihar', href: '/blog/wedding-planners-patna-bihar-guide', desc: 'Do you need one, and how to choose.' },
-    { title: 'How to Plan a Bihari Wedding', href: '/blog/how-to-plan-bihari-wedding-complete-guide', desc: 'Complete step-by-step guide for 2025.' },
+    { title: 'How to Plan a Bihari Wedding', href: '/blog/how-to-plan-bihari-wedding-complete-guide', desc: 'Complete step-by-step guide.' },
   ],
 };
 
