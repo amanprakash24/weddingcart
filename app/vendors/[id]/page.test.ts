@@ -30,7 +30,7 @@ describe('/vendors/[id] — only PUBLISHED vendors are public', () => {
   test('PUBLISHED: normal metadata, indexable', async () => {
     rows['published-venue'] = { status: 'PUBLISHED' };
     const meta = await page.generateMetadata(params('published-venue'));
-    expect(String(meta.title)).toContain('The Grand Venue');
+    expect(JSON.stringify(meta.title)).toContain('The Grand Venue');
     expect(meta.robots).toEqual({ index: true, follow: true });
   });
 

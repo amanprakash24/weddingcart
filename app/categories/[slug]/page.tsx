@@ -9,6 +9,7 @@ import { toLegacyVendors } from '@/lib/serializers/vendor';
 import type { Vendor } from '@/types';
 import { workingImage } from '@/lib/images/workingImage';
 import { SITE_URL } from '@/lib/site/siteUrl';
+import { searchTitle } from '@/lib/site/title';
 
 // City name → URL slug map for supported cities
 const CITY_NAME_TO_SLUG: Record<string, string> = {
@@ -195,20 +196,22 @@ export function generateStaticParams() {
   ].map((slug) => ({ slug }));
 }
 
+// We work in Patna and across Bihar; the page said "in India" and named the category twice (1 Jan 2027).
+const categoryTitle = (name: string) => `${name} for Weddings in Patna & Bihar`;
+const categoryDescription = (name: string, own?: string) =>
+  `${own ? `${own.trim().replace(/[.!]*$/, '')}. ` : ''}${name} for weddings in Patna and across Bihar: tell us your date and guest count, and a Wedding Expert calls you with options and prices.`;
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const cat = await getCategoryMeta(slug);
   const name = cat?.name ?? SLUG_TO_NAME[slug] ?? slug;
   const url = `${BASE_URL}/categories/${slug}`;
 
-  const title = `${name} in India — Compare & Book Top Wedding ${name} | ShaadiShopping`;
-  const description =
-    cat?.description ||
-    `Find and book the best ${name.toLowerCase()} for your wedding in India. Compare verified vendors, browse packages, read real reviews, and get free quotes. Patna, Delhi, Mumbai & more.`;
+  const title = categoryTitle(name);
+  const description = categoryDescription(name, cat?.description);
 
   return {
-    // Written with the site name already (shared with openGraph / twitter), so the layout template must not add it again.
-    title: { absolute: title },
+    title: searchTitle(title),
     description,
     keywords: [
       `${name} India`, `wedding ${slug} India`, `best ${name.toLowerCase()} India`,
@@ -281,18 +284,19 @@ export default async function CategoryPage({
   const serviceJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Service',
-    name: `${name} in India`,
+    name: categoryTitle(name),
     description,
     provider: {
       '@type': 'Organization',
       name: 'ShaadiShopping',
       url: BASE_URL,
     },
-    areaServed: { '@type': 'Country', name: 'India' },
+    areaServed: { '@type': 'State', name: 'Bihar' },
     url,
   };
 
   const faqs = FAQ_MAP[slug] ?? [];
+  const listing = { slug, initialCoverImage: cat?.image, initialName: cat?.name, initialDescription: cat?.description, initialVendors, faqs };
   const faqJsonLd = faqs.length > 0
     ? {
         '@context': 'https://schema.org',
@@ -311,15 +315,9 @@ export default async function CategoryPage({
       <JsonLd data={collectionPageJsonLd} />
       <JsonLd data={serviceJsonLd} />
       {faqJsonLd && <JsonLd data={faqJsonLd} />}
+      {/* This page is rendered per request, so its content is in the HTML already; a fallback here would put it there twice. */}
       <Suspense>
-        <CategoryPageClient
-          slug={slug}
-          initialCoverImage={cat?.image}
-          initialName={cat?.name}
-          initialDescription={cat?.description}
-          initialVendors={initialVendors}
-          faqs={faqs}
-        />
+        <CategoryPageClient {...listing} />
       </Suspense>
     </>
   );

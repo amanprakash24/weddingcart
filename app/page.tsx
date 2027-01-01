@@ -7,6 +7,8 @@ import { toLegacyVendors } from '@/lib/serializers/vendor';
 import { buildCategoryTiles, type CategoryTile } from '@/lib/home/categoryTiles';
 import { HOME_FAQ } from '@/lib/home/faq';
 import { blogCoverImage } from '@/lib/images/workingImage';
+import { repairBlog } from '@/lib/blog/repairText';
+import { withoutPastYear } from '@/lib/site/title';
 import type { Vendor } from '@/types';
 import BlogHighlightsSection, { type BlogHighlight } from '@/components/homepage/BlogHighlightsSection';
 import HomeHero from '@/components/home/HomeHero';
@@ -48,8 +50,9 @@ async function getTopBlogPosts(): Promise<BlogHighlight[]> {
     const bySlug = new Map(data.map((p) => [p.slug, p]));
     return TOP_BLOG_SLUGS.map((slug) => bySlug.get(slug))
       .filter((p): p is NonNullable<typeof p> => Boolean(p))
+      .map(repairBlog)
       .map((p) => ({
-        title: p.title,
+        title: withoutPastYear(p.title),
         slug: p.slug,
         excerpt: p.excerpt,
         coverImage: blogCoverImage(p.coverImage),

@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import PlanPageClient from '@/components/PlanPageClient';
+import PlanPageClient, { PlanPageView } from '@/components/PlanPageClient';
 import { JsonLd } from '@/components/JsonLd';
 import { SITE_URL } from '@/lib/site/siteUrl';
 
@@ -52,7 +52,7 @@ export default function PlanPage() {
   return (
     <>
       <JsonLd data={planPageJsonLd} />
-      <Suspense>
+      <Suspense fallback={<PlanPageView />}>
         <PlanPageClient />
       </Suspense>
     </>

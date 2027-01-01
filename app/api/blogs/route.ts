@@ -5,6 +5,7 @@ import { handleApiError } from '@/lib/errors';
 import type { Blog } from '@/generated/prisma/client';
 import { blogCoverImage } from '@/lib/images/workingImage';
 import { platformScoped } from '@/lib/ownership/entry';
+import { repairBlog } from '@/lib/blog/repairText';
 import { readJsonBody } from '@/lib/readJsonBody';
 
 // Admin/public callers still expect the legacy Mongo shape: lowercase
@@ -13,7 +14,7 @@ import { readJsonBody } from '@/lib/readJsonBody';
 // in the repository/service, which stay truthful to the Prisma model.
 function toResponseShape(blog: Blog) {
   return {
-    ...blog,
+    ...repairBlog(blog),
     _id: blog.id,
     coverImage: blogCoverImage(blog.coverImage), // removed Unsplash photos → our own copy (lib/images/workingImage.ts)
     status: blog.status === 'PUBLISHED' ? 'published' : 'draft',

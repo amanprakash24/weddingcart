@@ -32,11 +32,11 @@ function formatCategory(category: string) {
 
 // verified: published reviews from Shaadi Shopping couples (Roadmap 1.4), read on the server. Never blended with the vendor's
 // hand-entered online rating (vendor.rating / reviewCount), which is shown only when it has a count, and labelled.
-interface Props { id: string; verified?: { summary: { average: number; count: number } | null; reviews: PublicReview[] } | null }
+interface Props { id: string; verified?: { summary: { average: number; count: number } | null; reviews: PublicReview[] } | null; initialVendor?: Vendor | null }
 
-export default function VendorDetailClient({ id, verified = null }: Props) {
-  const [vendor, setVendor] = useState<Vendor | null>(null);
-  const [loading, setLoading] = useState(true);
+export default function VendorDetailClient({ id, verified = null, initialVendor = null }: Props) {
+  const [vendor, setVendor] = useState<Vendor | null>(initialVendor);
+  const [loading, setLoading] = useState(!initialVendor);
   const [imgIdx, setImgIdx] = useState(0);
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [showEnquiry, setShowEnquiry] = useState(false);
@@ -53,6 +53,7 @@ export default function VendorDetailClient({ id, verified = null }: Props) {
     fetch(`/api/vendors/${id}`)
       .then((r) => r.json())
       .then((d) => { if (d.success) setVendor(d.data); })
+      .catch(() => {}) // the listing that came with the page stays
       .finally(() => setLoading(false));
   }, [id]);
 

@@ -48,14 +48,19 @@ function Section({ title, hint, summary, children }: { title: string; hint: stri
   );
 }
 
+// ?budget= is read only in the browser; app/plan/page.tsx shows PlanPageView meanwhile, so the page's words are in its HTML for search
+// engines and AI assistants.
 export default function PlanPageClient() {
+  return <PlanPageView budget={useSearchParams().get('budget')} />;
+}
+
+export function PlanPageView({ budget = null }: { budget?: string | null }) {
   const { items, total, clearCart } = useCart();
-  const searchParams = useSearchParams();
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   const [form, setForm] = useState<PlanFormData>(() => ({
     name: '', phone: '', email: '', city: 'Patna', weddingDate: '', days: 1,
-    guestCount: 0, foodPreference: '', weddingStyle: '', budgetRange: BUDGET_QUERY_MAP[searchParams.get('budget') ?? ''] ?? '',
+    guestCount: 0, foodPreference: '', weddingStyle: '', budgetRange: BUDGET_QUERY_MAP[budget ?? ''] ?? '',
     eventType: 'wedding', services: [], meals: {}, venueType: '', consultationDate: '', preferredTime: '', message: '',
   }));
   const [guestsText, setGuestsText] = useState('');

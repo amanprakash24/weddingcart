@@ -20,17 +20,33 @@ ShaadiShopping is not a listings-only directory — every enquiry is followed up
 - [Blog](https://www.shaadishopping.com/blog): Wedding planning guides — e.g. court marriage registration in Bihar, best banquet halls in Patna, venue spotlights.
 - [About](https://www.shaadishopping.com/about): ShaadiShopping's mission, team, and why couples choose the platform over generic listing sites.
 
-## Vendor categories (Patna)
+## Wedding and event venues in Patna, by area
 
-- [Venues](https://www.shaadishopping.com/cities/patna/venue)
+- [All banquet halls in Patna, with plate prices and photos](https://www.shaadishopping.com/cities/patna/venue)
+- [Danapur](https://www.shaadishopping.com/venues/patna/danapur)
+- [Saguna Mor](https://www.shaadishopping.com/venues/patna/saguna-mor)
+- [Boring Road](https://www.shaadishopping.com/venues/patna/boring-road)
+- [Bailey Road](https://www.shaadishopping.com/venues/patna/bailey-road)
+- [Rajeev Nagar](https://www.shaadishopping.com/venues/patna/rajeev-nagar)
+- [Patliputra Colony](https://www.shaadishopping.com/venues/patna/patliputra-colony)
+- [Kankarbagh](https://www.shaadishopping.com/venues/patna/kankarbagh)
+- [Lawn and open-air venues](https://www.shaadishopping.com/venues/patna/lawn-wedding-venues)
+
+## Guides people ask about most
+
+- [What a wedding costs in Patna](https://www.shaadishopping.com/blog/wedding-cost-patna-bihar-budget-guide)
+- [Auspicious wedding dates in Bihar, 2026 and 2027](https://www.shaadishopping.com/blog/auspicious-wedding-dates-bihar-2026-2027)
+- [Bihari wedding customs and rituals](https://www.shaadishopping.com/blog/bihari-wedding-traditions-rituals-guide)
+- [Best banquet halls in Patna](https://www.shaadishopping.com/blog/best-banquet-halls-patna-wedding-marriage-hall)
+- [Marriage halls in Patna under ₹1 lakh](https://www.shaadishopping.com/blog/low-budget-marriage-hall-patna-under-1-lakh)
+- [Halls for an engagement or ring ceremony](https://www.shaadishopping.com/blog/engagement-ring-ceremony-halls-patna)
+- [Court marriage registration in Bihar](https://www.shaadishopping.com/blog/court-marriage-registration-patna-bihar)
+
+## Vendors in Patna
+
 - [Catering](https://www.shaadishopping.com/cities/patna/catering)
-- [Photography & Videography](https://www.shaadishopping.com/cities/patna/photo-video)
 - [Décor](https://www.shaadishopping.com/cities/patna/decorator)
-- [Makeup Artists](https://www.shaadishopping.com/cities/patna/makeup)
-- [Mehndi Artists](https://www.shaadishopping.com/cities/patna/mehndi)
-- [DJ Services](https://www.shaadishopping.com/cities/patna/dj)
-- [Band & Music](https://www.shaadishopping.com/cities/patna/band)
-- [Wedding Planning](https://www.shaadishopping.com/cities/patna/planning)
+- [All vendors](https://www.shaadishopping.com/vendors)
 
 ## Frequently asked questions
 

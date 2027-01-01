@@ -75,7 +75,8 @@ function buildLocalBusinessSchema(venue: { name: string; image: string; href: st
     name: venue.name,
     image: venue.image,
     address: { '@type': 'PostalAddress', addressLocality: `${AREA_LABEL}, Patna`, addressRegion: 'Bihar', addressCountry: 'IN' },
-    aggregateRating: { '@type': 'AggregateRating', ratingValue: venue.rating, reviewCount: venue.reviewCount },
+    // Google reports a rating with no reviews as an error.
+    ...(venue.reviewCount > 0 && { aggregateRating: { '@type': 'AggregateRating', ratingValue: venue.rating, reviewCount: venue.reviewCount, bestRating: 5 } }),
     url: `${BASE_URL}${venue.href}`,
   };
 }

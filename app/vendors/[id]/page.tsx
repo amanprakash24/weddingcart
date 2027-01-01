@@ -6,6 +6,9 @@ import type { Metadata } from 'next';
 import VendorDetailClient from '@/components/VendorDetailClient';
 import { reviewService } from '@/services/review.service';
 import { JsonLd } from '@/components/JsonLd';
+import { toPublicVendor } from '@/lib/vendor/publicVendor';
+import type { Vendor } from '@/types';
+import { searchTitle } from '@/lib/site/title';
 import { vendorRepository } from '@/repositories/vendor.repository';
 import { categoryRepository } from '@/repositories/category.repository';
 import { SITE_URL } from '@/lib/site/siteUrl';
@@ -147,7 +150,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     : [];
 
   return {
-    title,
+    title: searchTitle(title),
     description,
     keywords: [
       `${vendor.name}`, `${catLabel} in ${vendor.city}`,
@@ -188,6 +191,9 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ i
   if (vendor.category === 'venue') permanentRedirect(`/venues/${vendor.id}`);
   // Roadmap 1.4: published couple reviews only. A failure here never breaks the vendor page.
   const verified = await reviewService.publicForVendor(vendor.dbId).catch(() => null);
+  // The listing itself, in the page's HTML, in the same public shape GET /api/vendors/[id] gives (it used to arrive only by script).
+  const row = await vendorRepository.findBySlug(id).catch(() => null);
+  const publicVendor = row && row.status === 'PUBLISHED' ? (JSON.parse(JSON.stringify(toPublicVendor({ ...row, category: vendor.category }))) as Vendor) : null;
 
   const jsonLd = vendor
     ? {
@@ -250,7 +256,7 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ i
       {breadcrumbJsonLd && <JsonLd data={breadcrumbJsonLd} />}
       {faqJsonLd && <JsonLd data={faqJsonLd} />}
       <Suspense>
-        <VendorDetailClient id={id} verified={verified} />
+        <VendorDetailClient id={id} verified={verified} initialVendor={publicVendor} />
       </Suspense>
     </>
   );
