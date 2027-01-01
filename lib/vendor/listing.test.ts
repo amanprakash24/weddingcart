@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { descriptionBlocks, listingPhotos, plainDescription, startingPrice } from './listing';
+import { descriptionBlocks, listingPhotos, plainDescription, priceRangeText, startingPrice } from './listing';
 
 describe('listing photos', () => {
   test('the vendor’s uploaded photos are used, first one as the cover', () => {
@@ -17,6 +17,13 @@ describe('starting price', () => {
   test('no packages: the vendor’s own price, never infinity', () => expect(startingPrice(25000, [], false)).toBe(25000));
   test('packages: the lowest', () => expect(startingPrice(25000, [40000, 30000], false)).toBe(30000));
   test('per plate: the vendor’s price', () => expect(startingPrice(800, [40000], true)).toBe(800));
+  test('a package without a price does not make it ₹0', () => expect(startingPrice(25000, [0, 30000], false)).toBe(30000));
+  test('the range never shows ₹0', () => {
+    expect(priceRangeText(0, 0)).toBeNull();
+    expect(priceRangeText(25000, 0)).toBe('₹25,000');
+    expect(priceRangeText(200000, 200000)).toBe('₹2,00,000');
+    expect(priceRangeText(20000, 1000000)).toBe('₹20,000 – ₹10,00,000');
+  });
 });
 
 describe('description', () => {

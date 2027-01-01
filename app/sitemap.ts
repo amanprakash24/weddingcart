@@ -7,7 +7,8 @@ import { resolveCategorySlugs } from '@/lib/serializers/vendor';
 import { listingPath } from '@/lib/listing/href';
 import { SITE_URL } from '@/lib/site/siteUrl';
 import { BIHAR_CITIES } from '@/data/biharCities';
-import { indexableCityCategories } from '@/lib/seo/categoryIndexing';
+import { OTHER_CITIES } from '@/data/otherCities';
+import { indexableCities, indexableCityCategories } from '@/lib/seo/categoryIndexing';
 
 export const dynamic = 'force-dynamic';
 
@@ -92,6 +93,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   let categoryRoutes: MetadataRoute.Sitemap = [];
   let vendorRoutes: MetadataRoute.Sitemap = [];
+  let otherCityRoutes: MetadataRoute.Sitemap = [];
   let blogRoutes: MetadataRoute.Sitemap = [];
 
   // Slugs already pinned in staticRoutes — skip in dynamic to avoid duplicates
@@ -119,6 +121,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }));
 
     const { data: vendors } = await vendorRepository.findMany({ where: { status: 'PUBLISHED' } });
+
+    // Cities outside Bihar: listed only once their page is open to Google (3 or more listings), like their category pages.
+    const openCity = indexableCities(vendors);
+    otherCityRoutes = Object.entries(OTHER_CITIES).filter(([, { name }]) => openCity(name)).flatMap(([slug, { name }]) => [
+      `${BASE_URL}/cities/${slug}`,
+      ...CATEGORY_SLUGS.filter((category) => isIndexable(name, category)).map((category) => `${BASE_URL}/cities/${slug}/${category}`),
+    ]).map((url) => ({ url, lastModified: STATIC_LAST_MODIFIED, changeFrequency: 'weekly' as const, priority: 0.7 }));
 
     // Venues are listed at /venues/<slug> (the master venue page), every other category at /vendors/<slug>.
     const categorySlugs = await resolveCategorySlugs([...new Set(vendors.map((v) => v.categoryId))]);
@@ -151,5 +160,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.error('Sitemap generation error:', err);
   }
 
-  return [...cityCategoryRoutes, ...biharCityRoutes, ...biharCityCategoryRoutes, ...staticRoutes, ...categoryRoutes, ...vendorRoutes, ...blogRoutes];
+  return [...cityCategoryRoutes, ...biharCityRoutes, ...biharCityCategoryRoutes, ...otherCityRoutes, ...staticRoutes, ...categoryRoutes, ...vendorRoutes, ...blogRoutes];
 }

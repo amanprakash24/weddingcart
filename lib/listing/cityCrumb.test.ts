@@ -7,8 +7,8 @@ describe('venue page breadcrumb', () => {
     expect(venueCityCrumb('Patna')).toEqual({ label: 'Venues in Patna', href: '/cities/patna/venue' });
     expect(venueCityCrumb(' gaya ')).toEqual({ label: 'Venues in Gaya', href: '/cities/gaya/venue' });
   });
-  test('a city without a real list page gets no middle crumb (never "Venues in Patna")', () => {
-    expect(venueCityCrumb('Jaipur')).toBeNull();
+  test('a city without a real list page gets no middle crumb (never "Venues in Patna"); a Jaipur venue links to Jaipur', () => {
+    expect(venueCityCrumb('Jaipur')).toEqual({ label: 'Venues in Jaipur', href: '/cities/jaipur/venue' });
     expect(venueCityCrumb('Nowhere')).toBeNull();
     expect(venueCityCrumb('')).toBeNull();
   });

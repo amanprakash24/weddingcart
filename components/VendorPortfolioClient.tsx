@@ -364,7 +364,7 @@ export default function VendorPortfolioClient({ id }: { id: string }) {
               </div>
               <div className="h-4 w-px bg-white/20" />
               <span className="text-white/70 text-sm">
-                Starting from <span className="text-[#C5A46D] font-bold text-base">₹{vendor.priceMin.toLocaleString('en-IN')}</span>
+                {vendor.priceMin > 0 ? <>Starting from <span className="text-[#C5A46D] font-bold text-base">₹{vendor.priceMin.toLocaleString('en-IN')}</span></> : 'Price on request'}
               </span>
             </motion.div>
 

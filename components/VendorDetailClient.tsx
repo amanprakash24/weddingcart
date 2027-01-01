@@ -16,7 +16,7 @@ import { useViewer, VIEWER_Z_INDEX } from '@/components/ui/useViewer';
 import { getShaadiPhone } from '@/lib/shaadiPhone';
 import { checkEnquiryForm, isTenDigitPhone, submitEnquiry } from '@/lib/enquiry/publicEnquiry';
 import { ONLINE_RATING_LABEL, VERIFIED_REVIEWS_LABEL, type PublicReview } from '@/lib/reviews/reviewView';
-import { descriptionBlocks, startingPrice as startingPriceOf } from '@/lib/vendor/listing';
+import { descriptionBlocks, priceRangeText, startingPrice as startingPriceOf } from '@/lib/vendor/listing';
 
 function whatsappUrl(vendorId: string, vendorName: string) {
   const number = `91${getShaadiPhone(vendorId)}`;
@@ -252,8 +252,14 @@ export default function VendorDetailClient({ id, verified = null, initialVendor 
               </div>
             </div>
             <div className="text-right">
-              <p className="text-white/70 text-xs">Starting from</p>
-              <p className="text-amber-300 font-bold text-2xl">₹{startingPrice.toLocaleString('en-IN')}</p>
+              {startingPrice > 0 ? (
+                <>
+                  <p className="text-white/70 text-xs">Starting from</p>
+                  <p className="text-amber-300 font-bold text-2xl">₹{startingPrice.toLocaleString('en-IN')}</p>
+                </>
+              ) : (
+                <p className="text-amber-300 font-bold text-lg">Price on request</p>
+              )}
             </div>
           </div>
         </div>
@@ -517,11 +523,7 @@ export default function VendorDetailClient({ id, verified = null, initialVendor 
               {/* Price summary card */}
               <div className="bg-gradient-to-br from-amber-50 to-rose-50 rounded-2xl border border-amber-200 p-5">
                 <p className="text-amber-700 text-xs font-semibold uppercase tracking-wider mb-2">Price Range</p>
-                <div className="flex items-baseline gap-1 mb-4">
-                  <span className="text-3xl font-bold gradient-text">₹{(vendor.priceMin).toLocaleString('en-IN')}</span>
-                  <span className="text-gray-400">—</span>
-                  <span className="text-xl font-semibold text-gray-600">₹{(vendor.priceMax).toLocaleString('en-IN')}</span>
-                </div>
+                <p className="mb-4 text-2xl font-bold gradient-text">{priceRangeText(vendor.priceMin, vendor.priceMax) ?? (startingPrice > 0 ? `From ₹${startingPrice.toLocaleString('en-IN')}` : 'Price on request')}</p>
                 <div className="space-y-2 text-sm text-gray-600">
                   {vendor.packages.length > 0 && (
                     <div className="flex items-center justify-between">

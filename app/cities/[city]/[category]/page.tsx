@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { MapPin, ChevronRight, Phone, MessageCircle } from 'lucide-react';
@@ -11,6 +11,7 @@ import SsPlanningFeature from '@/components/planning/SsPlanningFeature';
 import ExpertHelpEmptyState from '@/components/listing/ExpertHelpEmptyState';
 import RelatedGuides, { type RelatedGuide } from '@/components/RelatedGuides';
 import { BIHAR_CITIES } from '@/data/biharCities';
+import { OTHER_CITIES } from '@/data/otherCities';
 import type { Vendor } from '@/types';
 import { listingPath } from '@/lib/listing/href';
 import { SITE_URL } from '@/lib/site/siteUrl';
@@ -24,15 +25,7 @@ const BASE_URL = SITE_URL;
 
 const CITIES: Record<string, { name: string; state: string }> = {
   patna:     { name: 'Patna',     state: 'Bihar' },
-  delhi:     { name: 'Delhi',     state: 'Delhi' },
-  mumbai:    { name: 'Mumbai',    state: 'Maharashtra' },
-  jaipur:    { name: 'Jaipur',   state: 'Rajasthan' },
-  bangalore: { name: 'Bangalore', state: 'Karnataka' },
-  chennai:   { name: 'Chennai',   state: 'Tamil Nadu' },
-  hyderabad: { name: 'Hyderabad', state: 'Telangana' },
-  kolkata:   { name: 'Kolkata',   state: 'West Bengal' },
-  udaipur:   { name: 'Udaipur',   state: 'Rajasthan' },
-  goa:       { name: 'Goa',       state: 'Goa' },
+  ...OTHER_CITIES,
   // Bihar expansion cities — served from the Patna vendor network, fully indexed
   ...BIHAR_CITIES,
 };
@@ -155,14 +148,14 @@ function defaultFaqs(cat: { plural: string; name: string }, city: { name: string
       q: `Are ${cat.plural} on ShaadiShopping verified?`,
       a: `Yes — all ${cat.plural} listed on ShaadiShopping are verified vendors. You can compare packages, read reviews, and get free quotes through the platform without any booking fees.`,
     },
-    {
+    ...(city.state === 'Bihar' ? [{
       q: `Can I find both budget and premium ${cat.plural} in ${city.name} on ShaadiShopping?`,
       a: `Yes — ShaadiShopping lists ${cat.plural} across all price ranges in ${city.name}, ${city.state}. Use the filters to search by price, rating, and location to find the best match for your wedding budget.`,
-    },
+    }] : []),
   ];
 }
 
-function editorialText(cat: { plural: string; name: string; desc: string }, city: { name: string; state: string }): string {
+function editorialText(cat: { plural: string; name: string; desc: string }, city: { name: string; state: string }, listed: number): string {
   if (city.name === 'Patna') {
     const texts: Record<string, string> = {
       venue: `Patna, the capital of Bihar, is home to a thriving wedding industry with verified wedding venues listed on ShaadiShopping. From grand convention centres on Bailey Road that accommodate 2,000+ guests, to intimate garden lawns in Phulwari Sharif and riverside properties along the Ganga, Patna offers wedding venues for every budget and style. The peak wedding season runs from October to February, coinciding with the most auspicious muhurat dates in the Hindu calendar. ShaadiShopping is Bihar's most trusted wedding vendor platform — browse real photos, compare packages, and book directly.`,
@@ -185,7 +178,7 @@ function editorialText(cat: { plural: string; name: string; desc: string }, city
     return `${city.name} is ${info?.knownFor ?? 'a key wedding market in Bihar'}. Weddings here follow the full Bihari celebration calendar — tilak, haldi, mehndi, sangeet, baraat and reception — and demand experienced ${cat.plural.toLowerCase()} who understand local traditions. ${info?.serviceNote ?? `ShaadiShopping's verified Patna vendor network serves weddings across Bihar, including ${city.name}.`} Compare verified ${cat.desc}, read real reviews, and get free quotes through ShaadiShopping — Bihar's most trusted wedding platform.`;
   }
 
-  return `${city.name}, ${city.state} has a vibrant wedding industry with experienced ${cat.plural} serving couples across the region. Whether you are planning an intimate celebration or a grand wedding, ShaadiShopping helps you compare verified ${cat.desc} in ${city.name}, read real reviews, and get free quotes — all in one place. Browse ${city.name}'s top ${cat.plural} below.`;
+  return `Looking for ${cat.desc} in ${city.name}, ${city.state}? ${listed > 0 ? `The listings on this page are the ones we have in ${city.name} today, and we are adding more.` : `We have none listed in ${city.name} yet.`} Tell us your date, area and number of guests, and a Wedding Expert will check prices for you free.`;
 }
 
 export function generateStaticParams() {
@@ -212,13 +205,14 @@ export async function generateMetadata({
   });
   const indexable = publishedCount >= MIN_LISTINGS_TO_INDEX; // the sitemap uses the same rule (lib/seo/categoryIndexing.ts)
 
-  // Non-Bihar cities: noindex until we have real vendor listings there.
+  // Outside Bihar: noindex until there are enough real listings of this kind in the city.
   // Bihar cities are indexed — they are genuinely served from the Patna network.
   if (city.state !== 'Bihar') {
     return {
-      title: `${cat.plural} in ${city.name}, ${city.state} — Book Top ${cat.plural}`,
-      description: `Find the best ${cat.plural} in ${city.name}, ${city.state}. Compare verified ${cat.desc} with real packages, photos & pricing. ${cat.priceNote}. Get free quotes from top ${cat.plural} in ${city.name}.`,
-      robots: { index: false, follow: false },
+      title: `${cat.plural} in ${city.name}, ${city.state}`,
+      description: `${cat.plural} in ${city.name}, ${city.state}: see photos and details, and ask for a price free with your date and number of guests.`,
+      alternates: { canonical: url },
+      robots: { index: indexable, follow: true },
     };
   }
 
@@ -434,6 +428,11 @@ export default async function CityCategoryPage({
   if (!city || !cat) notFound();
 
   const { vendors, fromNetwork } = await getVendors(city.name, catSlug, city.state === 'Bihar');
+  // Outside Bihar a city opens with its first published listing of any kind; until then it leads to Patna (temporary redirect).
+  if (city.state !== 'Bihar' && vendors.length === 0) {
+    const inCity = await vendorRepository.count({ city: city.name, status: 'PUBLISHED' }).catch(() => 0);
+    if (inCity === 0) redirect(`/cities/patna/${catSlug}`);
+  }
   const url = `${BASE_URL}/cities/${citySlug}/${catSlug}`;
   const faqs = PATNA_FAQS[catSlug] && citySlug === 'patna'
     ? PATNA_FAQS[catSlug]
@@ -462,7 +461,8 @@ export default async function CityCategoryPage({
     })),
   };
 
-  const localBusinessJsonLd = {
+  // Our own business, so only where we really work from: no Kolkata or Jaipur address is claimed.
+  const localBusinessJsonLd = city.state === 'Bihar' && {
     '@context': 'https://schema.org',
     '@type': 'LocalBusiness',
     name: `ShaadiShopping — ${cat.plural} in ${city.name}`,
@@ -511,7 +511,7 @@ export default async function CityCategoryPage({
     <>
       <JsonLd data={breadcrumbJsonLd} />
       <JsonLd data={faqJsonLd} />
-      <JsonLd data={localBusinessJsonLd} />
+      {localBusinessJsonLd && <JsonLd data={localBusinessJsonLd} />}
       {itemListJsonLd && <JsonLd data={itemListJsonLd} />}
 
       <div className="min-h-screen bg-[#FFFAF5]">
@@ -606,7 +606,7 @@ export default async function CityCategoryPage({
               {cat.plural} in {city.name} — Complete Guide
             </h2>
             <p className="text-gray-600 leading-relaxed text-base">
-              {editorialText(cat, city)}
+              {editorialText(cat, city, vendors.length)}
             </p>
             <div className="flex flex-wrap gap-3 mt-6">
               <Link
@@ -677,7 +677,7 @@ export default async function CityCategoryPage({
               Need help choosing the right {cat.name.toLowerCase()}?
             </h2>
             <p className="text-white/80 mb-6">
-              Our wedding experts in {city.name} will shortlist the best options for your date and budget — for free.
+              Our wedding experts{city.state === 'Bihar' && ` in ${city.name}`} will shortlist the best options for your date and budget — for free.
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <a
