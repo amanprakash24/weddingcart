@@ -1,11 +1,14 @@
+import { LISTED } from '@/lib/listing/complete';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { JsonLd } from '@/components/JsonLd';
 import CityPageClient from '@/components/CityPageClient';
 import { vendorRepository } from '@/repositories/vendor.repository';
 import { toLegacyVendors } from '@/lib/serializers/vendor';
 import { BIHAR_CITIES } from '@/data/biharCities';
+import { OTHER_CITIES } from '@/data/otherCities';
+import { MIN_LISTINGS_TO_INDEX } from '@/lib/seo/categoryIndexing';
 import type { Vendor } from '@/types';
 import { SITE_URL } from '@/lib/site/siteUrl';
 
@@ -18,15 +21,7 @@ const BASE_URL = SITE_URL;
 
 const CITIES: Record<string, { name: string; state: string; heroImage: string }> = {
   patna:     { name: 'Patna',     state: 'Bihar',        heroImage: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=1920&q=80' },
-  delhi:     { name: 'Delhi',     state: 'Delhi',        heroImage: 'https://images.unsplash.com/photo-1587826080692-f439cd0b70da?w=1920&q=80' },
-  mumbai:    { name: 'Mumbai',    state: 'Maharashtra',  heroImage: 'https://images.unsplash.com/photo-1502635385003-ee1e6a1a742d?w=1920&q=80' },
-  jaipur:    { name: 'Jaipur',    state: 'Rajasthan',    heroImage: 'https://images.unsplash.com/photo-1587826080692-f439cd0b70da?w=1920&q=80' },
-  bangalore: { name: 'Bangalore', state: 'Karnataka',    heroImage: 'https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?w=1920&q=80' },
-  chennai:   { name: 'Chennai',   state: 'Tamil Nadu',   heroImage: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=1920&q=80' },
-  hyderabad: { name: 'Hyderabad', state: 'Telangana',    heroImage: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=1920&q=80' },
-  kolkata:   { name: 'Kolkata',   state: 'West Bengal',  heroImage: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=1920&q=80' },
-  udaipur:   { name: 'Udaipur',   state: 'Rajasthan',    heroImage: 'https://images.unsplash.com/photo-1587826080692-f439cd0b70da?w=1920&q=80' },
-  goa:       { name: 'Goa',       state: 'Goa',          heroImage: 'https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?w=1920&q=80' },
+  ...OTHER_CITIES,
   // Bihar expansion cities — served from the Patna vendor network, fully indexed
   ...BIHAR_CITIES,
 };
@@ -84,19 +79,20 @@ function biharCityFaqs(slug: string, name: string) {
   ];
 }
 
+// Cities outside Bihar: only what is true with one or two listings there (1 Jan 2027).
 function defaultFaqs(name: string, state: string) {
   return [
     {
-      q: `What are the best wedding venues in ${name}?`,
-      a: `ShaadiShopping lists the top verified wedding venues in ${name}, ${state} with real pricing, photos, and packages. Browse banquet halls, garden lawns, hotel ballrooms, and heritage properties.`,
+      q: `Which wedding vendors can I find in ${name}?`,
+      a: `The venues and vendors listed on this page are in ${name}, ${state}. We are adding more. If you need something that is not listed yet, tell us and a Wedding Expert will help you look for it.`,
     },
     {
-      q: `How much does a wedding cost in ${name}?`,
-      a: `Wedding costs in ${name} vary by guest count and services selected. A mid-range wedding for 300–500 guests typically costs ₹10–25 lakh including venue, catering, décor, and photography. Use ShaadiShopping's free planning wizard to get a custom budget estimate.`,
+      q: `How do I get a price from a vendor in ${name}?`,
+      a: `Open the listing and send your date and number of guests. ShaadiShopping checks the price and the date with the vendor and comes back to you. Asking is free.`,
     },
     {
-      q: `Can I find all wedding vendors in ${name} on ShaadiShopping?`,
-      a: `Yes — ShaadiShopping lists verified wedding vendors across 20+ categories in ${name} including venues, makeup artists, mehndi, caterers, decorators, photographers, DJs, and planners. Compare packages and get free quotes in one place.`,
+      q: `Can ShaadiShopping plan a wedding in ${name}?`,
+      a: `ShaadiShopping is based in Patna, Bihar. Call or WhatsApp +91-76460-28228 with your date and city, and a Wedding Expert will tell you what we can arrange in ${name}.`,
     },
   ];
 }
@@ -106,7 +102,7 @@ function defaultFaqs(name: string, state: string) {
 async function getInitialVendors(cityName: string, isBihar: boolean): Promise<{ vendors: Vendor[]; fromNetwork: boolean }> {
   try {
     const { data } = await vendorRepository.findMany({
-      where: { city: cityName, status: 'PUBLISHED' },
+      where: { city: cityName, ...LISTED },
       orderBy: [{ isFeatured: 'desc' }, { rating: 'desc' }],
       take: 6,
     });
@@ -117,7 +113,7 @@ async function getInitialVendors(cityName: string, isBihar: boolean): Promise<{ 
     // serve them, so the page is never an empty soft-404.
     if (isBihar && cityName !== 'Patna') {
       const { data: network } = await vendorRepository.findMany({
-        where: { city: 'Patna', status: 'PUBLISHED' },
+        where: { city: 'Patna', ...LISTED },
         orderBy: [{ isFeatured: 'desc' }, { rating: 'desc' }],
         take: 6,
       });
@@ -159,18 +155,12 @@ export async function generateMetadata({
     ? `Plan your shaadi in Patna, Bihar with Patna's trusted wedding planning platform. Compare verified wedding venues, makeup artists, caterers, decorators & photographers, with one dedicated Wedding Expert from booking to vidaai.`
     : isBihar
       ? `Plan your shaadi in ${name}, Bihar with ShaadiShopping — Bihar's most trusted wedding platform. Verified venues, makeup artists, caterers, decorators & photographers serving ${name}. Free expert consultation.`
-      : `Find the best wedding vendors in ${name}, ${state}. Compare verified venues, makeup artists, caterers, decorators & more. Get free quotes from wedding vendors in ${name}.`;
+      : `Wedding venues and vendors in ${name}, ${state} on ShaadiShopping, with photos and details. Tell us your date and guests, and a Wedding Expert helps you free.`;
   const ogImage = meta.heroImage.split('?')[0] + '?w=1200&h=630&fit=crop&q=80';
 
-  // Non-Bihar cities: noindex until we have real vendor listings there.
+  // Outside Bihar: noindex until the city has enough real listings (the sitemap uses the same rule).
   // Bihar cities are indexed — they are genuinely served from the Patna network.
-  if (!isBihar) {
-    return {
-      title,
-      description,
-      robots: { index: false, follow: false },
-    };
-  }
+  const indexable = isBihar || (await vendorRepository.count({ city: name, ...LISTED })) >= MIN_LISTINGS_TO_INDEX;
 
   return {
     title,
@@ -182,11 +172,12 @@ export async function generateMetadata({
       `wedding decorators ${name}`, `${name} wedding services`,
       `shaadi vendors ${name}`, `shaadi planning ${name}`,
       `vivah vendors ${name}`, `shadi planning ${name}`,
-      `marriage vendors ${name}`, `wedding vendors Bihar`,
+      `marriage vendors ${name}`, ...(isBihar ? ['wedding vendors Bihar'] : []),
       `marriage hall ${name}`, `banquet hall ${name}`,
       `shaadi ${name}`, `wedding planner ${name}`,
     ],
     alternates: { canonical: url },
+    robots: { index: indexable, follow: true },
     openGraph: {
       title,
       description,
@@ -219,6 +210,8 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
     CITY_FAQS[citySlug] ??
     (isBihar ? biharCityFaqs(citySlug, name) : defaultFaqs(name, state));
   const { vendors: initialVendors, fromNetwork } = await getInitialVendors(name, isBihar);
+  // Outside Bihar a city opens with its first published listing; until then its page leads to Patna (temporary redirect).
+  if (!isBihar && initialVendors.length === 0) redirect('/cities/patna');
 
   const breadcrumbJsonLd = {
     '@context': 'https://schema.org',
@@ -240,7 +233,8 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
     })),
   };
 
-  const localBusinessJsonLd = {
+  // Our own business, so only where we really work from: no Kolkata or Jaipur address is claimed.
+  const localBusinessJsonLd = isBihar && {
     '@context': 'https://schema.org',
     '@type': 'LocalBusiness',
     name: `ShaadiShopping — Wedding Vendors in ${name}`,
@@ -269,7 +263,7 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
     <>
       <JsonLd data={breadcrumbJsonLd} />
       <JsonLd data={faqJsonLd} />
-      <JsonLd data={localBusinessJsonLd} />
+      {localBusinessJsonLd && <JsonLd data={localBusinessJsonLd} />}
       <Suspense>
         <CityPageClient
           cityName={name}

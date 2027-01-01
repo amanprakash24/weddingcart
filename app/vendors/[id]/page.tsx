@@ -1,5 +1,7 @@
+import { listingGaps } from '@/lib/listing/complete';
 import { Suspense } from 'react';
-import { plainDescription } from '@/lib/vendor/listing';
+import { plainDescription, priceRangeText } from '@/lib/vendor/listing';
+import { listingLocality } from '@/lib/listing/locality';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { forwardOldAddress } from '@/lib/listing/oldAddress';
 import type { Metadata } from 'next';
@@ -57,31 +59,13 @@ interface VendorMeta {
   reviewCount: number;
   image: string;
   faqs?: { q: string; a: string }[];
-  locality?: string;
+  locality: string | null;
+  complete: boolean;
   openingHours?: string[];
 }
 
 // Common local search terms people use for venues instead of "wedding venue"
 const VENUE_SYNONYMS = ['banquet hall', 'marriage hall', 'shaadi hall', 'wedding hall', 'function hall'];
-
-// Addresses are free-text (e.g. "Rajeev Nagar Road No 23, Near Atal Path Branch Road,
-// Mica Colony, Patna-12"). The locality/area name is reliably the segment right before
-// the city name — landmark segments before it ("Near X", "Opposite X") are more specific
-// than a searchable area name, and segments after it are city/state/pincode.
-function extractLocality(address: string | undefined, city: string): string | null {
-  if (!address) return null;
-  const parts = address.split(',').map((s) => s.trim()).filter(Boolean);
-  const cityIdx = parts.findIndex((p) => p.toLowerCase().includes(city.toLowerCase()));
-  if (cityIdx <= 0) return null;
-  const candidate = parts[cityIdx - 1];
-  if (/^(near|opposite)\b/i.test(candidate)) return null;
-  return candidate;
-}
-
-// "saguna-more" -> "Saguna More" — turns the admin-set locality slug into display text
-function humanizeSlug(slug: string): string {
-  return slug.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-}
 
 export async function generateStaticParams() {
   try {
@@ -92,10 +76,7 @@ export async function generateStaticParams() {
   }
 }
 
-// locality/openingHours have no Prisma equivalent — they were Mongo-only
-// fields, confirmed unset on every live vendor today (0 of 87), so both
-// callers' existing fallback paths (extractLocality() from address; omit
-// openingHours from JSON-LD when absent) already produce identical output.
+// openingHours has no column: it is left out of the structured data.
 async function getVendorMeta(id: string): Promise<VendorMeta | null> {
   try {
     const vendor = await vendorRepository.findBySlug(id);
@@ -116,8 +97,9 @@ async function getVendorMeta(id: string): Promise<VendorMeta | null> {
       reviewCount: vendor.reviewCount,
       image: vendor.image,
       faqs: vendor.faqs.map((f) => ({ q: f.question, a: f.answer })),
-      locality: undefined,
+      locality: listingLocality(vendor.area, vendor.address, vendor.city),
       openingHours: undefined,
+      complete: listingGaps(vendor).length === 0,
     };
   } catch {
     return null;
@@ -133,11 +115,12 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const isVenue = vendor.category === 'venue';
   const catLabel = CATEGORY_LABELS[vendor.category] ?? vendor.category;
   const displayLabel = isVenue ? 'Wedding Venue & Banquet Hall' : catLabel;
-  const locality = vendor.locality ? humanizeSlug(vendor.locality) : extractLocality(vendor.address, vendor.city);
+  const locality = vendor.locality;
+  const priceRange = priceRangeText(vendor.priceMin, 0);
   const place = locality ? `${locality}, ${vendor.city}` : vendor.city;
 
   const title = `${vendor.name} — ${displayLabel} in ${place}`;
-  const description = `Book ${vendor.name}, a top ${displayLabel.toLowerCase()} in ${place}. ${plainDescription(vendor.description).slice(0, 140)}... Packages starting from ₹${vendor.priceMin.toLocaleString('en-IN')}.`;
+  const description = `Book ${vendor.name}, a top ${displayLabel.toLowerCase()} in ${place}. ${plainDescription(vendor.description).slice(0, 140)}...${priceRange ? ` Packages starting from ${priceRange}.` : ''}`;
   const url = `${BASE_URL}/vendors/${id}`;
 
   const localityKeywords = locality
@@ -161,7 +144,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
       ...localityKeywords,
     ],
     alternates: { canonical: url },
-    robots: { index: true, follow: true },
+    robots: { index: vendor.complete, follow: true }, // not while something is missing (lib/listing/complete.ts)
     openGraph: {
       title,
       description,
@@ -211,7 +194,7 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ i
         },
         ...(vendor.ownerPhone && { telephone: vendor.ownerPhone }),
         ...(vendor.openingHours && vendor.openingHours.length > 0 && { openingHours: vendor.openingHours }),
-        priceRange: `₹${vendor.priceMin.toLocaleString('en-IN')} – ₹${vendor.priceMax.toLocaleString('en-IN')}`,
+        ...(priceRangeText(vendor.priceMin, vendor.priceMax) && { priceRange: priceRangeText(vendor.priceMin, vendor.priceMax) }),
         ...(vendor.reviewCount > 0 && {
           aggregateRating: {
             '@type': 'AggregateRating',

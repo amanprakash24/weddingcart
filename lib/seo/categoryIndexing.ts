@@ -9,6 +9,13 @@ export interface ListingCategoryRow {
   categorySlug: string;
 }
 
+// The same rule for a whole city's page outside Bihar: enough published listings of any kind.
+export function indexableCities(listings: { city: string }[], minimum = MIN_LISTINGS_TO_INDEX): (city: string) => boolean {
+  const counts = new Map<string, number>();
+  for (const { city } of listings) counts.set(city.trim().toLowerCase(), (counts.get(city.trim().toLowerCase()) ?? 0) + 1);
+  return (city) => (counts.get(city.trim().toLowerCase()) ?? 0) >= minimum;
+}
+
 const key = (city: string, categorySlug: string) => `${city.trim().toLowerCase()}|${categorySlug}`;
 
 // Published listings per city + category, counting a listing once per category whether it is the main one or "also offers".

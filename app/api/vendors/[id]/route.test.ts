@@ -40,8 +40,9 @@ describe('PUT /api/vendors/[id] — revalidates the public vendor page', () => {
     const res = await PUT(putRequest({ status: 'DRAFT' }), ctx);
     expect(res.status).toBe(200);
     expect(update).toHaveBeenCalledTimes(1);
-    expect(revalidatePath).toHaveBeenCalledTimes(1);
+    expect(revalidatePath).toHaveBeenCalledTimes(2);
     expect(revalidatePath).toHaveBeenCalledWith('/vendors/the-grand-venue-patna');
+    expect(revalidatePath).toHaveBeenCalledWith('/venues/the-grand-venue-patna'); // a venue's page lives there
   });
 
   test('revalidates only after the write succeeded — a failed update revalidates nothing', async () => {

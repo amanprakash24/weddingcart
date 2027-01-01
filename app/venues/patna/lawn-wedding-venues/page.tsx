@@ -1,3 +1,4 @@
+import { LISTED } from '@/lib/listing/complete';
 import { JsonLd } from '@/components/JsonLd';
 import { ServiceLandingPage } from '@/components/landing/ServiceLandingPage';
 import { LANDING_PAGES } from '@/lib/landing/pages';
@@ -12,7 +13,7 @@ export const revalidate = 3600;
 export default async function Page() {
   // Real published Patna venues only; none → the list is simply not shown.
   const { data: vendors } = await vendorRepository.findMany({
-    where: { city: 'Patna', status: 'PUBLISHED', categories: { some: { category: { slug: 'venue' } } } },
+    where: { city: 'Patna', ...LISTED, categories: { some: { category: { slug: 'venue' } } } },
   });
   const venues = toLocalityVenues(areaVenueRows(vendors), 'Patna');
   return (

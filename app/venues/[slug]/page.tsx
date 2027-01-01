@@ -1,3 +1,4 @@
+import { listingGaps } from '@/lib/listing/complete';
 import { venueSeoDescription, venueSeoTitle } from '@/lib/listing/venueSeo';
 import { notFound } from 'next/navigation';
 import { forwardOldAddress } from '@/lib/listing/oldAddress';
@@ -66,7 +67,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title,
     description,
     alternates: { canonical: url },
-    robots: { index: true, follow: true },
+    robots: { index: listingGaps(row).length === 0, follow: true }, // not while something is missing (lib/listing/complete.ts)
     openGraph: { title, description, url, type: 'website', locale: 'en_IN', images: image ? [{ url: image, width: 1200, height: 630, alt: v.name }] : [] },
     twitter: { card: 'summary_large_image', title, description, images: image ? [image] : [] },
   };

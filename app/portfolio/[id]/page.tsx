@@ -7,6 +7,7 @@ import { categoryRepository } from '@/repositories/category.repository';
 import { JsonLd } from '@/components/JsonLd';
 import VendorPortfolioClient from '@/components/VendorPortfolioClient';
 import { listingPath } from '@/lib/listing/href';
+import { priceRangeText } from '@/lib/vendor/listing';
 import { SITE_URL } from '@/lib/site/siteUrl';
 
 export const revalidate = 3600;
@@ -108,7 +109,7 @@ export default async function PortfolioPage({ params }: { params: Promise<{ id: 
     image: vendor.image,
     url: `${BASE_URL}${listingPath({ slug: id, category: vendor.category })}`,
     address: { '@type': 'PostalAddress', addressLocality: vendor.city, addressCountry: 'IN' },
-    priceRange: `₹${vendor.priceMin.toLocaleString('en-IN')} – ₹${vendor.priceMax.toLocaleString('en-IN')}`,
+    ...(priceRangeText(vendor.priceMin, vendor.priceMax) && { priceRange: priceRangeText(vendor.priceMin, vendor.priceMax) }),
     ...(vendor.reviewCount > 0 && {
       aggregateRating: { '@type': 'AggregateRating', ratingValue: vendor.rating, reviewCount: vendor.reviewCount, bestRating: 5 },
     }),

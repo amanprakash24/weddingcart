@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { Plus, Edit, Trash2, Eye, RefreshCw, Store, Search, Star, KeyRound, Archive, ArchiveRestore } from 'lucide-react';
 import { useIsFounder } from '@/components/money/PaymentCorrection';
+import { listingGaps } from '@/lib/listing/complete';
 import VendorSignInList from '@/components/admin/VendorSignInList';
 
 interface Category { id: string; name: string; slug: string; }
@@ -11,6 +12,7 @@ interface VendorRow {
   id: string; name: string; slug: string; city: string; category: string;
   status: 'DRAFT' | 'PENDING_VERIFICATION' | 'PUBLISHED' | 'ARCHIVED';
   priceMin: number; priceMax: number; isFeatured: boolean;
+  description?: string; image?: string; packages?: { price: number }[]; categories?: { priceType?: string | null }[];
 }
 
 const STATUS_LABEL: Record<VendorRow['status'], string> = {
@@ -321,6 +323,9 @@ export default function AdminVendorListClient() {
                       <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${STATUS_STYLE[vendor.status]}`}>
                         {STATUS_LABEL[vendor.status]}
                       </span>
+                      {vendor.status === 'PUBLISHED' && listingGaps(vendor).length > 0 && (
+                        <p className="mt-1.5 max-w-44 text-xs text-amber-700">Hidden from families and Google. Add {listingGaps(vendor).join(' and ')}.</p>
+                      )}
                     </td>
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-2 justify-end">

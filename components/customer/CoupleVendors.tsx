@@ -237,7 +237,7 @@ export default function CoupleVendors({ event }: { event: ClientPortalEvent }) {
                   {l.image && <img src={l.image} alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover" />}
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">{l.name}</p>
-                    <p className="text-xs text-[var(--color-text-muted)]">{[l.area, l.city].filter(Boolean).join(', ')} · From {inr(l.priceMin)}{l.priceUnit === 'PER_PLATE' ? ' per plate' : ''}{l.rating ? <> · <Star className="inline h-3 w-3" aria-hidden /> {l.rating.toFixed(1)}</> : null}</p>
+                    <p className="text-xs text-[var(--color-text-muted)]">{[l.area, l.city].filter(Boolean).join(', ')} · {l.priceMin > 0 ? <>From {inr(l.priceMin)}{l.priceUnit === 'PER_PLATE' ? ' per plate' : ''}</> : 'Price on request'}{l.rating ? <> · <Star className="inline h-3 w-3" aria-hidden /> {l.rating.toFixed(1)}</> : null}</p>
                     <div className="mt-1.5 flex flex-wrap gap-2">
                       <a href={`/vendors/${l.slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--color-primary-text)]">View <ExternalLink className="h-3.5 w-3.5" aria-hidden /></a>
                       {r && r.status !== 'CLOSED' && r.status !== 'NOT_AVAILABLE' ? (

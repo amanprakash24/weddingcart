@@ -84,5 +84,11 @@ export function toPublicVendor<T extends object>(vendor: T): Pick<T, Extract<key
   if ('packages' in out) out.packages = pickList(out.packages, PUBLIC_PACKAGE_FIELDS);
   if ('faqs' in out) out.faqs = pickList(out.faqs, PUBLIC_FAQ_FIELDS);
   if ('category' in out) out.category = publicCategory(out.category);
+  // The list (GET /api/vendors) has no category of its own, only the links: without this a card shows no category and its link
+  // and photo text say "undefined" (1 Jan 2027).
+  else if (Array.isArray(out.categories)) {
+    const primary = (out.categories as { slug?: string; isPrimary?: boolean }[]).find((c) => c.isPrimary);
+    if (primary?.slug) out.category = primary.slug;
+  }
   return out as Pick<T, Extract<keyof T, PublicVendorKey>>;
 }

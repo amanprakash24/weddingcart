@@ -19,6 +19,7 @@ function revalidateVendorPage(slug: string | null | undefined) {
   if (!slug) return;
   try {
     revalidatePath(`/vendors/${slug}`);
+    revalidatePath(`/venues/${slug}`); // a venue's page lives here (the other path only forwards)
   } catch (err) {
     console.error(`revalidatePath(/vendors/${slug}) failed:`, err);
   }

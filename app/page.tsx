@@ -69,7 +69,7 @@ async function getTopBlogPosts(): Promise<BlogHighlight[]> {
 async function getDiscovery(): Promise<{ tiles: CategoryTile[]; venues: Vendor[] }> {
   try {
     const [{ data }, categories] = await Promise.all([
-      vendorService.search({ city: 'Patna', status: 'PUBLISHED' }),
+      vendorService.search({ city: 'Patna', listed: true }),
       categoryRepository.findOptions(),
     ]);
     const vendors = await toLegacyVendors(data);

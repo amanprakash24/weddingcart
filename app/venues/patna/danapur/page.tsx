@@ -1,3 +1,4 @@
+import { LISTED } from '@/lib/listing/complete';
 import type { Metadata } from 'next';
 import { JsonLd } from '@/components/JsonLd';
 import { vendorRepository } from '@/repositories/vendor.repository';
@@ -143,7 +144,7 @@ const EMPTY_NOTE =
 
 export default async function DanapurVenuesPage() {
   const { data: vendors } = await vendorRepository.findMany({
-    where: { city: 'Patna', area: AREA_LABEL, status: 'PUBLISHED', categories: { some: { category: { slug: 'venue' } } } },
+    where: { city: 'Patna', area: AREA_LABEL, ...LISTED, categories: { some: { category: { slug: 'venue' } } } },
   });
   const venues = toLocalityVenues(
     areaVenueRows(vendors),

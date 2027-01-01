@@ -45,8 +45,8 @@ const row = {
 describe('toPublicVendor — an allow-list', () => {
   test('keeps the public fields of a database row and nothing else', () => {
     const out = toPublicVendor(row) as Record<string, unknown>;
-    expect(Object.keys(out).sort()).toEqual(
-      ['id', 'slug', 'name', 'categoryId', 'city', 'address', 'mapEmbedUrl', 'priceMin', 'priceMax', 'priceUnit', 'rating', 'reviewCount', 'image', 'images', 'virtualTourVideo', 'description', 'features', 'isFeatured', 'guestCapacity', 'venueType', 'area', 'packages', 'faqs', 'categories'].sort()
+    expect(Object.keys(out).sort()).toEqual( // category: the primary one, from categories
+      ['id', 'slug', 'name', 'categoryId', 'city', 'address', 'mapEmbedUrl', 'priceMin', 'priceMax', 'priceUnit', 'rating', 'reviewCount', 'image', 'images', 'virtualTourVideo', 'description', 'features', 'isFeatured', 'guestCapacity', 'venueType', 'area', 'packages', 'faqs', 'categories', 'category'].sort()
     );
     for (const hidden of ['ownerName', 'ownerPhone', 'ownerEmail', 'legacyMongoId', 'defaultTerms', 'sortOrder', 'status', 'createdAt', 'updatedAt']) expect(out).not.toHaveProperty(hidden);
   });
@@ -105,4 +105,10 @@ describe('toLegacyVendor (the public page shape)', () => {
     expect(out.faqs).toEqual([{ q: 'Parking?', a: 'Yes' }]);
     expect(out.id).toBe('a-venue');
   });
+});
+
+test('a list row without its own category gets its primary one (cards and links need it)', () => {
+  const row = { slug: 'x', categories: [{ isPrimary: false, category: { slug: 'dj', name: 'DJ' } }, { isPrimary: true, category: { slug: 'venue', name: 'Venues' } }] };
+  expect((toPublicVendor(row as never) as unknown as { category?: string }).category).toBe('venue');
+  expect('category' in toPublicVendor({ slug: 'x' } as never)).toBe(false);
 });
