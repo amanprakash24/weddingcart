@@ -1,5 +1,6 @@
 'use client';
 
+import { listingGaps } from '@/lib/listing/complete';
 import { MAP_LINK_HELP } from '@/lib/location/mapLink';
 import AreaPicker, { areaPayload, NO_AREA, type AreaValue } from '@/components/AreaPicker';
 import { useState, useEffect, useRef } from 'react';
@@ -236,6 +237,12 @@ export default function AdminVendorFormClient({ vendorId }: { vendorId?: string 
           {isEdit ? `Edit ${vendor?.name || 'Vendor'}` : 'Add Vendor'}
         </h1>
         <p className="text-gray-500 text-sm mb-6">Fill in the details below — SEO metadata, schema, and internal links are generated automatically.</p>
+
+        {vendor?.status === 'PUBLISHED' && listingGaps(vendor).length > 0 && (
+          <p role="status" className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            This listing is published but hidden from families and Google. Add {listingGaps(vendor).join(' and ')} and save: it then shows on its own.
+          </p>
+        )}
 
         {saveMsg && (
           <div className={`mb-4 px-4 py-3 rounded-xl text-sm font-medium ${saveMsg.startsWith('Error') ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}`}>

@@ -56,6 +56,7 @@ async function handleGET(req: NextRequest) {
       minRating: minRating ? parseFloat(minRating) : undefined,
       featured: featured === 'true',
       status,
+      listed: !isAdmin, // families never get an incomplete listing; the team's list shows all, with what is missing
       sort,
       skip,
       take: limit,

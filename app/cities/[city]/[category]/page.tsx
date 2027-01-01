@@ -1,3 +1,4 @@
+import { LISTED } from '@/lib/listing/complete';
 import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -200,7 +201,7 @@ export async function generateMetadata({
   const url = `${BASE_URL}/cities/${citySlug}/${catSlug}`;
   const publishedCount = await vendorRepository.count({
     city: city.name,
-    status: 'PUBLISHED',
+    ...LISTED,
     categories: { some: { category: { slug: catSlug } } }, // primary or "also offers" (PR 3)
   });
   const indexable = publishedCount >= MIN_LISTINGS_TO_INDEX; // the sitemap uses the same rule (lib/seo/categoryIndexing.ts)
@@ -401,14 +402,14 @@ async function getVendors(
     // by isFeatured/rating and silently ignored sortOrder — a real inconsistency between the two vendor-
     // listing surfaces that made sortOrder meaningless everywhere Featured had no effect (e.g. once every
     // published vendor ends up marked Featured).
-    const { data } = await vendorService.search({ city: cityName, status: 'PUBLISHED', category: catSlug });
+    const { data } = await vendorService.search({ city: cityName, listed: true, category: catSlug });
     if (data.length > 0) {
       return { vendors: await toLegacyVendors(data), fromNetwork: false };
     }
     // Bihar cities without local listings: show the Patna network vendors that
     // serve them, so the page is never an empty soft-404.
     if (isBihar && cityName !== 'Patna') {
-      const { data: network } = await vendorService.search({ city: 'Patna', status: 'PUBLISHED', category: catSlug });
+      const { data: network } = await vendorService.search({ city: 'Patna', listed: true, category: catSlug });
       return { vendors: await toLegacyVendors(network), fromNetwork: network.length > 0 };
     }
     return { vendors: [], fromNetwork: false };
@@ -430,7 +431,7 @@ export default async function CityCategoryPage({
   const { vendors, fromNetwork } = await getVendors(city.name, catSlug, city.state === 'Bihar');
   // Outside Bihar a city opens with its first published listing of any kind; until then it leads to Patna (temporary redirect).
   if (city.state !== 'Bihar' && vendors.length === 0) {
-    const inCity = await vendorRepository.count({ city: city.name, status: 'PUBLISHED' }).catch(() => 0);
+    const inCity = await vendorRepository.count({ city: city.name, ...LISTED }).catch(() => 0);
     if (inCity === 0) redirect(`/cities/patna/${catSlug}`);
   }
   const url = `${BASE_URL}/cities/${citySlug}/${catSlug}`;

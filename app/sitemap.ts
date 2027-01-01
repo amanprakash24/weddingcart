@@ -1,3 +1,4 @@
+import { LISTED } from '@/lib/listing/complete';
 import { MetadataRoute } from 'next';
 import { vendorRepository } from '@/repositories/vendor.repository';
 import { categoryRepository } from '@/repositories/category.repository';
@@ -120,7 +121,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: 0.8,
       }));
 
-    const { data: vendors } = await vendorRepository.findMany({ where: { status: 'PUBLISHED' } });
+    const { data: vendors } = await vendorRepository.findMany({ where: LISTED });
 
     // Cities outside Bihar: listed only once their page is open to Google (3 or more listings), like their category pages.
     const openCity = indexableCities(vendors);

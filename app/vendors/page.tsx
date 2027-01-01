@@ -1,3 +1,4 @@
+import { LISTED } from '@/lib/listing/complete';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import CategoryPageClient, { CategoryPageView } from '@/components/CategoryPageClient';
@@ -22,7 +23,7 @@ const HERO_IMAGE = 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3
 async function getInitialVendors(): Promise<Vendor[]> {
   try {
     const { data } = await vendorRepository.findMany({
-      where: { status: 'PUBLISHED' },
+      where: { ...LISTED },
       orderBy: [{ sortOrder: 'asc' }, { isFeatured: 'desc' }, { rating: 'desc' }],
       take: 24,
     });

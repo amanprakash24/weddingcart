@@ -1,3 +1,4 @@
+import { LISTED } from '@/lib/listing/complete';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
@@ -101,7 +102,7 @@ function defaultFaqs(name: string, state: string) {
 async function getInitialVendors(cityName: string, isBihar: boolean): Promise<{ vendors: Vendor[]; fromNetwork: boolean }> {
   try {
     const { data } = await vendorRepository.findMany({
-      where: { city: cityName, status: 'PUBLISHED' },
+      where: { city: cityName, ...LISTED },
       orderBy: [{ isFeatured: 'desc' }, { rating: 'desc' }],
       take: 6,
     });
@@ -112,7 +113,7 @@ async function getInitialVendors(cityName: string, isBihar: boolean): Promise<{ 
     // serve them, so the page is never an empty soft-404.
     if (isBihar && cityName !== 'Patna') {
       const { data: network } = await vendorRepository.findMany({
-        where: { city: 'Patna', status: 'PUBLISHED' },
+        where: { city: 'Patna', ...LISTED },
         orderBy: [{ isFeatured: 'desc' }, { rating: 'desc' }],
         take: 6,
       });
@@ -159,7 +160,7 @@ export async function generateMetadata({
 
   // Outside Bihar: noindex until the city has enough real listings (the sitemap uses the same rule).
   // Bihar cities are indexed — they are genuinely served from the Patna network.
-  const indexable = isBihar || (await vendorRepository.count({ city: name, status: 'PUBLISHED' })) >= MIN_LISTINGS_TO_INDEX;
+  const indexable = isBihar || (await vendorRepository.count({ city: name, ...LISTED })) >= MIN_LISTINGS_TO_INDEX;
 
   return {
     title,

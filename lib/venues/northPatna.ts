@@ -1,3 +1,4 @@
+import { LISTED } from '@/lib/listing/complete';
 import { vendorRepository } from '@/repositories/vendor.repository';
 import { areaVenueRows, toLocalityVenues } from '@/lib/venues/localityVendors';
 import type { LocalityVenue } from '@/components/venues/VenueFilterList';
@@ -8,7 +9,7 @@ export { NORTH_PATNA_AREAS, type NorthPatnaArea };
 
 export async function northPatnaVenues(own: NorthPatnaArea): Promise<{ venues: LocalityVenue[]; ownCount: number; first: { slug: string; reviewCount: number } | null }> {
   const { data } = await vendorRepository.findMany({
-    where: { city: 'Patna', area: { in: [...NORTH_PATNA_AREAS] }, status: 'PUBLISHED', categories: { some: { category: { slug: 'venue' } } } },
+    where: { city: 'Patna', area: { in: [...NORTH_PATNA_AREAS] }, ...LISTED, categories: { some: { category: { slug: 'venue' } } } },
   });
   const ordered = orderNearby(data, own);
   const venues = ordered.flatMap((v) => toLocalityVenues(areaVenueRows([v]), v.area ?? own));

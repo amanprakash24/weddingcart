@@ -19,6 +19,7 @@ async function handlePOST(req: NextRequest) {
     for (const { slug } of result.changed) {
       try {
         revalidatePath(`/vendors/${slug}`);
+        revalidatePath(`/venues/${slug}`); // a venue's page lives here (the other path only forwards)
       } catch (err) {
         console.error(`revalidatePath(/vendors/${slug}) failed:`, err);
       }

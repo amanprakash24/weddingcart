@@ -1,3 +1,4 @@
+import { listingGaps } from '@/lib/listing/complete';
 import { Suspense } from 'react';
 import { plainDescription, priceRangeText } from '@/lib/vendor/listing';
 import { listingLocality } from '@/lib/listing/locality';
@@ -59,6 +60,7 @@ interface VendorMeta {
   image: string;
   faqs?: { q: string; a: string }[];
   locality: string | null;
+  complete: boolean;
   openingHours?: string[];
 }
 
@@ -97,6 +99,7 @@ async function getVendorMeta(id: string): Promise<VendorMeta | null> {
       faqs: vendor.faqs.map((f) => ({ q: f.question, a: f.answer })),
       locality: listingLocality(vendor.area, vendor.address, vendor.city),
       openingHours: undefined,
+      complete: listingGaps(vendor).length === 0,
     };
   } catch {
     return null;
@@ -141,7 +144,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
       ...localityKeywords,
     ],
     alternates: { canonical: url },
-    robots: { index: true, follow: true },
+    robots: { index: vendor.complete, follow: true }, // not while something is missing (lib/listing/complete.ts)
     openGraph: {
       title,
       description,

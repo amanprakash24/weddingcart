@@ -1,3 +1,4 @@
+import { LISTED } from '@/lib/listing/complete';
 import { Suspense } from 'react';
 import { permanentRedirect } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -166,7 +167,7 @@ interface CategoryMeta {
 async function getInitialVendors(slug: string): Promise<Vendor[]> {
   try {
     const { data } = await vendorRepository.findMany({
-      where: { status: 'PUBLISHED', category: { slug } },
+      where: { ...LISTED, category: { slug } },
       orderBy: [{ sortOrder: 'asc' }, { isFeatured: 'desc' }, { rating: 'desc' }],
       take: 6,
     });

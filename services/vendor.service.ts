@@ -1,3 +1,4 @@
+import { LISTED } from '@/lib/listing/complete';
 import { vendorRepository } from '@/repositories/vendor.repository';
 import { recordVersion } from '@/services/profileVersionRecord';
 import { listingPriceCopy } from '@/lib/vendorCategories/pricing';
@@ -29,6 +30,8 @@ export interface VendorSearchParams {
   maxPrice?: number;
   minRating?: number;
   featured?: boolean;
+  /** Only what families are shown: published and complete (lib/listing/complete.ts). Wins over `status`. */
+  listed?: boolean;
   status?: VendorStatus | VendorStatus[]; // caller (route) decides the value; anonymous requests must always be forced to PUBLISHED there, not here
   sort?: 'rating' | 'price-asc' | 'price-desc' | 'reviews';
   skip?: number;
@@ -78,6 +81,7 @@ function buildWhere(params: VendorSearchParams): Prisma.VendorWhereInput {
   if (params.featured) where.isFeatured = true;
   // No status asked for (the team's "all"): every vendor except the archived ones (7 Dec 2026) — only asking for ARCHIVED shows them.
   where.status = params.status ? (Array.isArray(params.status) ? { in: params.status } : params.status) : { not: 'ARCHIVED' };
+  if (params.listed) Object.assign(where, LISTED);
   if (params.minRating !== undefined) where.rating = { gte: params.minRating };
   if (params.minPrice !== undefined) where.priceMin = { gte: params.minPrice };
   if (params.maxPrice !== undefined) where.priceMax = { lte: params.maxPrice };

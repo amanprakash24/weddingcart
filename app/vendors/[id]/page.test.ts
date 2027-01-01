@@ -4,14 +4,14 @@ import { describe, test, expect, mock } from 'bun:test';
 // Locks in the rule the route-level revalidation relies on: only a PUBLISHED vendor renders; anything
 // else is a 404 with noindex metadata. If this check were weakened, revalidating the page would just
 // re-render the unpublished vendor.
-const rows: Record<string, { status: string }> = {};
+const rows: Record<string, { status: string; image?: string }> = {};
 const findBySlug = mock(async (slug: string) => {
   const row = rows[slug];
   if (!row) return null;
   return {
     slug, status: row.status, name: 'The Grand Venue', city: 'Patna', address: '', ownerPhone: '',
     categoryId: 'cat-1', description: 'A venue.', priceMin: 1000, priceMax: 2000, rating: 4.5, reviewCount: 0,
-    image: '', faqs: [],
+    image: row.image ?? 'a.jpg', faqs: [],
   };
 });
 mock.module('@/repositories/vendor.repository', () => ({ vendorRepository: { findBySlug, findMany: mock(async () => ({ data: [] })) } }));
@@ -32,6 +32,12 @@ describe('/vendors/[id] — only PUBLISHED vendors are public', () => {
     const meta = await page.generateMetadata(params('published-venue'));
     expect(JSON.stringify(meta.title)).toContain('The Grand Venue');
     expect(meta.robots).toEqual({ index: true, follow: true });
+  });
+
+  // 2 Jan 2027: an incomplete listing keeps its page for whoever has the link, and is kept from Google.
+  test('PUBLISHED but incomplete: its page opens, noindex', async () => {
+    rows['no-photo'] = { status: 'PUBLISHED', image: '' };
+    expect((await page.generateMetadata(params('no-photo'))).robots).toEqual({ index: false, follow: true });
   });
 
   test.each(['DRAFT', 'PENDING_VERIFICATION'])('%s: "Not Found" metadata with noindex, and the page 404s', async (status) => {
