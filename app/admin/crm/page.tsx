@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { PageSkeleton } from '@/components/ui/PageSkeleton';
 import CrmDashboardClient from '@/components/crm/CrmDashboardClient';
 
 export const metadata = {
@@ -8,7 +9,7 @@ export const metadata = {
 
 export default function CrmPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<PageSkeleton wide />}>
       <CrmDashboardClient />
     </Suspense>
   );

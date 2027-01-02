@@ -1,6 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { RowsSkeleton } from '@/components/ui/PageSkeleton';
+import { useDebounced } from '@/lib/useDebounced';
 import { RefreshCw, Search, Phone, Mail } from 'lucide-react';
 
 type Status = 'NEW' | 'CONTACTED' | 'INTERESTED' | 'ONBOARDING' | 'ONBOARDED' | 'DECLINED' | 'ALREADY_LISTED';
@@ -67,7 +69,9 @@ export default function AdminVendorProspectsClient() {
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
 
-  const [search, setSearch] = useState('');
+  const [searchText, setSearch] = useState('');
+  const search = useDebounced(searchText.trim());
+  const loadNumber = useRef(0);
   const [cityFilter, setCityFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
@@ -87,6 +91,7 @@ export default function AdminVendorProspectsClient() {
   }, []);
 
   const fetchProspects = useCallback(async () => {
+    const mine = ++loadNumber.current; // only the newest request may fill the table
     setLoading(true);
     try {
       const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
@@ -95,9 +100,10 @@ export default function AdminVendorProspectsClient() {
       if (statusFilter) params.set('status', statusFilter);
       const res = await fetch(`/api/vendor-prospects?${params}`);
       const data = await res.json();
+      if (mine !== loadNumber.current) return;
       if (data.success) { setProspects(data.data); setTotal(data.total); }
     } finally {
-      setLoading(false);
+      if (mine === loadNumber.current) setLoading(false);
     }
   }, [search, cityFilter, statusFilter, page]);
 
@@ -160,7 +166,7 @@ export default function AdminVendorProspectsClient() {
         <div className="flex flex-col sm:flex-row gap-2 mb-4">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, phone, area…"
+            <input value={searchText} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, phone, area…"
               className="w-full border border-gray-200 rounded-xl pl-9 pr-3 py-2.5 text-sm bg-white" />
           </div>
           <select value={cityFilter} onChange={(e) => setCityFilter(e.target.value)}
@@ -177,10 +183,7 @@ export default function AdminVendorProspectsClient() {
 
         <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
           {loading ? (
-            <div className="p-8 text-center">
-              <RefreshCw className="w-6 h-6 animate-spin text-amber-500 mx-auto mb-2" />
-              <p className="text-gray-400 text-sm">Loading prospects...</p>
-            </div>
+            <RowsSkeleton label="Loading prospects…" />
           ) : prospects.length === 0 ? (
             <div className="p-16 text-center">
               <p className="text-gray-500 font-medium">No prospects match these filters</p>

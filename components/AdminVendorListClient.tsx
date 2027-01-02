@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { RowsSkeleton } from '@/components/ui/PageSkeleton';
+import { useDebounced } from '@/lib/useDebounced';
 import Link from 'next/link';
 import { Plus, Edit, Trash2, Eye, RefreshCw, Store, Search, Star, KeyRound, Archive, ArchiveRestore } from 'lucide-react';
 import { useIsFounder } from '@/components/money/PaymentCorrection';
@@ -33,7 +35,8 @@ export default function AdminVendorListClient() {
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState<string | null>(null);
 
-  const [search, setSearch] = useState('');
+  const [searchText, setSearch] = useState('');
+  const search = useDebounced(searchText.trim());
   const [cityFilter, setCityFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -197,7 +200,7 @@ export default function AdminVendorListClient() {
         <div className="flex flex-col sm:flex-row gap-2 mb-4">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search vendors..."
+            <input value={searchText} onChange={(e) => setSearch(e.target.value)} placeholder="Search vendors..."
               className="w-full border border-gray-200 rounded-xl pl-9 pr-3 py-2.5 text-sm bg-white" />
           </div>
           <select value={cityFilter} onChange={(e) => setCityFilter(e.target.value)}
@@ -268,10 +271,7 @@ export default function AdminVendorListClient() {
         {/* Scrolls sideways on a phone, so each row's actions stay reachable (they were cut off before 7 Dec 2026). */}
         <div className="bg-white rounded-2xl border border-gray-100 overflow-x-auto shadow-sm">
           {loading ? (
-            <div className="p-8 text-center">
-              <RefreshCw className="w-6 h-6 animate-spin text-amber-500 mx-auto mb-2" />
-              <p className="text-gray-400 text-sm">Loading vendors...</p>
-            </div>
+            <RowsSkeleton label="Loading vendors…" />
           ) : vendors.length === 0 ? (
             <div className="p-16 text-center">
               <Store className="w-12 h-12 text-gray-200 mx-auto mb-4" />

@@ -810,7 +810,7 @@ export default function VendorOnboardingClient() {
                       {menuImages[i] ? (
                         <div className={`relative aspect-square rounded-xl overflow-hidden border-2 ${borderColor}`}>
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={menuImages[i]} alt={label} className="w-full h-full object-cover" />
+                          <img loading="lazy" decoding="async" src={menuImages[i]} alt={label} className="w-full h-full object-cover" />
                           <div className="absolute bottom-0 inset-x-0 bg-black/50 text-white text-xs font-semibold text-center py-1">{label}</div>
                           <button
                             type="button"
@@ -864,7 +864,7 @@ export default function VendorOnboardingClient() {
                   {images[i] ? (
                     <div className="relative aspect-square rounded-xl overflow-hidden border-2 border-amber-300">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={images[i]} alt={`Venue ${i + 1}`} className="w-full h-full object-cover" />
+                      <img loading="lazy" decoding="async" src={images[i]} alt={`Venue ${i + 1}`} className="w-full h-full object-cover" />
                       <button
                         type="button"
                         onClick={() => removeImage(i)}

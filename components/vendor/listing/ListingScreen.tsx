@@ -195,7 +195,7 @@ export default function ListingScreen() {
               {photos.map((url, i) => (
                 <li key={url} className="rounded-xl border border-[var(--color-border-default)] p-1.5">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={url} alt={i === 0 ? 'Cover photo' : `Photo ${i + 1}`} className="aspect-[4/3] w-full rounded-lg object-cover" />
+                  <img loading="lazy" decoding="async" src={url} alt={i === 0 ? 'Cover photo' : `Photo ${i + 1}`} className="aspect-[4/3] w-full rounded-lg object-cover" />
                   <div className="mt-1.5 flex flex-wrap items-center gap-1">
                     {i === 0 ? <span className="px-1 text-xs font-semibold text-emerald-800">Cover</span> : nowButton(`cover:${url}`, 'Make cover', { kind: 'setCover', url }, 'Cover photo changed.', false)}
                     {photos.length > 1 && nowButton(`photo:${url}`, 'Remove', { kind: 'removePhoto', url }, 'Photo removed.')}
@@ -240,7 +240,7 @@ export default function ListingScreen() {
                       {h.photos.map((url) => (
                         <li key={url} className="w-28 shrink-0">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={url} alt={`${h.name} photo`} className="aspect-[4/3] w-full rounded-lg object-cover" />
+                          <img loading="lazy" decoding="async" src={url} alt={`${h.name} photo`} className="aspect-[4/3] w-full rounded-lg object-cover" />
                           <div className="mt-1">{nowButton(`hallphoto:${h.id}:${url}`, 'Remove', { kind: 'removeHallPhoto', spaceId: h.id, url }, `Photo removed from ${h.name}.`)}</div>
                         </li>
                       ))}

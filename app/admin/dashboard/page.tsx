@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { PageSkeleton } from '@/components/ui/PageSkeleton';
 import FounderDashboardClient from '@/components/crm/dashboard/FounderDashboardClient';
 
 export const metadata = {
@@ -8,7 +9,7 @@ export const metadata = {
 
 export default function FounderDashboardPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<PageSkeleton wide />}>
       <FounderDashboardClient />
     </Suspense>
   );

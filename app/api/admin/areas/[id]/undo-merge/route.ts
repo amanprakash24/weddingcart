@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { refreshListingPages } from '@/lib/listing/refreshPages';
 import { handleApiError } from '@/lib/errors';
 import { platformScoped } from '@/lib/ownership/entry';
 import { areaService } from '@/services/area.service';
@@ -12,7 +12,7 @@ async function handlePOST(_: NextRequest, { params }: { params: Promise<{ id: st
   try {
     const { id } = await params;
     const data = await areaService.undoMerge(id);
-    revalidatePath('/venues/[slug]', 'page');
+    refreshListingPages();
     return NextResponse.json({ success: true, data });
   } catch (err) {
     return handleApiError(err);

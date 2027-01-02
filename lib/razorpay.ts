@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { outsideFetch } from './http/outsideFetch';
 
 const RAZORPAY_API_URL = 'https://api.razorpay.com/v1';
 
@@ -25,7 +26,7 @@ export async function createPaymentLink(input: {
 
   const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
 
-  const res = await fetch(`${RAZORPAY_API_URL}/payment_links`, {
+  const res = await outsideFetch(`${RAZORPAY_API_URL}/payment_links`, {
     method: 'POST',
     headers: {
       Authorization: `Basic ${auth}`,
@@ -49,8 +50,10 @@ export async function createPaymentLink(input: {
     }),
   });
 
+  // Given up, not refused: Razorpay may still have made the link, so nobody should press again and again.
+  if (!res) return { ok: false, error: 'Razorpay did not answer in time. Nothing was saved here. Check Razorpay for a new link before trying again.' };
   if (!res.ok) {
-    const err = await res.json();
+    const err = await res.json().catch(() => null);
     const msg = err?.error?.description || 'Razorpay payment link creation failed';
     console.error('[Razorpay error]', msg);
     return { ok: false, error: msg };

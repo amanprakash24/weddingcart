@@ -33,7 +33,7 @@ export default function ApplicationPreview({ app, categories }: {
           <div className="mb-3 grid grid-cols-3 gap-1.5">
             {photos.slice(0, 6).map((m, i) => (
               // eslint-disable-next-line @next/next/no-img-element
-              <img key={m.id} src={m.url} alt={`Photo ${i + 1}`} className={`h-24 w-full rounded-lg object-cover ${i === 0 ? 'col-span-2 row-span-2 h-[12.4rem]' : ''}`} />
+              <img loading="lazy" decoding="async" key={m.id} src={m.url} alt={`Photo ${i + 1}`} className={`h-24 w-full rounded-lg object-cover ${i === 0 ? 'col-span-2 row-span-2 h-[12.4rem]' : ''}`} />
             ))}
           </div>
         ) : (

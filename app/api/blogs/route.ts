@@ -6,6 +6,7 @@ import type { Blog } from '@/generated/prisma/client';
 import { blogCoverImage } from '@/lib/images/workingImage';
 import { platformScoped } from '@/lib/ownership/entry';
 import { repairBlog } from '@/lib/blog/repairText';
+import { pageNumber, pageSize } from '@/lib/http/pageSize';
 import { readJsonBody } from '@/lib/readJsonBody';
 
 // Admin/public callers still expect the legacy Mongo shape: lowercase
@@ -25,9 +26,9 @@ async function handleGET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const category = searchParams.get('category');
-    const page = Math.max(1, parseInt(searchParams.get('page') ?? '1'));
-    const limit = Math.min(20, parseInt(searchParams.get('limit') ?? '9'));
+    const page = pageNumber(searchParams.get('page'));
     const includeUnpublished = searchParams.get('all') === 'true' && (await requireAdmin());
+    const limit = pageSize(searchParams.get('limit'), { usual: 9, most: includeUnpublished ? 200 : 20 }); // the admin list showed only its first 20 posts
 
     const { data, total } = await blogService.list({
       category: category ?? undefined,

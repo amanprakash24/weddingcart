@@ -9,7 +9,6 @@ import { BIHAR_CITIES } from '@/data/biharCities';
 import type { Vendor } from '@/types';
 import { SITE_URL } from '@/lib/site/siteUrl';
 
-export const dynamic = 'force-dynamic';
 export const revalidate = 3600;
 
 const BASE_URL = SITE_URL;
@@ -104,35 +103,34 @@ function defaultFaqs(name: string, state: string) {
 // ── SSR: pre-fetch initial vendors ───────────────────────────────────────────
 
 async function getInitialVendors(cityName: string, isBihar: boolean): Promise<{ vendors: Vendor[]; fromNetwork: boolean }> {
-  try {
-    const { data } = await vendorRepository.findMany({
-      where: { city: cityName, status: 'PUBLISHED' },
+  // No catch: an error here keeps the last good page; an empty one would be saved for an hour.
+  const { data } = await vendorRepository.findMany({
+    where: { city: cityName, status: 'PUBLISHED' },
+    orderBy: [{ isFeatured: 'desc' }, { rating: 'desc' }],
+    take: 6,
+  });
+  if (data.length > 0) {
+    return { vendors: await toLegacyVendors(data), fromNetwork: false };
+  }
+  // Bihar cities without local listings: show the Patna network vendors that
+  // serve them, so the page is never an empty soft-404.
+  if (isBihar && cityName !== 'Patna') {
+    const { data: network } = await vendorRepository.findMany({
+      where: { city: 'Patna', status: 'PUBLISHED' },
       orderBy: [{ isFeatured: 'desc' }, { rating: 'desc' }],
       take: 6,
     });
-    if (data.length > 0) {
-      return { vendors: await toLegacyVendors(data), fromNetwork: false };
-    }
-    // Bihar cities without local listings: show the Patna network vendors that
-    // serve them, so the page is never an empty soft-404.
-    if (isBihar && cityName !== 'Patna') {
-      const { data: network } = await vendorRepository.findMany({
-        where: { city: 'Patna', status: 'PUBLISHED' },
-        orderBy: [{ isFeatured: 'desc' }, { rating: 'desc' }],
-        take: 6,
-      });
-      return { vendors: await toLegacyVendors(network), fromNetwork: true };
-    }
-    return { vendors: [], fromNetwork: false };
-  } catch {
-    return { vendors: [], fromNetwork: false };
+    return { vendors: await toLegacyVendors(network), fromNetwork: true };
   }
+  return { vendors: [], fromNetwork: false };
 }
 
 // ── Static params (pre-renders all city pages at build time) ─────────────────
 
+// Built on the first visit, then kept ready for an hour; any listing change refreshes them at once (lib/listing/refreshPages.ts).
+// Nothing is built ahead: the build has no database, and a page built without one would be saved empty.
 export function generateStaticParams() {
-  return Object.keys(CITIES).map((city) => ({ city }));
+  return [];
 }
 
 // ── Metadata ─────────────────────────────────────────────────────────────────

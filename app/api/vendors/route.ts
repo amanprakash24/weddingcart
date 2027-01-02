@@ -8,6 +8,8 @@ import { handleApiError } from '@/lib/errors';
 import type { VendorStatus } from '@/generated/prisma/client';
 import { platformScoped } from '@/lib/ownership/entry';
 import { toPublicVendor } from '@/lib/vendor/publicVendor';
+import { pageNumber, pageSize } from '@/lib/http/pageSize';
+import { refreshListingPages } from '@/lib/listing/refreshPages';
 import { readJsonBody } from '@/lib/readJsonBody';
 
 const VALID_STATUSES: VendorStatus[] = ['DRAFT', 'PENDING_VERIFICATION', 'PUBLISHED', 'ARCHIVED'];
@@ -29,10 +31,6 @@ async function handleGET(req: NextRequest) {
       | 'reviews';
     const featured = searchParams.get('featured');
 
-    const limit = parseInt(searchParams.get('limit') || '50');
-    const page = parseInt(searchParams.get('page') || '1');
-    const skip = (page - 1) * limit;
-
     // Anonymous callers are always forced to PUBLISHED regardless of what
     // they pass — this is the one gate that makes every public consumer of
     // this endpoint (category/city pages, live plan preview, dashboard,
@@ -40,6 +38,9 @@ async function handleGET(req: NextRequest) {
     // remembering to filter status themselves. Only an authenticated admin
     // may request a specific status or 'all' (the admin vendor list).
     const isAdmin = await requireAdmin();
+    const limit = pageSize(searchParams.get('limit'), { usual: 50, most: isAdmin ? 1000 : 50 }); // the team's own list loads them all
+    const page = pageNumber(searchParams.get('page'));
+    const skip = (page - 1) * limit;
     const requestedStatus = searchParams.get('status');
     const status = !isAdmin
       ? 'PUBLISHED'
@@ -153,6 +154,7 @@ async function handlePOST(req: NextRequest) {
       await vendorService.update(vendor.id, {}, { faqs });
     }
     if (areaChoice.value.areaId || areaChoice.value.suggestion) await areaService.setForListing(vendor.id, areaChoice.value);
+    refreshListingPages();
 
     return NextResponse.json(
       { success: true, data: vendor },

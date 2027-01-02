@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireRole } from '@/lib/auth/session';
 import { ADMIN_ROLES } from '@/lib/auth/roles';
 import { handleApiError } from '@/lib/errors';
+import { refreshListingPages } from '@/lib/listing/refreshPages';
 import { platformScoped } from '@/lib/ownership/entry';
 import { reviewService } from '@/services/review.service';
 
@@ -13,7 +14,9 @@ async function handlePATCH(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const body = await req.json().catch(() => null);
     const { id, reviewId } = await params;
-    return NextResponse.json({ success: true, data: await reviewService.moderate(id, reviewId, body?.status, session.user.id ?? null) });
+    const data = await reviewService.moderate(id, reviewId, body?.status, session.user.id ?? null);
+    refreshListingPages(); // the listing's rating may have changed
+    return NextResponse.json({ success: true, data });
   } catch (err) {
     return handleApiError(err);
   }

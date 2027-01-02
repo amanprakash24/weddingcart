@@ -6,6 +6,7 @@ import { hasAdminRole } from '@/lib/auth/permissions';
 import { handleApiError } from '@/lib/errors';
 import type { VendorApplicationWithCategory } from '@/repositories/vendorApplication.repository';
 import { platformScoped } from '@/lib/ownership/entry';
+import { refreshListingPages } from '@/lib/listing/refreshPages';
 import { readJsonBody } from '@/lib/readJsonBody';
 import { statusFromWire } from '@/lib/vendorApplication/status';
 
@@ -56,6 +57,7 @@ async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: s
     );
     if (!result) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
 
+    if (result.status === 'APPROVED') refreshListingPages(); // a new or updated listing may now be public
     // On the first approval the vendor's login code comes back once, beside the application — never inside it, never stored.
     // Request info (PR 7): the vendor's signed link comes back with it, for the team's WhatsApp message.
     const { issuedLoginCode, existingLogin, resumePath, ...application } = result;

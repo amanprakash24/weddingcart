@@ -156,7 +156,7 @@ function Media({ item }: { item: Item }) {
   return (
     <div className="flex gap-1.5 overflow-x-auto">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {item.imageUrls.map((u) => <img key={u} src={thumb(u)} alt="" className="h-40 w-32 shrink-0 rounded-lg object-cover" />)}
+      {item.imageUrls.map((u) => <img loading="lazy" decoding="async" key={u} src={thumb(u)} alt="" className="h-40 w-32 shrink-0 rounded-lg object-cover" />)}
     </div>
   );
 }
@@ -346,7 +346,7 @@ function AddPanel({ blogDrafts, onAdded }: { blogDrafts: DeskData['blogDrafts'];
             {(photos.length > 0 || video) && (
               <div className="flex flex-wrap items-center gap-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {photos.map((u) => <img key={u} src={thumb(u)} alt="" className="h-24 w-20 rounded-lg object-cover" />)}
+                {photos.map((u) => <img loading="lazy" decoding="async" key={u} src={thumb(u)} alt="" className="h-24 w-20 rounded-lg object-cover" />)}
                 {video && <video src={video} className="h-24 w-20 rounded-lg bg-black object-cover" />}
                 <button type="button" onClick={() => { setPhotos([]); setVideo(null); }} className="text-xs font-semibold text-red-700">Remove</button>
               </div>

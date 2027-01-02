@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { refreshListingPages } from '@/lib/listing/refreshPages';
 import { z } from 'zod';
 import { getSession } from '@/lib/auth/session';
 import { hasAdminRole } from '@/lib/auth/permissions';
@@ -37,12 +37,7 @@ async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: s
     if (!parsed.success) return NextResponse.json({ success: false, error: 'Please choose the categories.' }, { status: 400, headers: noStore });
     const rows = await vendorCategoryService.setAdditional(id, parsed.data, user.id ?? null);
     // Category pages are cached for an hour; mark them stale so the change shows on the next visit.
-    try {
-      revalidatePath('/cities/[city]/[category]', 'page');
-      revalidatePath('/categories/[slug]', 'page');
-    } catch (err) {
-      console.error('revalidate after category change failed:', err);
-    }
+    refreshListingPages();
     return NextResponse.json({ success: true, data: rows }, { headers: noStore });
   } catch (err) {
     return handleApiError(err);
