@@ -204,7 +204,7 @@ export default function VenueSectionFields({ value, onChange, upload, photoChoic
                 {s.photos.map((url, k) => (
                   <div key={url} className="relative h-16 w-20 overflow-hidden rounded-lg border border-gray-200">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={url} alt={`${s.name || 'Space'} photo ${k + 1}`} className="h-full w-full object-cover" />
+                    <img loading="lazy" decoding="async" src={url} alt={`${s.name || 'Space'} photo ${k + 1}`} className="h-full w-full object-cover" />
                     <button type="button" aria-label={`Remove photo ${k + 1}`} onClick={() => setSpace(i, { photos: s.photos.filter((u) => u !== url) })} className="absolute right-0.5 top-0.5 rounded-full bg-white/90 p-0.5 text-gray-600">
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -213,7 +213,7 @@ export default function VenueSectionFields({ value, onChange, upload, photoChoic
                 {photoChoices && s.photos.length < MAX_SPACE_PHOTOS && photoChoices.filter((u) => !s.photos.includes(u)).map((url, k) => (
                   <button key={url} type="button" onClick={() => setSpace(i, { photos: [...s.photos, url] })} className="relative h-16 w-20 overflow-hidden rounded-lg border border-dashed border-gray-300 opacity-60 hover:opacity-100" aria-label={`Use listing photo ${k + 1} for this space`}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={url} alt="" className="h-full w-full object-cover" />
+                    <img loading="lazy" decoding="async" src={url} alt="" className="h-full w-full object-cover" />
                     <span className="absolute inset-x-0 bottom-0 bg-white/80 text-[10px] font-semibold text-gray-700">+ Use</span>
                   </button>
                 ))}

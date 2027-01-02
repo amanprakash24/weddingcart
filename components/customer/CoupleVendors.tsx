@@ -234,7 +234,7 @@ export default function CoupleVendors({ event }: { event: ClientPortalEvent }) {
               return (
                 <li key={l.id} className="flex gap-3 rounded-2xl border border-white/70 bg-white/55 p-3">
                   {/* eslint-disable-next-line @next/next/no-img-element -- the vendor's own listing photo, any host */}
-                  {l.image && <img src={l.image} alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover" />}
+                  {l.image && <img loading="lazy" decoding="async" src={l.image} alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover" />}
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">{l.name}</p>
                     <p className="text-xs text-[var(--color-text-muted)]">{[l.area, l.city].filter(Boolean).join(', ')} · From {inr(l.priceMin)}{l.priceUnit === 'PER_PLATE' ? ' per plate' : ''}{l.rating ? <> · <Star className="inline h-3 w-3" aria-hidden /> {l.rating.toFixed(1)}</> : null}</p>

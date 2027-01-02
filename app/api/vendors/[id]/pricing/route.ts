@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { refreshListingPages } from '@/lib/listing/refreshPages';
 import { z } from 'zod';
 import { getSession } from '@/lib/auth/session';
 import { hasAdminRole } from '@/lib/auth/permissions';
@@ -69,14 +69,7 @@ async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: s
     const parsed = schema.safeParse(await readJsonBody(req));
     if (!parsed.success) return NextResponse.json({ success: false, error: 'Please check the prices and try again.' }, { status: 400, headers: noStore });
     const rows = await vendorCategoryService.savePricing(id, parsed.data.vendorCategoryId, parsed.data, user.id ?? null);
-    try {
-      revalidatePath('/cities/[city]/[category]', 'page');
-      revalidatePath('/categories/[slug]', 'page');
-      revalidatePath('/venues/[slug]', 'page');
-      revalidatePath('/vendors/[id]', 'page');
-    } catch (err) {
-      console.error('revalidate after price change failed:', err);
-    }
+    refreshListingPages();
     return NextResponse.json({ success: true, data: rows }, { headers: noStore });
   } catch (err) {
     return handleApiError(err);

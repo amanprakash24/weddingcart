@@ -1,6 +1,6 @@
 /// <reference types="bun-types" />
 import { describe, expect, test } from 'bun:test';
-import { CHECKS, evaluate, runCheck } from './watch-live.mjs';
+import { CHECKS, evaluate, keepWatching, runCheck } from './watch-live.mjs';
 
 const db = CHECKS.find((c) => c.path === '/api/health/db')!;
 const home = CHECKS.find((c) => c.path === '/')!;
@@ -69,5 +69,19 @@ describe('runCheck', () => {
 describe('the list of checks', () => {
   test('never opens a couple’s link (that page records each visit) and never a signed-in address', () => {
     for (const c of CHECKS) expect(c.path.startsWith('/proposal')).toBe(false);
+  });
+});
+
+describe('keepWatching', () => {
+  const clock = () => { let t = 0; return { now: () => t, wait: async (ms: number) => { t += ms; } }; };
+  test('checks every 15 minutes until the time is up', async () => {
+    let rounds = 0;
+    expect(await keepWatching(async () => { rounds++; return true; }, { forMs: 330 * 60_000, ...clock() })).toBe(true);
+    expect(rounds).toBe(22);
+  });
+  test('stops at the first failed round, so the alert goes out at once', async () => {
+    let rounds = 0;
+    expect(await keepWatching(async () => ++rounds < 3, { forMs: 330 * 60_000, ...clock() })).toBe(false);
+    expect(rounds).toBe(3);
   });
 });

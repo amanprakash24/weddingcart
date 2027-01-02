@@ -143,7 +143,7 @@ export default function VendorResumeClient({ token }: { token: string }) {
           {newPhotos.map((u) => (
             <div key={u} className="relative">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={u} alt="New photo" className="h-20 w-24 rounded-lg object-cover" />
+              <img loading="lazy" decoding="async" src={u} alt="New photo" className="h-20 w-24 rounded-lg object-cover" />
               <button type="button" onClick={() => setNewPhotos((cur) => cur.filter((x) => x !== u))} aria-label="Remove this photo" className="absolute -right-2 -top-2 flex h-8 w-8 items-center justify-center rounded-full bg-white text-sm shadow">×</button>
             </div>
           ))}

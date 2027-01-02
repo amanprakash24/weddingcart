@@ -102,7 +102,7 @@ export default function ApplicationMedia({ id, status, media, onChanged }: Appli
                 ) : (
                   <a href={m.url} target="_blank" rel="noopener noreferrer" className="block h-28 w-full" aria-label={`Open ${name}`}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={m.url} alt={name} className={`h-full w-full object-cover ${m.status === 'rejected' ? 'opacity-50' : ''}`} />
+                    <img loading="lazy" decoding="async" src={m.url} alt={name} className={`h-full w-full object-cover ${m.status === 'rejected' ? 'opacity-50' : ''}`} />
                   </a>
                 )}
                 {m.isCover && (
@@ -166,7 +166,7 @@ export default function ApplicationMedia({ id, status, media, onChanged }: Appli
             {menus.map((m) => (
               <a key={m.id} href={m.url} target="_blank" rel="noopener noreferrer" className="block h-16 w-16 overflow-hidden rounded-lg border border-gray-200" aria-label={`Open ${mediaName(toItem(m), items)}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={m.url} alt={mediaName(toItem(m), items)} className="h-full w-full object-cover" />
+                <img loading="lazy" decoding="async" src={m.url} alt={mediaName(toItem(m), items)} className="h-full w-full object-cover" />
               </a>
             ))}
           </div>

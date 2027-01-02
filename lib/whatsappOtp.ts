@@ -1,3 +1,5 @@
+import { outsideFetch } from './http/outsideFetch';
+
 // Sends a 6-digit one-time code to a mobile on WhatsApp (moved here from app/api/otp/send/route.ts on 28 Oct 2026, so the couple's
 // "forgot my code" reset sends it the same way). Meta only delivers free-form text inside a 24h customer-service window, which a
 // first-time user never has — so the code goes through an approved AUTHENTICATION template (copy-code button). Name/language must
@@ -16,7 +18,7 @@ export async function sendWhatsAppCode(phone: string, code: string): Promise<Wha
   const language = process.env.WHATSAPP_OTP_TEMPLATE_LANGUAGE || 'en_US';
 
   if (phoneId && token && template) {
-    const res = await fetch(`https://graph.facebook.com/v22.0/${phoneId}/messages`, {
+    const res = await outsideFetch(`https://graph.facebook.com/v22.0/${phoneId}/messages`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -35,6 +37,7 @@ export async function sendWhatsAppCode(phone: string, code: string): Promise<Wha
         },
       }),
     });
+    if (!res) return { ok: false, status: 503, message: 'WhatsApp is not answering right now. Please try again in a minute.' };
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       console.error('[WhatsApp OTP error]', JSON.stringify(err));

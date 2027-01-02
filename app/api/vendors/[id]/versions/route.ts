@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { refreshListingPages } from '@/lib/listing/refreshPages';
 import { getSession } from '@/lib/auth/session';
 import { hasAdminRole } from '@/lib/auth/permissions';
 import { handleApiError } from '@/lib/errors';
@@ -35,12 +35,7 @@ async function handlePOST(req: NextRequest, { params }: { params: Promise<{ id: 
     const version = Number(body?.version);
     if (!Number.isInteger(version) || version < 1) return NextResponse.json({ success: false, error: 'Choose a version.' }, { status: 400, headers: noStore });
     const now = await vendorProfileVersionService.restore(id, version, user.id);
-    try {
-      revalidatePath('/venues/[slug]', 'page');
-      revalidatePath('/vendors/[id]', 'page');
-    } catch (err) {
-      console.error('revalidate after restore failed:', err);
-    }
+    refreshListingPages();
     return NextResponse.json({ success: true, data: { version: now, versions: await vendorProfileVersionService.list(id) } }, { headers: noStore });
   } catch (err) {
     return handleApiError(err);

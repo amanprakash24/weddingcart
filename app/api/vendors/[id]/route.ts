@@ -8,6 +8,7 @@ import { requireAdmin } from '@/lib/adminAuth';
 import { toPublicVendor } from '@/lib/vendor/publicVendor';
 import { handleApiError } from '@/lib/errors';
 import { platformScoped } from '@/lib/ownership/entry';
+import { refreshListingPages } from '@/lib/listing/refreshPages';
 import { readJsonBody } from '@/lib/readJsonBody';
 
 // /vendors/[id] is ISR (revalidate = 3600) and prerendered at build. When a vendor is unpublished, the
@@ -142,6 +143,7 @@ async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: s
     // transaction's own return value is a plain scalar Vendor row.
     const vendor = await vendorService.getById(id);
     revalidateVendorPage(vendor?.slug);
+    refreshListingPages();
     return NextResponse.json({ success: true, data: vendor ? toResponseShape(vendor) : null });
   } catch (err) {
     return handleApiError(err);
@@ -159,6 +161,7 @@ async function handleDELETE(_: NextRequest, { params }: { params: Promise<{ id: 
     const existing = await vendorService.getById(id);
     await vendorService.delete(id);
     revalidateVendorPage(existing?.slug);
+    refreshListingPages();
     return NextResponse.json({ success: true });
   } catch (err) {
     return handleApiError(err);

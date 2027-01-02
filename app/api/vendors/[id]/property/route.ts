@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { refreshListingPages } from '@/lib/listing/refreshPages';
 import { getSession } from '@/lib/auth/session';
 import { hasAdminRole } from '@/lib/auth/permissions';
 import { handleApiError } from '@/lib/errors';
@@ -35,11 +35,7 @@ async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: s
     const body = await readJsonBody(req);
     if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ success: false, error: 'Please check the venue details.' }, { status: 400, headers: noStore });
     const saved = await venuePropertyService.save(id, body as VenueInput, user.id ?? null);
-    try {
-      revalidatePath('/venues/[slug]', 'page');
-    } catch (err) {
-      console.error('revalidate after venue property change failed:', err);
-    }
+    refreshListingPages();
     return NextResponse.json({ success: true, data: { ...saved, ...(await venuePropertyService.draft(id)) } }, { headers: noStore });
   } catch (err) {
     return handleApiError(err);

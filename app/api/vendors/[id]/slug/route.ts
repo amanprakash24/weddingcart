@@ -6,6 +6,7 @@ import { requireAdmin } from '@/lib/adminAuth';
 import { getSession } from '@/lib/auth/session';
 import { handleApiError } from '@/lib/errors';
 import { platformScoped } from '@/lib/ownership/entry';
+import { refreshListingPages } from '@/lib/listing/refreshPages';
 import { readJsonBody } from '@/lib/readJsonBody';
 import { vendorSlugService } from '@/services/vendorSlug.service';
 
@@ -39,6 +40,7 @@ async function handlePOST(req: NextRequest, { params }: { params: Promise<{ id: 
     if (result.changed) {
       refresh(result.previous);
       refresh(result.slug);
+      refreshListingPages();
     }
     return NextResponse.json({ success: true, data: result });
   } catch (err) {

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { refreshListingPages } from '@/lib/listing/refreshPages';
 import { handleApiError } from '@/lib/errors';
 import { platformScoped } from '@/lib/ownership/entry';
 import { readJsonBody } from '@/lib/readJsonBody';
@@ -18,7 +18,7 @@ async function handlePOST(req: NextRequest) {
     const choice = checkAreaChoice({ areaId: body.areaId, areaSuggestion: body.areaSuggestion });
     if (!choice.ok) return NextResponse.json({ success: false, error: choice.error }, { status: 400 });
     const data = await areaService.setForListing(body.vendorId, choice.value);
-    revalidatePath('/venues/[slug]', 'page');
+    refreshListingPages();
     return NextResponse.json({ success: true, data });
   } catch (err) {
     return handleApiError(err);

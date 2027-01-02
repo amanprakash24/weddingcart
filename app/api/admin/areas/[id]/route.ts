@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { refreshListingPages } from '@/lib/listing/refreshPages';
 import { handleApiError } from '@/lib/errors';
 import { platformScoped } from '@/lib/ownership/entry';
 import { readJsonBody } from '@/lib/readJsonBody';
@@ -16,7 +16,7 @@ async function handlePATCH(req: NextRequest, { params }: { params: Promise<{ id:
     const { id } = await params;
     const body = (await readJsonBody(req)) as { name?: unknown; aliases?: unknown; approve?: unknown } | null;
     const data = await areaService.update(id, { name: body?.name, aliases: body?.aliases, approve: body?.approve });
-    revalidatePath('/venues/[slug]', 'page');
+    refreshListingPages();
     return NextResponse.json({ success: true, data });
   } catch (err) {
     return handleApiError(err);

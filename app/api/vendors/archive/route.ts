@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/adminAuth';
 import { handleApiError } from '@/lib/errors';
 import { platformScoped } from '@/lib/ownership/entry';
+import { refreshListingPages } from '@/lib/listing/refreshPages';
 import { readJsonBody } from '@/lib/readJsonBody';
 import { archiveVendors } from '@/services/vendorArchive.service';
 
@@ -23,6 +24,7 @@ async function handlePOST(req: NextRequest) {
         console.error(`revalidatePath(/vendors/${slug}) failed:`, err);
       }
     }
+    if (result.changed.length) refreshListingPages();
     return NextResponse.json({ success: true, data: { changed: result.changed.length, skipped: result.skipped } });
   } catch (err) {
     return handleApiError(err);

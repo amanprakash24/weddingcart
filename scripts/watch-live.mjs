@@ -2,6 +2,7 @@
 //
 //   node scripts/watch-live.mjs                      # checks https://www.shaadishopping.com
 //   node scripts/watch-live.mjs http://localhost:3001
+//   node scripts/watch-live.mjs --for=330             # keep checking every 15 minutes for 330 minutes; stops at the first failure
 //
 // It only makes ordinary signed-out GET requests to public addresses — no login, no secrets, nothing written anywhere. It never
 // opens a couple's link (that page records each visit). Exit code 0 = every check passed, 1 = at least one failed after retries.
@@ -68,9 +69,31 @@ export async function runCheck(base, check, { tries = 3, gapMs = 20000, timeoutM
   return { name: check.name, ok: false, why, tries };
 }
 
+/**
+ * Keep checking, `everyMs` apart, until `forMs` has passed or a round fails. True = every round passed.
+ * @param {() => Promise<boolean>} round
+ * @param {{ forMs: number; everyMs?: number; now?: () => number; wait?: (ms: number) => Promise<unknown> }} opts
+ */
+export async function keepWatching(round, { forMs, everyMs = 15 * 60_000, now = Date.now, wait = sleep }) {
+  const end = now() + forMs;
+  while (now() + everyMs <= end) {
+    await wait(everyMs);
+    if (!(await round())) return false;
+  }
+  return true;
+}
+
 async function main() {
-  const base = (process.argv[2] || DEFAULT_BASE).replace(/\/$/, '');
-  console.log(`Checking ${base}`);
+  const args = process.argv.slice(2);
+  const minutes = Number(args.find((a) => a.startsWith('--for='))?.slice(6) ?? 0);
+  const base = (args.find((a) => !a.startsWith('--')) || DEFAULT_BASE).replace(/\/$/, '');
+  const ok = minutes > 0 ? await keepWatching(() => checkOnce(base), { forMs: minutes * 60_000 }) : await checkOnce(base);
+  if (!ok) process.exit(1);
+}
+
+/** @param {string} base */
+async function checkOnce(base) {
+  console.log(`${new Date().toISOString()} checking ${base}`);
   const results = [];
   for (const check of CHECKS) {
     const r = await runCheck(base, check);
@@ -85,9 +108,10 @@ async function main() {
   }
   if (failed.length) {
     console.log(`\n${failed.length} of ${results.length} checks failed.`);
-    process.exit(1);
+    return false;
   }
   console.log(`\nAll ${results.length} checks passed.`);
+  return true;
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop() ?? '')) await main();

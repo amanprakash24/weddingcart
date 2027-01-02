@@ -1,4 +1,4 @@
-import { revalidatePath } from 'next/cache';
+import { refreshListingPages } from '@/lib/listing/refreshPages';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth/session';
 import { handleApiError } from '@/lib/errors';
@@ -16,8 +16,7 @@ async function handlePOST(req: NextRequest) {
     const actor = (await getSession())?.user?.id ?? null;
     const out = await vendorListingService.now(body as NowAction, actor);
     // The public page is cached: show the change at once.
-    revalidatePath('/venues/[slug]', 'page');
-    revalidatePath('/vendors/[id]', 'page');
+    refreshListingPages();
     return NextResponse.json({ success: true, data: out }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (err) {
     return handleApiError(err);

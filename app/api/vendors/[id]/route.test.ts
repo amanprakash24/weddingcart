@@ -4,7 +4,7 @@ import { NextRequest } from 'next/server';
 
 // PUT/DELETE must mark the public ISR page /vendors/<slug> stale after a successful write, so an
 // unpublished vendor stops being served from cache without a redeploy (seen 2026-09-28).
-const revalidatePath = mock<(path: string) => void>(() => {});
+const revalidatePath = mock<(path: string, type?: string) => void>(() => {});
 const requireAdmin = mock(async () => true);
 const vendor = { id: 'vendor-uuid-1', slug: 'the-grand-venue-patna', status: 'DRAFT', category: { slug: 'venue' } };
 const getById = mock<(id: string) => Promise<typeof vendor | null>>(async () => vendor);
@@ -40,7 +40,7 @@ describe('PUT /api/vendors/[id] — revalidates the public vendor page', () => {
     const res = await PUT(putRequest({ status: 'DRAFT' }), ctx);
     expect(res.status).toBe(200);
     expect(update).toHaveBeenCalledTimes(1);
-    expect(revalidatePath).toHaveBeenCalledTimes(1);
+    expect(revalidatePath).toHaveBeenCalledWith('/cities/[city]/[category]', 'page'); // and the pages that list it
     expect(revalidatePath).toHaveBeenCalledWith('/vendors/the-grand-venue-patna');
   });
 

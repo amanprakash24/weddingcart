@@ -17,7 +17,6 @@ import { SITE_URL } from '@/lib/site/siteUrl';
 import { QuickEnquiryForm } from '@/components/leads/QuickEnquiryForm';
 import { MIN_LISTINGS_TO_INDEX } from '@/lib/seo/categoryIndexing';
 
-export const dynamic = 'force-dynamic';
 export const revalidate = 3600;
 
 const BASE_URL = SITE_URL;
@@ -188,10 +187,10 @@ function editorialText(cat: { plural: string; name: string; desc: string }, city
   return `${city.name}, ${city.state} has a vibrant wedding industry with experienced ${cat.plural} serving couples across the region. Whether you are planning an intimate celebration or a grand wedding, ShaadiShopping helps you compare verified ${cat.desc} in ${city.name}, read real reviews, and get free quotes — all in one place. Browse ${city.name}'s top ${cat.plural} below.`;
 }
 
+// Built on the first visit, then kept ready for an hour; any listing change refreshes them at once (lib/listing/refreshPages.ts).
+// Nothing is built ahead: the build has no database, and a page built without one would be saved empty.
 export function generateStaticParams() {
-  return Object.keys(CITIES).flatMap((city) =>
-    Object.keys(CATEGORIES).map((category) => ({ city, category }))
-  );
+  return [];
 }
 
 export async function generateMetadata({
@@ -401,26 +400,23 @@ async function getVendors(
   catSlug: string,
   isBihar: boolean,
 ): Promise<{ vendors: Vendor[]; fromNetwork: boolean }> {
-  try {
-    // Reuses vendorService.search() (same sortOrder -> isFeatured -> rating -> reviewCount priority as
-    // /api/vendors and the admin list) instead of this page's own hand-rolled orderBy, which only sorted
-    // by isFeatured/rating and silently ignored sortOrder — a real inconsistency between the two vendor-
-    // listing surfaces that made sortOrder meaningless everywhere Featured had no effect (e.g. once every
-    // published vendor ends up marked Featured).
-    const { data } = await vendorService.search({ city: cityName, status: 'PUBLISHED', category: catSlug });
-    if (data.length > 0) {
-      return { vendors: await toLegacyVendors(data), fromNetwork: false };
-    }
-    // Bihar cities without local listings: show the Patna network vendors that
-    // serve them, so the page is never an empty soft-404.
-    if (isBihar && cityName !== 'Patna') {
-      const { data: network } = await vendorService.search({ city: 'Patna', status: 'PUBLISHED', category: catSlug });
-      return { vendors: await toLegacyVendors(network), fromNetwork: network.length > 0 };
-    }
-    return { vendors: [], fromNetwork: false };
-  } catch {
-    return { vendors: [], fromNetwork: false };
+  // No catch: an error here keeps the last good page; an empty one would be saved for an hour.
+  // Reuses vendorService.search() (same sortOrder -> isFeatured -> rating -> reviewCount priority as
+  // /api/vendors and the admin list) instead of this page's own hand-rolled orderBy, which only sorted
+  // by isFeatured/rating and silently ignored sortOrder — a real inconsistency between the two vendor-
+  // listing surfaces that made sortOrder meaningless everywhere Featured had no effect (e.g. once every
+  // published vendor ends up marked Featured).
+  const { data } = await vendorService.search({ city: cityName, status: 'PUBLISHED', category: catSlug });
+  if (data.length > 0) {
+    return { vendors: await toLegacyVendors(data), fromNetwork: false };
   }
+  // Bihar cities without local listings: show the Patna network vendors that
+  // serve them, so the page is never an empty soft-404.
+  if (isBihar && cityName !== 'Patna') {
+    const { data: network } = await vendorService.search({ city: 'Patna', status: 'PUBLISHED', category: catSlug });
+    return { vendors: await toLegacyVendors(network), fromNetwork: network.length > 0 };
+  }
+  return { vendors: [], fromNetwork: false };
 }
 
 export default async function CityCategoryPage({

@@ -28,7 +28,7 @@ export default function AdminBlogClient() {
   const fetchBlogs = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/blogs?all=true&limit=100');
+      const res = await fetch('/api/blogs?all=true&limit=200');
       const data = await res.json();
       setBlogs(data.blogs ?? []);
     } finally {
