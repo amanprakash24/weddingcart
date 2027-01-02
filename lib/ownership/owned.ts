@@ -27,6 +27,7 @@ export const OWNED_MODELS = [
   'SupplierBill',
   'BillPayment',
   'CostEstimateLine',
+  'FoodMenuCard', // a venue's saved menu card (2 Jan 2027)
   'InvoiceBillTo', // who a wedding's invoices are billed to (16 Dec 2026)
 ] as const;
 
@@ -37,7 +38,7 @@ export type OwnedModel = (typeof OWNED_MODELS)[number];
 export const CHILD_MODELS = [
   'ConsultationVendorSelection', 'BookingItem', 'InvoiceItem', 'QuotationItem', 'LeadInsight', 'Couple', 'WeddingEvent', 'Guest',
   'GuestFunctionResponse', 'VendorEnquiry', 'VendorBooking', 'TimelineMilestone', 'Document', 'Task', 'ActivityLog', 'ApprovalRequest',
-  'PaymentLink', 'Payout', 'PaymentSubmission', 'PaymentInstalment', 'CoupleVendor', 'VendorQuoteRequest', 'VendorQuoteFunction', 'WeddingMember', 'CoupleChecklistItem', 'CoupleBudgetCategory', 'CoupleExpense', 'VendorPayment', 'VendorWorkOrder', 'VendorInvoice', 'WorkOrderAdjustment', 'CreditNote', 'ConfirmationLine', 'VendorQuoteLine',
+  'PaymentLink', 'Payout', 'PaymentSubmission', 'PaymentInstalment', 'CoupleVendor', 'VendorQuoteRequest', 'VendorQuoteFunction', 'WeddingMember', 'CoupleChecklistItem', 'FoodMenu', 'CoupleBudgetCategory', 'CoupleExpense', 'VendorPayment', 'VendorWorkOrder', 'VendorInvoice', 'WorkOrderAdjustment', 'CreditNote', 'ConfirmationLine', 'VendorQuoteLine',
   'InvoiceCancellation', 'ChangeRequest', 'ChangeRequestApproval', // invoice lifecycle (6 Dec 2026)
   'EventPreparation', // what is ready for a lead's event before it exists (30 Dec 2026)
   'QuotationEarlierLink', // a shared quotation link kept when another is made (6 Dec 2026)
@@ -59,6 +60,7 @@ export const PARENT_LINKS: Record<OwnedModel | ChildModel, ParentLink[]> = {
   Consultation: [link('client', 'BusinessClient')],
   BusinessClient: [],
   Supplier: [],
+  FoodMenuCard: [],
   Expense: [link('supplier', 'Supplier'), link('wedding', 'Wedding')], // its supplier and its booking, both of the same business
   SupplierBill: [link('supplier', 'Supplier'), link('wedding', 'Wedding')],
   BillPayment: [link('bill', 'SupplierBill')],
@@ -105,6 +107,7 @@ export const PARENT_LINKS: Record<OwnedModel | ChildModel, ParentLink[]> = {
   PaymentInstalment: [link('agreement', 'CommercialAgreement')],
   WeddingMember: [link('wedding', 'Wedding')],
   CoupleChecklistItem: [link('wedding', 'Wedding'), link('weddingEvent', 'WeddingEvent')],
+  FoodMenu: [link('wedding', 'Wedding'), link('weddingEvent', 'WeddingEvent')],
   CoupleBudgetCategory: [link('wedding', 'Wedding')],
   CoupleExpense: [link('wedding', 'Wedding')],
   InvoiceCancellation: [link('invoice', 'Invoice')],
@@ -172,6 +175,7 @@ export const OWNED_RELATIONS: Partial<Record<OwnedModel | ChildModel, string[]>>
   PaymentInstalment: ['agreement'],
   WeddingMember: ['wedding'],
   CoupleChecklistItem: ['wedding'],
+  FoodMenu: ['wedding'],
   CoupleBudgetCategory: ['wedding'],
   CoupleExpense: ['wedding'],
 };

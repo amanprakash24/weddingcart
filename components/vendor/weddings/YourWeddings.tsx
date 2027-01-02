@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Card, CardSkeleton } from '@/components/ui/Card';
 import StatusPill, { type PillStatus } from '@/components/ui/StatusPill';
+import FoodMenusDue from '@/components/food/FoodMenusDue';
 import type { WeddingStage } from '@/lib/wedding/stage';
 import type { VenueWeddingListItem } from '@/services/venueWedding.service';
 
@@ -52,6 +53,7 @@ export default function YourWeddings() {
         <p className="text-sm text-[var(--color-text-muted)]">Your own confirmed bookings — only your business can see these.</p>
       </div>
 
+      <FoodMenusDue api="/api/vendor-os/food-menus/due" hrefBase="/vendor/weddings" />
       {error && <p role="alert" className="text-sm text-[var(--color-danger-text)]">{error}</p>}
       {!items && !error && <CardSkeleton lines={2} />}
       {items && items.length === 0 && (
