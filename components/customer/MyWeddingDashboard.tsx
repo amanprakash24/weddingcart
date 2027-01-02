@@ -9,7 +9,7 @@ import CoupleVendors from '@/components/customer/CoupleVendors';
 import CoupleFunctions from '@/components/customer/CoupleFunctions';
 import type { CustomerReceipt } from '@/lib/payments/customerPayment';
 import { signOut } from 'next-auth/react';
-import { CalendarClock, CalendarDays, CheckCircle2, CreditCard, FileText, Home, KeyRound, LogOut, MapPin, Phone, ListChecks, ShoppingBag, UserPlus, Users, Wallet } from 'lucide-react';
+import { CalendarClock, CalendarDays, CheckCircle2, CreditCard, FileText, Home, KeyRound, LogOut, MapPin, Phone, ListChecks, ShoppingBag, UserPlus, Users, Wallet, Utensils } from 'lucide-react';
 import CoupleChecklist from '@/components/customer/CoupleChecklist';
 import CoupleBudget from '@/components/customer/CoupleBudget';
 import CoupleFamily from '@/components/customer/CoupleFamily';
@@ -26,6 +26,8 @@ import { QUICK_ADD_EVENT, rsvpSummary, todayInIndia, type QuickAdd } from '@/lib
 import { osFontClasses } from '@/app/fonts/osFonts';
 import { eventWords, GENERAL_PAGE_NAME } from '@/lib/customer/eventWords';
 import { contactPhone, dateRangeWords, daysToGo, daysToGoWords, rupeesShort, serviceStatus, weddingStatusWords, whatsappTo } from '@/lib/customer/myWedding';
+import CoupleFood from '@/components/customer/CoupleFood';
+import type { ClientFood } from '@/services/foodMenu.service';
 import { printWhenReady } from '@/lib/print/printWhenReady';
 import { eventDisplayName } from '@/lib/wedding/eventNames';
 
@@ -236,6 +238,7 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
   // The home screen's to-dos come from the checklist below, which loads them once (Client OS PR 1, 7 Dec 2026).
   const [tasks, setTasks] = useState<Tasks>(null);
   const onTasks = useCallback((items: Exclude<Tasks, null>) => setTasks(items), []);
+  const [food, setFood] = useState<ClientFood[]>([]); // the food menus, loaded once by the Food section (2 Jan 2027)
   const quickAdd = (what: QuickAdd) => window.dispatchEvent(new CustomEvent<QuickAdd>(QUICK_ADD_EVENT, { detail: what }));
 
   const header = (
@@ -310,7 +313,7 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
         {/* Side menu — stays in place while the page scrolls (desktop) */}
         <nav aria-label={pageName} className="os-glass-dark sticky top-20 hidden max-h-[calc(100vh-6rem)] w-[240px] shrink-0 overflow-y-auto rounded-[22px] border border-white/10 bg-[var(--color-bg-inverse)] p-3 lg:block">
           {[
-            ...menu.flatMap((x) => (x.id === 'functions' ? [x, { id: 'timeline', label: 'Timeline', short: 'Timeline', icon: CalendarClock }, { id: 'checklist', label: 'Checklist', short: 'Checklist', icon: ListChecks }] : x.id === 'payments' ? [x, { id: 'budget', label: 'Budget', short: 'Budget', icon: Wallet }] : [x])),
+            ...menu.flatMap((x) => (x.id === 'functions' ? [x, { id: 'timeline', label: 'Timeline', short: 'Timeline', icon: CalendarClock }, { id: 'checklist', label: 'Checklist', short: 'Checklist', icon: ListChecks }, ...(food.length ? [{ id: 'food', label: 'Food menu', short: 'Food', icon: Utensils }] : [])] : x.id === 'payments' ? [x, { id: 'budget', label: 'Budget', short: 'Budget', icon: Wallet }] : [x])),
             ...(access.canFamily ? [{ id: 'family', label: 'Family', short: 'Family', icon: UserPlus }] : []),
           ].map(({ id, label, icon: Icon }) => (
             <a key={id} href={`#${id}`} className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-[15px] text-[#CBD5E1] hover:bg-white/[0.08] hover:text-white">
@@ -333,7 +336,7 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
           {events.length > 1 && (
             <label className="flex flex-wrap items-center gap-2 text-sm font-semibold">
               Your weddings
-              <select value={event.id} onChange={(e) => { setSelectedId(e.target.value); setTasks(null); }} className="min-h-11 rounded-xl border border-[var(--color-border-default)] bg-white px-3">
+              <select value={event.id} onChange={(e) => { setSelectedId(e.target.value); setTasks(null); setFood([]); }} className="min-h-11 rounded-xl border border-[var(--color-border-default)] bg-white px-3">
                 {events.map((e) => <option key={e.id} value={e.id}>{eventWords(e.eventType).label} · {dayWords(e.primaryDate)} · {e.weddingNumber}</option>)}
               </select>
             </label>
@@ -360,7 +363,7 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
           </section>
 
           {/* What's next (Client OS PR 1, 7 Dec 2026): the next function, what needs them, and the things they do most */}
-          <WhatsNextCard event={event} today={today} approvalsOpen={open.length} tasks={tasks} onQuickAdd={quickAdd} />
+          <WhatsNextCard event={event} today={today} approvalsOpen={open.length} tasks={tasks} food={food} onQuickAdd={quickAdd} />
           <QuickActions event={event} onQuickAdd={quickAdd} helpPhone={call} />
 
           {/* Status strip */}
@@ -435,6 +438,9 @@ export default function MyWeddingDashboard({ events, phone, codeGiven }: { event
               </section>
             </aside>
           </div>
+
+          {/* Food (2 Jan 2027): choose the dishes once the booking is confirmed and the event is a month away */}
+          <CoupleFood key={`food-${event.id}`} event={event} onMenus={setFood} />
 
           {/* One timeline (Client OS PR 2, 7 Dec 2026): functions, payment dates and dated to-dos together, by day */}
           <WeddingTimeline event={event} tasks={tasks} today={today} />

@@ -10,6 +10,7 @@ import type { VenueWeddingDetail } from '@/services/venueWedding.service';
 import { daysWords, weddingDateWords } from './YourWeddings';
 import { WeddingFunctions, WeddingNotes, WeddingTasks } from './WeddingPlan';
 import CoupleSignInCard from '@/components/vivah-os/CoupleSignInCard';
+import FoodMenusPanel from '@/components/food/FoodMenusPanel';
 import CostSheet from './CostSheet';
 import WeddingVendors from './WeddingVendors';
 import EventInvoices from './EventInvoices';
@@ -92,6 +93,9 @@ export default function WeddingDetail({ id }: { id: string }) {
       <CoupleSignInCard apiPath={`/api/vendor-os/weddings/${id}/couple-login`} coupleName={w.customerName} />
 
       <WeddingFunctions w={w} onSaved={setW} />
+
+      {/* The client's food menu (2 Jan 2027) */}
+      <FoodMenusPanel base={`/api/vendor-os/weddings/${id}/food`} client={w.customerName} />
 
       <section aria-label="What was agreed" className="space-y-2">
         <h2 className={heading}>What was agreed{w.quotationNumber ? ` · ${w.quotationNumber}` : ''}</h2>

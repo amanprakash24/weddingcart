@@ -16,6 +16,7 @@ import type { ActionTarget } from '@/lib/wedding/stage';
 import CoupleCard from './CoupleCard';
 import CoupleSignInCard from '@/components/vivah-os/CoupleSignInCard';
 import FunctionsPanel from '@/components/wedding/functions/FunctionsPanel';
+import FoodMenusPanel from '@/components/food/FoodMenusPanel';
 import CoupleVendorRequests from '@/components/wedding/functions/CoupleVendorRequests';
 import CouplePlanPanel from '@/components/wedding/functions/CouplePlanPanel';
 import VendorMoneyPanel from '@/components/wedding/functions/VendorMoneyPanel';
@@ -291,6 +292,8 @@ export default function WeddingWorkspaceClient({ id }: { id: string }) {
             functionDecisionBase={`${basePath}/functions`}
             onRefresh={load}
           />
+          {/* The client's food menu (2 Jan 2027): this client's numbers, what they chose, confirm and print */}
+          <FoodMenusPanel base={`/api/weddings/${id}/food`} client={eventDisplayName(workspace.couple, workspace.wedding.customerName, workspace.wedding.weddingNumber)} />
           {/* Vendor quotations (PR B part 2, 2 Dec 2026): per-service rates with the vendor, on a private link */}
           <VendorQuotationsPanel weddingId={id} onChanged={load} />
           {/* Vendors — money and work (25 Nov 2026): owed, paid, left, work status; payments recorded one by one */}

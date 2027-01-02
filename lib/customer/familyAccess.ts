@@ -3,19 +3,21 @@
 // (services/clientPortal.service.ts). The screens use the same answers only to hide buttons.
 
 export type CoupleRole = 'OWNER' | 'FULL' | 'PLANNING' | 'VIEW';
-export type CouplePermission = 'view' | 'plan' | 'money' | 'family' | 'banner';
+export type CouplePermission = 'view' | 'plan' | 'money' | 'family' | 'banner' | 'menu';
 
 // view   — see the wedding (functions, guests, vendors)
 // plan   — change functions, guests, vendors, ask for quotes
 // money  — see payments, receipts, invoices, the quotation; send "I have paid"; answer approvals
 // family — add or remove family members (the couple only)
 // banner — change the My Wedding banner background (the couple only, 7 Dec 2026)
+// menu   — choose and send the food menu (the couple only, 2 Jan 2027); everyone may see it
 const ALLOWED: Record<CouplePermission, CoupleRole[]> = {
   view: ['OWNER', 'FULL', 'PLANNING', 'VIEW'],
   plan: ['OWNER', 'FULL', 'PLANNING'],
   money: ['OWNER', 'FULL'],
   family: ['OWNER'],
   banner: ['OWNER'],
+  menu: ['OWNER'],
 };
 
 export function can(role: CoupleRole, permission: CouplePermission): boolean {

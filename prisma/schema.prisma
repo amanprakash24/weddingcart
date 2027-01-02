@@ -1839,6 +1839,7 @@ model Wedding {
   coupleVendors      CoupleVendor[] // vendors the couple found themselves (22 Nov 2026)
   members            WeddingMember[] // family members the couple invited (23 Nov 2026)
   checklistItems     CoupleChecklistItem[] // the couple's own checklist (25 Nov 2026)
+  foodMenus          FoodMenu[] // what the client chooses to serve (2 Jan 2027)
   budgetCategories   CoupleBudgetCategory[] // the couple's planned budget per category (25 Nov 2026)
   expenses           CoupleExpense[] // the couple's own expenses (25 Nov 2026)
   coupleBudget       Int? // the couple's own total budget (25 Nov 2026) — not totalBudget, which is the team's planning figure
@@ -1964,6 +1965,7 @@ model WeddingEvent {
   quoteRequests  VendorQuoteRequest[]
   quoteFunctions VendorQuoteFunction[]
   checklistItems CoupleChecklistItem[]
+  foodMenus      FoodMenu[]
   changeRequests ChangeRequest[]
 
   // Production-hardening audit (2026-09-17) — every Wedding Workspace page
@@ -3146,6 +3148,7 @@ model Business {
   supplierBills         SupplierBill[] // what the business owes its suppliers (Venue OS money-out, step 2)
   billPayments          BillPayment[]
   costEstimates         CostEstimateLine[] // expected costs per booking (Venue OS money-out, step 3)
+  foodMenuCards         FoodMenuCard[] // its saved menu cards (2 Jan 2027)
 
   @@map("businesses")
 }
@@ -3496,6 +3499,63 @@ model CoupleChecklistItem {
   @@unique([weddingId, templateKey])
   @@index([weddingId, done])
   @@map("couple_checklist_items")
+}
+
+// A venue's or caterer's menu card, saved once and used for every client (2 Jan 2027, lib/food): the dishes only. How many a client
+// may choose is set per client, on FoodMenu.
+model FoodMenuCard {
+  id          String   @id @default(uuid())
+  name        String // the venue or caterer
+  sections    Json // [{ title, dishes: [] }]
+  included    String[] @default([])
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  businessId String   @default("shaadi-shopping")
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@unique([businessId, name])
+  @@index([businessId])
+  @@map("food_menu_cards")
+}
+
+enum FoodMenuStatus {
+  CHOOSING
+  SENT
+  CHANGES_ASKED
+  CONFIRMED
+}
+
+// One function's food menu for one client (2 Jan 2027, Client OS): a copy of the card with this client's own numbers, and what they chose.
+// When it opens and what may be sent: lib/food/foodMenu.ts.
+model FoodMenu {
+  id             String         @id @default(uuid())
+  weddingId      String
+  wedding        Wedding        @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  weddingEventId String? // the function it is for; null = the whole event
+  weddingEvent   WeddingEvent?  @relation(fields: [weddingEventId], references: [id], onDelete: SetNull)
+  name           String // the card it was copied from
+  sections       Json // [{ title, choose, dishes: [] }]; choose 0 = not in this client's menu
+  included       String[]       @default([])
+  openedEarly    Boolean        @default(false) // the team opened it sooner than a month before (never without the 25%)
+  lastDaysBefore Int            @default(10) // choices are due this many days before the function
+  status         FoodMenuStatus @default(CHOOSING)
+  picks          Json           @default("{}") // { course: [dish] }
+  request        String? // the client's special request
+  teamNote       String? // what the team asked to change
+  changeRequest  String? // what the client asked to change after it was confirmed
+  sentAt         DateTime?
+  sentById       String?
+  confirmedAt    DateTime?
+  confirmedById  String?
+  version        Int            @default(0) // goes up on every save, so nobody confirms or overwrites something they have not seen
+  createdById    String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@unique([weddingId, weddingEventId])
+  @@map("food_menus")
 }
 
 // The couple's planned amount for one budget category (25 Nov 2026). Rules: lib/wedding/coupleBudget.ts.

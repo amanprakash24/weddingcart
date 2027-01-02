@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import FoodMenusDue from '@/components/food/FoodMenusDue';
 import {
   ArrowRight, CalendarDays, CheckSquare,
   ClipboardList, Clock3, CreditCard, Plus, UserPlus, Users,
@@ -63,6 +64,8 @@ export default function CommandCenter({ data }: { data: CommandCenterData }) {
           </div>
         </section>
       </div>
+
+      <FoodMenusDue api="/api/food-menus/due" hrefBase="/admin/weddings" hrefEnd="?tab=functions#food" />
 
       <section id="upcoming" className="os-glass scroll-mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold text-slate-900">Upcoming events</h2></div>

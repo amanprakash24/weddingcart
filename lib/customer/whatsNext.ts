@@ -109,6 +109,7 @@ export function needsYou(input: {
   rejectedClaims: number;
   functions: readonly Fn[];
   canPlan: boolean;
+  food?: readonly { functionName: string | null; lastDate: string; teamNote: string | null }[]; // menus open for this person to choose
   amountWords: (n: number) => string;
   dayWords: (ymd: string) => string;
 }): NeedsYou[] {
@@ -119,6 +120,10 @@ export function needsYou(input: {
   if (input.rejectedClaims > 0) out.push({ key: 'claim', text: 'A payment you sent could not be matched — please check it', href: '#payments', urgent: true });
   const notPossible = input.functions.filter((f) => f.confirmation === 'NOT_POSSIBLE' && f.day >= today);
   if (input.canPlan && notPossible.length > 0) out.push({ key: 'fn-no', text: notPossible.length === 1 ? `${notPossible[0].name} cannot be held as planned — please change it` : `${notPossible.length} functions cannot be held as planned`, href: '#functions', urgent: true });
+  for (const f of input.food ?? []) {
+    const what = f.functionName ? `food menu for ${f.functionName}` : 'food menu';
+    out.push(f.teamNote ? { key: `food-${what}`, text: `Please change your ${what}`, href: '#food', urgent: true } : { key: `food-${what}`, text: `Choose your ${what} by ${input.dayWords(f.lastDate)}`, href: '#food', urgent: daysUntil(f.lastDate, today) <= 3 });
+  }
   if (input.canPlan && input.overdueTasks > 0) out.push({ key: 'tasks', text: input.overdueTasks === 1 ? '1 to-do is overdue' : `${input.overdueTasks} to-dos are overdue`, href: '#checklist', urgent: false });
   if (next?.dueDate && next.dueDate >= today && daysUntil(next.dueDate, today) <= 7) out.push({ key: 'pay-soon', text: `${input.amountWords(next.amount)} due ${daysUntil(next.dueDate, today) === 0 ? 'today' : `by ${input.dayWords(next.dueDate)}`}`, href: '#payments', urgent: false });
   return out;

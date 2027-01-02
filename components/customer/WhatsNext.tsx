@@ -2,6 +2,7 @@
 
 import { AlertCircle, CalendarDays, CalendarPlus, CheckCircle2, ChevronRight, Clock, CreditCard, LifeBuoy, ListChecks, MapPin, Plus, UserPlus } from 'lucide-react';
 import type { ClientPortalEvent } from '@/services/clientPortal.service';
+import type { ClientFood } from '@/services/foodMenu.service';
 import type { ChecklistItemView } from '@/services/coupleChecklistBudget.service';
 import { functionPlace, groupUpdates, needsYou, unmatchedClaimsToRaise, nextFunction, taskSummary, timeRangeWords, whenWords, type QuickAdd } from '@/lib/customer/whatsNext';
 import { functionDisplayName } from '@/lib/wedding/coupleFunctions';
@@ -20,7 +21,7 @@ const card = 'os-glass rounded-[22px] border bg-white p-5 sm:p-6';
 
 export type Tasks = ChecklistItemView[] | null | 'error';
 
-export function WhatsNextCard({ event, today, approvalsOpen, tasks, onQuickAdd }: { event: ClientPortalEvent; today: string; approvalsOpen: number; tasks: Tasks; onQuickAdd: (what: QuickAdd) => void }) {
+export function WhatsNextCard({ event, today, approvalsOpen, tasks, food, onQuickAdd }: { event: ClientPortalEvent; today: string; approvalsOpen: number; tasks: Tasks; food: readonly ClientFood[]; onQuickAdd: (what: QuickAdd) => void }) {
   const canPlan = event.access.canPlan && event.status !== 'CANCELLED' && event.status !== 'COMPLETED';
   const next = nextFunction(event.functions, today);
   const summary = Array.isArray(tasks) ? taskSummary(tasks, today) : null;
@@ -32,6 +33,7 @@ export function WhatsNextCard({ event, today, approvalsOpen, tasks, onQuickAdd }
     rejectedClaims: unmatchedClaimsToRaise(event.money.claims, event.money.receipts),
     functions: event.functions,
     canPlan,
+    food: event.access.role === 'OWNER' ? food.filter((f) => f.stage === 'OPEN') : [],
     amountWords: inr,
     dayWords: shortDay,
   });
