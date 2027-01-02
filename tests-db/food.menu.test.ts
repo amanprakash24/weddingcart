@@ -61,6 +61,7 @@ dbDescribe('Food menu (real database)', () => {
     const id = added.menus[0].id;
     expect(added.cards.find((c) => c.name === form.name)?.sections.every((s) => s.choose === 0)).toBe(true); // the card keeps no numbers
     expect(await errorOf(food.save(weddingId, form, null))).toContain('already has a food menu');
+    expect(added.cards[0]).toMatchObject({ id: 'standard', name: 'Standard menu' }); // offered to everyone
     let m = await mine();
     expect(m.stage).toBe('OPEN');
     expect(m.sections.map((s) => s.title)).toEqual(['Starters']); // a course at 0 is not shown

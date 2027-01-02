@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import { lastDateOf } from '@/lib/food/foodMenu';
 import { isNonVeg, parseMenu } from '@/lib/food/menuScript';
+import { STANDARD_MENU_NAME } from '@/lib/food/standardMenu';
 import type { FoodMenuView, TeamFood } from '@/services/foodMenu.service';
 import { btn, btnMain } from './FoodMenusPanel';
 
@@ -19,9 +20,10 @@ export default function FoodMenuForm({ base, food, menu, onSaved, onCancel }: { 
   const free = [{ id: '', name: 'Whole event', day: food.eventDay }, ...food.functions].filter((f) => !food.menus.some((m) => m.id !== menu?.id && (m.functionId ?? '') === f.id));
   const [fn, setFn] = useState(menu ? (menu.functionId ?? '') : (free[0]?.id ?? ''));
   const day = free.find((f) => f.id === fn)?.day ?? food.eventDay;
-  const [name, setName] = useState(menu?.name ?? '');
-  const [rows, setRows] = useState<Row[]>(menu ? toRows(menu.sections, true) : []);
-  const [included, setIncluded] = useState((menu?.included ?? []).join('\n'));
+  const standard = menu ? null : (food.cards.find((c) => c.name === STANDARD_MENU_NAME) ?? null); // a new menu starts from it
+  const [name, setName] = useState(menu?.name ?? standard?.name ?? '');
+  const [rows, setRows] = useState<Row[]>(menu ? toRows(menu.sections, true) : standard ? toRows(standard.sections, false) : []);
+  const [included, setIncluded] = useState((menu?.included ?? standard?.included ?? []).join('\n'));
   const [lastDate, setLastDate] = useState<string | null>(menu?.lastDate ?? null); // null = 10 days before
   const [openedEarly, setOpenedEarly] = useState(menu?.openedEarly ?? false);
   const [saveCard, setSaveCard] = useState(false);
@@ -39,7 +41,7 @@ export default function FoodMenuForm({ base, food, menu, onSaved, onCancel }: { 
     if (!m.sections.length) return setFound('No dishes found. Write the course name, then “Choose any One” under it, then one dish on each line.');
     setRows(toRows(m.sections, false));
     setIncluded(m.included.join('\n'));
-    if (m.name && !name) setName(m.name);
+    setName(m.name ?? ''); // a pasted menu is a different one until it is named
     setSaveCard(true);
     setFound(`Found ${m.sections.length} courses and ${m.sections.reduce((n, s) => n + s.dishes.length, 0)} dishes. Now set how many this client can choose.`);
   };
@@ -65,12 +67,12 @@ export default function FoodMenuForm({ base, food, menu, onSaved, onCancel }: { 
         {food.cards.length > 0 && (
           <label className="text-sm font-semibold">Use a saved menu
             <select value="" onChange={(e) => { const c = food.cards.find((x) => x.id === e.target.value); if (!c) return; setRows(toRows(c.sections, false)); setIncluded(c.included.join('\n')); setName(c.name); setSaveCard(false); setFound(`${c.name}: now set how many this client can choose.`); }} className={`${field} mt-1 font-normal`}>
-              <option value="">Choose a venue’s menu</option>{food.cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              <option value="">Choose another menu</option>{food.cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </label>
         )}
       </div>
-      <details open={!menu && food.cards.length === 0} className="rounded-xl border border-gray-200 p-3">
+      <details className="rounded-xl border border-gray-200 p-3">
         <summary className="min-h-8 cursor-pointer text-sm font-semibold">Paste a new menu (from the venue’s card, or your form script)</summary>
         <label className="sr-only" htmlFor="food-paste">Menu text</label>
         <textarea id="food-paste" value={paste} onChange={(e) => setPaste(e.target.value)} rows={6} spellCheck={false} placeholder={'Dal\nChoose any One\nChana Dal Fry\nDal Makhani'} className="mt-2 w-full rounded-xl border border-gray-300 px-3 py-2 font-mono text-sm" />
@@ -78,7 +80,7 @@ export default function FoodMenuForm({ base, food, menu, onSaved, onCancel }: { 
       </details>
       {found && <p role="status" className="text-sm font-semibold text-gray-900">{found}</p>}
 
-      <label className="block text-sm font-semibold">Menu name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="The venue’s or caterer’s name" className={`${field} mt-1 font-normal`} /></label>
+      <label className="block text-sm font-semibold">Menu name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="The venue’s or caterer’s name" className={`${field} mt-1 font-normal`} />{saveCard && <span className="mt-1 block font-normal text-gray-600">To change the menu for every new client, name it “{STANDARD_MENU_NAME}”.</span>}</label>
 
       {rows.length > 0 && (
         <div>

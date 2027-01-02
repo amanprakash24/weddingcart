@@ -1,6 +1,7 @@
 /// <reference types="bun-types" />
 import { describe, expect, test } from 'bun:test';
 import { isNonVeg, parseMenu, titleAndCount } from './menuScript';
+import { STANDARD_MENU } from './standardMenu';
 import { checkFoodMenu, cleanPicks, foodStage, lastDateOf, missing, offered, opensOn, teamToDo } from './foodMenu';
 
 describe('reading a pasted menu', () => {
@@ -72,4 +73,11 @@ test('what the team is told', () => {
   expect(teamToDo({ ...x, stage: 'PREPARING', hasMenu: false })?.text).toBe('Add the food menu');
   expect(teamToDo({ ...x, stage: 'NOT_YET', opens: '2027-03-01', hasMenu: false })).toBeNull();
   expect(teamToDo({ ...x, stage: 'CONFIRMED', changeRequest: 'less oil' })?.urgent).toBe(true);
+});
+
+test('the standard menu: all of the card, no numbers of its own', () => {
+  expect(STANDARD_MENU.sections.length).toBe(15);
+  expect(STANDARD_MENU.sections.reduce((n, x) => n + x.dishes.length, 0)).toBe(162);
+  expect(STANDARD_MENU.sections.every((x) => x.choose === 0)).toBe(true);
+  expect(checkFoodMenu(STANDARD_MENU).ok).toBe(true);
 });

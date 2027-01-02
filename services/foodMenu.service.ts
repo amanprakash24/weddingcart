@@ -5,6 +5,7 @@ import { requiredConfirmation } from '@/lib/commercial/rules';
 import { FUNCTION_TYPE_LABELS, type FunctionType } from '@/lib/wedding/functions';
 import { agreementInvoicesWhere } from '@/services/agreement.service';
 import { checkFoodMenu, cleanPicks, foodStage, lastDateOf, MENU_MAX, missing, offered, opensOn, sectionsOf, teamToDo, type FoodStage, type FoodStatus, type Picks } from '@/lib/food/foodMenu';
+import { STANDARD_MENU } from '@/lib/food/standardMenu';
 import type { FoodSection } from '@/lib/food/menuScript';
 import { eventDisplayName } from '@/lib/wedding/eventNames';
 import { budgetCategoryFor } from '@/lib/wedding/coupleBudget';
@@ -143,7 +144,8 @@ export const foodMenuService = {
       foodBooked: w.foodMenus.length > 0 || (await foodIsBooked(w)),
       functions: w.events.map((e) => ({ id: e.id, name: nameOf(e), day: indiaDay(e.date) })),
       menus: w.foodMenus.map((m) => view(w, m)),
-      cards: cards.map((c) => ({ id: c.id, name: c.name, sections: sectionsOf(c.sections), included: c.included })),
+      // the standard menu first, unless this business saved its own under that name
+      cards: [...(cards.some((c) => c.name === STANDARD_MENU.name) ? [] : [STANDARD_MENU]), ...cards.map((c) => ({ id: c.id, name: c.name, sections: sectionsOf(c.sections), included: c.included }))],
     };
   },
 
